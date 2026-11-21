@@ -4,6 +4,8 @@ Generate both documented 48 × 96 in, 2×6 plain wall frames from the SEH member
 
 ## Run from the Iconic CAD repository root
 
+The downloadable [OC16 package](examples/OC16.zip) and [OC24 package](examples/OC24.zip) include the configured instances, definitions, generated files and validation manifests. Maintainers can refresh both downloads with `python3 scripts/package_ichl_examples.py`.
+
 The CLI uses Python 3.11+ and Node 20.19+ with no third-party dependencies. Node runs the existing browser member enumerator and FreeCAD BREP exporter. Python compiles, checks, and packages the workstreams. FreeCAD is optional for opening and independently verifying the native file.
 
 ```sh

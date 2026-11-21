@@ -11,6 +11,8 @@ By Collin DeSantis. Developed in collaboration with [Open Source Ecology](http:/
 
 Usage video: https://youtu.be/L8IsKB0XknQ
 
+The [ICHL-015 framing compiler](ichl_wall/README.md) generates eleven reviewable workstreams for a bounded wall family. Download the [OC16 example](ichl_wall/examples/OC16.zip) or the [OC24 example](ichl_wall/examples/OC24.zip), or use the [Iconic Tutor authoring workspace](https://github.com/OpenSourceEcology/iconic-tutor/blob/main/docs/ichl-authoring.md).
+
 Browser-based drag-and-snap wall layout tool that compiles directly to 3D FreeCAD models.
 
 **Status:** Exterior walls, interior walls with blocking (continuous/transverse), window and door aperture modules, live 3D preview, BOM estimator, save/load, in-browser FreeCAD (`.FCStd`) export, and the JSON-to-FreeCAD compiler are all working. An IFC4 export (one box `IfcWall` per module, no framing) is **experimental and in testing — not a fully supported feature**.
