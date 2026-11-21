@@ -73,8 +73,8 @@ function translateBrep(text, tx, ty, tz) {
 
 // Box BREP at corner (tx,ty,tz) with dims (dx,dy,dz) — for blocking pieces.
 let BOX_TEMPLATE = null;
-function boxBrep(dx, dy, dz, tx, ty, tz) {
-  let s = BOX_TEMPLATE;
+export function boxBrep(dx, dy, dz, tx, ty, tz, template = BOX_TEMPLATE) {
+  let s = template;
   for (const [tok, val] of [['1111', dx], ['222', dy], ['3333', dz]]) {
     s = s.split(`${tok}.00000000000000000`).join(val.toFixed(17));
     s = s.split(`${tok}.000000000000000`).join(val.toFixed(15));
@@ -196,7 +196,7 @@ ${links}
 // parts = [{name,label,brep,color?}]; groups = [{name,label,children:[name…]}].
 // Part::Feature objects are declared first, then the group folders that link
 // them (children must exist before the group that references them).
-function documentXml(parts, groups) {
+export function documentXml(parts, groups) {
   const total = parts.length + groups.length;
   const partDeps = parts.map(o => `        <ObjectDeps Name="${o.name}" Count="0"/>\n`).join('');
   const groupDeps = groups.map(g =>
@@ -260,7 +260,7 @@ function viewProvider(name, color, visible = true) {
             </Properties>
         </ViewProvider>\n`;
 }
-function guiDocumentXml(parts, groups, bounds) {
+export function guiDocumentXml(parts, groups, bounds) {
   const total = parts.length + groups.length;
   const vps = parts.map(o => viewProvider(o.name, o.color, o.visible !== false)).join('')
             + groups.map(g => viewProvider(g.name, undefined, g.visible !== false)).join('');

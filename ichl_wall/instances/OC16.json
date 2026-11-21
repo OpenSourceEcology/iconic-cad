@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "module_id": "ICHL-015",
+  "spacing_in": 16,
+  "drawing_dimensions": ["wall.width", "wall.height", "stud.left.length"],
+  "fastening": null,
+  "plate_fastening": null,
+  "stock_length_in": 96,
+  "kerf_in": 0.125,
+  "quotes": {},
+  "decisions": [],
+  "inspections": {},
+  "interface_reviews": {}
+}

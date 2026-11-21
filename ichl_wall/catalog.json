@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "module_id": "ICHL-015",
+  "title": "Wall framing",
+  "workstreams": [
+    {"id":"geometry","title":"Parametric CAD Geometry","inputs":["spacing_in"],"dependencies":[],"files":["geometry.json","wall.FCStd"]},
+    {"id":"connections","title":"Connections and Connectors","inputs":["fastening","plate_fastening"],"dependencies":["geometry"],"files":["connections.json"]},
+    {"id":"rationale","title":"Semantics and Design Rationale","inputs":["decisions","fastening","plate_fastening"],"dependencies":["geometry","connections"],"files":["rationale.json","rationale.html","rationale.pdf"]},
+    {"id":"bom","title":"Bill of Materials (BOM)","inputs":["quotes","stock_length_in","kerf_in"],"dependencies":["cuts","connections"],"files":["bom.csv","purchase_summary.json"]},
+    {"id":"instructions","title":"Build Instructions","inputs":["fastening","plate_fastening"],"dependencies":["geometry","connections","cuts","qc"],"files":["instructions.json","instructions.html","instructions.pdf"]},
+    {"id":"drawings","title":"Fabrication Drawings","inputs":["drawing_dimensions"],"dependencies":["geometry"],"files":["drawing.svg"]},
+    {"id":"cheatsheet","title":"Construction Cheat Sheets","inputs":["spacing_in"],"dependencies":["instructions","cuts","qc"],"files":["cheatsheet.svg"]},
+    {"id":"cuts","title":"Cut Lists","inputs":["stock_length_in","kerf_in"],"dependencies":["geometry"],"files":["cuts.csv"]},
+    {"id":"qc","title":"Quality Control Procedures","inputs":["inspections"],"dependencies":["geometry"],"files":["qc.json","qc.html","qc.pdf"]},
+    {"id":"interfaces","title":"Interface Specifications","inputs":["interface_reviews"],"dependencies":["geometry"],"files":["interfaces.json"]},
+    {"id":"icons","title":"Parametric Icons","inputs":["spacing_in"],"dependencies":["geometry"],"files":["icon.svg"]}
+  ]
+}
