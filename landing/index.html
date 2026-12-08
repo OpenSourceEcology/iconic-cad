@@ -42,6 +42,17 @@ h2{font:600 13px/1 "IBM Plex Mono",monospace;letter-spacing:.14em;
 .panel svg{width:100%;height:auto;display:block}
 .cap{font:12.5px/1.6 "IBM Plex Mono",monospace;color:var(--graphite);
   max-width:70ch;margin-bottom:1rem}
+/* ---------- peek: thumbnails of the other tools ---------- */
+.peek{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+  gap:1.2rem;margin:1.8rem 0 .4rem;max-width:760px}
+.peek a{display:block;text-decoration:none;background:#fff;
+  border:1px solid var(--hair);box-shadow:3px 3px 0 var(--hair)}
+.peek a:hover{border-color:var(--ink);color:var(--ink)}
+.peek img{display:block;width:100%;height:auto;aspect-ratio:16/9;
+  border-bottom:1px solid var(--hair)}
+.peek span{display:block;padding:.55rem .8rem;
+  font:500 12px/1.4 "IBM Plex Mono",monospace;letter-spacing:.04em}
+.peek span i{font-style:normal;color:var(--graphite)}
 /* ---------- outputs ---------- */
 .outs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1.2rem}
 .out{border:1px solid var(--hair);background:#fff;padding:1.1rem 1.2rem}
@@ -62,6 +73,8 @@ p.body b{font-weight:600}
 .tblock .rev{color:var(--rev);font-weight:500}
 footer{padding:0 0 3rem}
 @media (max-width:760px){ .compile{grid-template-columns:1fr}
+  .tblock td{display:block;width:auto!important}
+  .tblock a{overflow-wrap:anywhere}
   .arrow{transform:rotate(90deg);margin:-0.4rem 0} }
 @media (prefers-reduced-motion:no-preference){
   .panel rect.m{opacity:0;animation:place .01s linear forwards}
@@ -111,6 +124,10 @@ of houses, or
 from the
 <a href="https://wiki.opensourceecology.org/wiki/Global_Village_Construction_Set">GVCS</a>,
 all without CAD knowledge.</p>
+<div class="peek">
+  <a href="https://opensourceecology.github.io/iconic-tutor/village.html"><img src="img/village.webp" width="880" height="495" loading="lazy" alt="The village designer showing twelve two-story cabins arranged around a courtyard in 3D"><span>Village designer <i>— 12 cabins in 3D</i></span></a>
+  <a href="https://opensourceecology.github.io/iconic-cad/machines.html"><img src="img/machines.webp" width="880" height="495" loading="lazy" alt="The machine workbench showing the Power Cube v17.08 assembly in 3D with its bounding box"><span>Machine workbench <i>— Power Cube v17.08</i></span></a>
+</div>
 
 <!-- generated: gen_landing_hero -->
 <div class="compile">
