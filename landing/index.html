@@ -200,6 +200,60 @@ browser</a>, no install. To keep the specifications current, we built
   <a href="https://github.com/OpenSourceEcology/iconic-cad/issues">issue tracker</a>.</p>
 </div>
 
+<h2>One wall, end to end</h2>
+<p class="body"><b>In November 2026 the plain wall got a complete compiler.</b>
+<a href="https://wiki.opensourceecology.org/wiki/ICHL-015">ICHL-015</a> is the
+4 × 8 ft, 2×6 wall, and it is the first module where one input file produces
+everything a crew needs: a native FreeCAD assembly, a fabrication drawing, a cut
+list laid out on stock boards, a purchasing sheet, a parametric icon, a joint
+schedule, a build procedure, a field sheet, and an inspection record. It ships
+in two versions, studs
+<a href="https://github.com/OpenSourceEcology/iconic-cad/raw/refs/heads/main/ichl_wall/examples/OC16.zip">16 inches apart</a>
+and
+<a href="https://github.com/OpenSourceEcology/iconic-cad/raw/refs/heads/main/ichl_wall/examples/OC24.zip">24 inches apart</a>.
+Each download is 43 files, and every file is listed by hash in a manifest the
+validator re-checks.</p>
+<p class="body">Change the spacing from 16 to 24 and one stud disappears. The
+drawing check then flags the dimension that pointed at that stud and tells you
+which reference to use instead. FreeCAD reopens both assemblies and confirms
+every member's size and position. Watch the
+<a href="https://opensourceecology.github.io/iconic-tutor/media/ichl-wall-walkthrough.mp4">walkthrough video</a>,
+browse the <a href="https://opensourceecology.github.io/iconic-tutor/ichl-015/">published packages</a>,
+or read the <a href="https://github.com/OpenSourceEcology/iconic-cad/tree/main/ichl_wall">compiler source</a>.</p>
+<div class="revnote">
+  <span class="tag">REV — REVIEW STATUS</span>
+  <p class="body" style="margin:0">Of eleven outputs, four pass their checks and
+  are ready for OSE review: geometry, drawings, cut lists, and icons. The other
+  seven generate drafts that name what they are missing, such as the fastening
+  schedule (screws or nails is still a construction decision), supplier quotes,
+  and real measurements. Passing a software check is not a construction
+  sign-off.</p>
+</div>
+
+<h2>Machines</h2>
+<p class="body">In September 2026 the library grew past houses. The
+<a href="https://opensourceecology.github.io/iconic-cad/machines.html">machine workbench</a>
+loads <a href="https://wiki.opensourceecology.org/wiki/Global_Village_Construction_Set">Global
+Village Construction Set</a> machines into the browser, each with its source
+revision and validation status. It starts with the
+<a href="https://opensourceecology.github.io/ose-library-site/gvcs-library/assembly/power_cube_1708/index.html">Power Cube v17.08</a>,
+the CEB Press drawer guide, and Universal Axis parts.</p>
+
+<h2>Learn it, then contribute</h2>
+<p class="body"><a href="https://opensourceecology.github.io/iconic-tutor/studio.html">Iconic Tutor</a>
+is where newcomers start: guided tracks on
+<a href="https://opensourceecology.github.io/iconic-tutor/learn.html?track=wiki&amp;step=4">the OSE wiki</a>
+and <a href="https://opensourceecology.github.io/iconic-tutor/learn.html?track=freecad&amp;step=0">FreeCAD</a>,
+an <a href="https://opensourceecology.github.io/iconic-tutor/book.html">OSE mini-book</a>,
+and a <a href="https://opensourceecology.github.io/iconic-tutor/village.html">village design</a> view.
+Its contribution exercises hand you a real task on the wall,
+<a href="https://opensourceecology.github.io/iconic-tutor/contribute.html?task=wall-fastening">record the fastening</a>
+or <a href="https://opensourceecology.github.io/iconic-tutor/contribute.html?task=window-opening">cut in a window</a>,
+then check your change the same way the compiler checks its own. Finished work
+goes to the wiki through wikibot, where a person approves every page edit
+before it is published. More in
+<a href="https://wiki.opensourceecology.org/wiki/Parallelizing_Iconic_CAD_Development">Parallelizing Iconic CAD Development</a>.</p>
+
 <h2>The part library</h2>
 <p class="body">In July 2026 we developed
 <a href="https://github.com/OpenSourceEcology/vcs-library">vcs-library</a>,
@@ -237,7 +291,9 @@ validate — into FreeCAD itself.</p>
 <p class="body">The Seed Eco-Home needs hundreds of module types — walls today;
 roofs, floors, stairs, wiring, and plumbing to come. The plan is not to draw
 them all by hand. Because a module is a few lines of text judged by automated
-tests, drafting new ones is work AI agents can do and people can verify.
+tests, drafting new ones is work AI agents can do and people can verify. The
+wall is the template: each new module gets the same eleven outputs, and the
+tutor is how many people can take on modules at once.
 The OSE wiki holds the specifications; this compiler turns them into things
 a crew can build. That is the bet: <b>documentation that regenerates itself
 is how a village-scale construction set stays buildable by strangers.</b></p>
@@ -253,7 +309,7 @@ carries the tools to build the house and the operating system to run on it.</p>
   <td style="width:34%"><span class="lbl">PROJECT</span>ICONIC CAD — SEED ECO-HOME</td>
   <td style="width:22%"><span class="lbl">ORG</span>OPEN SOURCE ECOLOGY</td>
   <td style="width:22%"><span class="lbl">ORIGINAL AUTHOR</span>COLLIN DESANTIS</td>
-  <td style="width:22%"><span class="lbl">REV</span><span class="rev">V2.0.0</span></td>
+  <td style="width:22%"><span class="lbl">REV</span><span class="rev">V2.0.0<br>+ ICHL-015</span></td>
 </tr>
 <tr>
   <td><span class="lbl">SOURCE</span><a href="https://github.com/OpenSourceEcology/iconic-cad">github.com/OpenSourceEcology/iconic-cad</a></td>
