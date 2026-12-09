@@ -19,12 +19,9 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Validate pinned GVCS source lock
@@ -82,5 +79,16 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
+  # Deploy in its own job: run in the same job as the upload, deploy-pages@v4
+  # can miss the just-uploaded artifact ("No artifacts named github-pages were
+  # found"; actions/deploy-pages#451). Runs 48419701803 and 48422569083 failed so.
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
