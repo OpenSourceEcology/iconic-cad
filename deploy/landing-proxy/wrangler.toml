@@ -1,0 +1,6 @@
+name = "iconic-cad-landing"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+account_id = "3e3b86937ebd0c2f030202c853d2d393" # goodancestor
+workers_dev = false
+routes = [{ pattern = "iconic-cad.goodancestor.com/*", zone_name = "goodancestor.com" }]
