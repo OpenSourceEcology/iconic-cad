@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'web/**'
+      - 'landing/**'
       - 'gvcs-source-lock.json'
       - 'scripts/validate_gvcs_release.mjs'
       - '.github/workflows/publish-app.yml'
@@ -71,6 +72,13 @@ jobs:
             --receipt web/data/gvcs-build-receipt.json \
             --source-checkout gvcs-source \
             --stamp-receipt
+      - name: Add the project landing page under /about/
+        # iconic-cad.goodancestor.com is a Cloudflare Worker that serves this
+        # path (deploy/landing-proxy). It is static and needs no local model,
+        # so it lives here rather than on nimo-blk-ose.
+        run: |
+          test ! -e web/about
+          cp -R landing web/about
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
