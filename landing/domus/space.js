@@ -205,4 +205,3 @@ export function space(canvas,model,readout,t){
     }
   };
 }
-EOF

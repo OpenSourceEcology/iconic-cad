@@ -71,7 +71,7 @@ export function openCosts(model,say=(en)=>en,study=null){
     button(t('Try sample rates','Probar ejemplo'),sample),
     button(t('Clear all','Borrar todo'),()=>{if(replaceOK()){book=empty();render();}}));
   const info=el('p',t('Rates stay in this tab until reload. Save a file to reuse them.','Las tarifas duran hasta recargar la página. Guarda un archivo para reutilizarlas.'));
-  body.append(tools,totals,notice,warning,notes,grid,actions,info);
+  body.append(tools,totals,notice,warning,notes,actions,grid,info);
   dialog.append(head,body);
   dialog.onclose=()=>dialog.remove();
   const labels=[t('Item','Partida'),t('Quantity','Cantidad'),t('Parts / unit','Precio / ud.'),t('Hours / unit','Horas / ud.'),t('Wage / h','Tarifa / h'),t('Line total','Subtotal')];
@@ -136,4 +136,3 @@ export function openCosts(model,say=(en)=>en,study=null){
   }
   render();dialog.showModal();
 }
-EOF

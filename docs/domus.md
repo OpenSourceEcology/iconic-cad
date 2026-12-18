@@ -27,7 +27,7 @@ Run `node tests/run_js.mjs building`. The existing browser CI runner also invoke
 
 ## Public tour and component studies
 
-The [Domus page](https://iconic-cad.goodancestor.com/domus/) tells the story in English and Spanish, with an annotated plan, an exploded model and a water budget. Background comes from [Good Ancestor’s essay and Andrew Malone’s original account](https://goodancestor.com/open-source-urban-housing-for-the-caribbean-using-roman-inspired-design/). Both architectural images are original AI concept illustrations. The plan and volumes come from the reconstruction. Do not infer dimensions from the illustrations.
+The [Domus page](https://iconic-cad.goodancestor.com/domus/) tells the story in English and Spanish, with an annotated plan, an exploded model and a water budget. Background comes from [Good Ancestor’s essay and Andrew Malone’s original account](https://goodancestor.com/open-source-urban-housing-for-the-caribbean-using-roman-inspired-design/). The architectural images are original AI concept illustrations. The plan and volumes come from the reconstruction. Do not infer dimensions from the illustrations.
 
 The nine geometric studies in [kit.js](../landing/domus/kit.js) produce parameter JSON, an SVG elevation or plan, and a FreeCAD macro. A study opens next to the house in a fresh workbench. To add it to an edited document use Open JSON on its exported study file. Undo removes the staged group. The main workbench shows a rectangular envelope for the arch. The macro cuts the exact curved opening. The balcony sketch includes only the front rail. These studies exclude structural sizing, reinforcement, joints, hardware, drainage, electrical design and engineering approval.
 
