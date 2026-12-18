@@ -53,7 +53,7 @@ for(const path of ['landing/domus/index.html','web/building.html']){
   const data=readFileSync(path,'utf8').split('<script id="domus-data" type="application/json">')[1].split('</script>')[0];
   assert.deepEqual(JSON.parse(data),m,'Run node scripts/sync_domus.mjs for '+path);
 }
-assert.equal(designs.length,6);
+assert.equal(designs.length,9);
 for(const type of designs){
   for(const j of [3,4,5]){
     const study=design(type.id,Object.fromEntries(type.params.map(p=>[p[0],p[j]])));
@@ -69,3 +69,35 @@ for(const type of designs){
 assert.throws(()=>design('arch',{span:-1}),/dimension/);
 assert.match(macro(design('arch')),/makeCylinder/);
 assert.equal(JSON.stringify(m),baseline);
+
+const {takeoff,estimate,empty,partRows,parseBook,csv}=await import('../landing/domus/estimate.js');
+const q=takeoff(m);
+assert.equal(q.flatMap(x=>x.ids).length,m.components.length);
+assert.equal(q.reduce((n,r)=>n+r.unplaced,0),10);
+for(const k of ['door','window','deck','wall','column']){
+  const measured=(list)=>list.find(x=>x.key===k)?.qty||0;
+  assert.ok(Math.abs(measured(q)-measured(takeoff(m,'L1'))-measured(takeoff(m,'L2')))<1e-6);
+}
+assert.deepEqual(takeoff(stageStudy(m,design('roof')).next),q);
+const edited=structuredClone(m);
+edited.components[0].box[3]*=2;
+assert.ok(takeoff(edited)[0].qty>q[0].qty);
+const rates=empty();
+assert.equal(estimate(q,rates).missing,q.length);
+const example=[{...q[0],qty:2},{...q.find(r=>r.key==='door'),qty:1}];
+Object.assign(rates,{waste:10,contingency:5,rates:{wall:[100,3,20],door:[200,0,null]}});
+const result=estimate(example,parseBook(rates));
+assert.deepEqual([result.materials,result.labor,result.time,result.reserve,result.total,result.missing],[420,120,6,27,567,0]);
+assert.throws(()=>parseBook({...rates,waste:-1}));
+assert.throws(()=>parseBook({...rates,rates:{wall:[null,1,'4']}}));
+assert.throws(()=>parseBook({...rates,extras:[{name:'X',key:'wall',unit:'m',qty:2}]}));
+assert.match(csv(result,rates,'=1+1'),/'=1\+1/);
+rates.rates.wall[0]=null;
+assert.equal(estimate(example,rates).missing,1);
+for(const item of designs)for(let i=3;i<6;i++){
+  const s=design(item.id,Object.fromEntries(item.params.map(p=>[p[0],p[i]])));
+  assert.ok(partRows(s).every(x=>x.qty>0&&Number.isFinite(x.qty)));
+}
+assert.equal(partRows(design('wall'))[0].qty,3.348);
+assert.ok(partRows(design('arch'))[0].qty<1);
+console.log('PASS measured quantities, cost arithmetic and partial quote handling');

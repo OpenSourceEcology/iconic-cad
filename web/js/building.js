@@ -106,7 +106,7 @@ ${parts.map((c,i)=>'<Object type="Part::Box" Touched="1" name="'+c.id+'" id="'+(
 export function stageStudy(m,study,level='L1') {
   validate(m);
   assert(study?.schema==='iconic.study-part/1' && study.units==='mm' &&
-    ['arch','wall','balcony','court','tank','solar'].includes(study.id) &&
+    ['arch','wall','balcony','court','tank','solar','door','window','roof'].includes(study.id) &&
     Array.isArray(study.parts) && study.parts.length>0 && study.parts.length<=100 &&
     study.parts.every(p=>safe(p.name)&&boxOK(p.box)&&Object.hasOwn(families,p.family)) &&
     ['L1','L2'].includes(level),'Invalid part study');

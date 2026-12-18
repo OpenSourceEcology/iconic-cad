@@ -14,6 +14,8 @@ export async function verifyBuildingBrowser(browser, base) {
     await page.route('**/domus.json',route=>route.fulfill({status:403,body:'Forbidden'}));
     await page.goto(base+'/building.html');
     await page.locator('[data-id="L1_north_0"]').waitFor();
+    await page.locator('#budget').click();
+    await page.locator('.budgetTop button').click();
     await page.locator('[data-mode="L2"]').click();
     await page.locator('#list').selectOption('L2_raw');
     const x = page.locator('#fields input').first();
@@ -48,7 +50,27 @@ export async function verifyBuildingBrowser(browser, base) {
     assert.equal(await page.locator('.spot').count(),4);
     const fits = async () => assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),'Horizontal overflow');
     await fits();
+    await page.locator('#estimate').click();
+    const costFits=async()=>assert.ok(await page.locator('.budget').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+    await costFits();
+    await page.getByText('Try sample rates',{exact:true}).click();
+    assert.match(await page.locator('.budget .status').innerText(),/0 \/ 29/);
+    await page.getByText('+ Add work or materials',{exact:true}).click();
+    const extra=page.locator('.budget .line').last();
+    await extra.locator('input').first().fill('Labor only');
+    await extra.locator('input').nth(2).fill('0');
+    await extra.locator('input').nth(3).fill('12');
+    await extra.locator('input').nth(4).fill('25');
+    assert.equal(await extra.locator('b').innerText(),'300.00');
+    assert.match((await download('.budget .strong')).toString(),/Labor only/);
+    const rates=await download('.budget button:has-text("Save rates")');
+    assert.equal(JSON.parse(rates).extras[0].name,'Labor only');
+    await page.locator('.budgetTop button').click();
     await page.locator('#lang').click();
+    await page.locator('#price-part').click();
+    await costFits();
+    assert.equal(await page.locator('.budget .line b').count(),1);
+    await page.locator('.budgetTop button').click();
     assert.equal(await page.locator('html').getAttribute('lang'),'es');
     await page.locator('[data-floor="1"]').click();
     assert.equal(await page.locator('.spot').count(),3);
@@ -67,6 +89,22 @@ export async function verifyBuildingBrowser(browser, base) {
     await fits();
     await page.setViewportSize({width:1360,height:960});
     await page.locator('#lang').click();
+    assert.equal(await page.locator('#strip button').count(),8);
+    await page.locator('#later').click();
+    assert.equal(await page.locator('#album-index').textContent(),'02 / 08');
+    await page.locator('.hero3d').click();
+    await page.waitForFunction(()=>document.querySelector('#stage canvas')?.width>300);
+    await page.locator('[data-pose="court"]').click();
+    await page.locator('#stage canvas').press('ArrowUp');
+    await page.locator('[data-pose="orbit"]').click();
+    await page.locator('#separate').fill('5');
+    await page.locator('#cut').fill('70');
+    await page.locator('#layer').selectOption('services');
+    await page.locator('#hour').fill('18');
+    assert.equal(await page.locator('#rise').textContent(),'5 m');
+    assert.ok(await page.locator('#key').isVisible());
+    await page.locator('#dismiss').click();
+    assert.equal(await page.locator('#types button').count(),9);
     for(const item of await page.locator('#types button').all()){
       await item.click();
       assert.ok(await page.locator('#detail svg').count());
@@ -79,7 +117,7 @@ export async function verifyBuildingBrowser(browser, base) {
     await page.locator('#undo').click();
     assert.equal(await page.locator('[data-id="L1_study_arch_1_Portal"]').count(),0);
     assert.deepEqual(errors,[]);
-    console.log('PASS Domus tour, ES/EN, water, six studies and staged component');
+    console.log('PASS Domus tour, ES/EN, water, nine studies, immersive 3D, cost worksheet and staged component');
     console.log('PASS building study, change review, history, registration and exports');
   } finally { await page.close(); }
 }
