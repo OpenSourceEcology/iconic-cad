@@ -52,7 +52,13 @@ export async function verifyBuildingBrowser(browser, base) {
     await fits();
     await page.locator('[data-revision="before"]').click();
     await page.locator('[data-revision="after"]').click();
-    await page.locator('#study-inputs input[type=range]').first().fill('920');
+    const officeWidth=page.locator('#study-inputs input[type=range]').first();
+    assert.equal(await officeWidth.inputValue(),'863.6');
+    await officeWidth.fill('920');
+    await page.locator('#study-inputs button').click();
+    assert.equal(await officeWidth.inputValue(),'863.6');
+    assert.equal(new URL(await page.locator('#study-review').getAttribute('href')).searchParams.get('office'),'863.6');
+    await officeWidth.fill('920');
     assert.match(await page.locator('#study-diff').innerText(),/1 door/);
     const revisionURL=new URL(await page.locator('#study-review').getAttribute('href'));
     await page.locator('#revision summary').click();

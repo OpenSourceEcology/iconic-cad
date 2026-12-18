@@ -106,6 +106,18 @@ const {defaults,revise,fields,fromLink,brief}=await import('../landing/domus/ope
 const {sheet}=await import('../landing/domus/redline.js');
 const choice=defaults(), study=revise(m,choice);
 assert.equal(study.next.components.length,298);
+const openingBox=(model,id)=>model.components.find(c=>c.id===id).box;
+const insideDoor=openingBox(m,'L1_office_bath_o0');
+assert.deepEqual(openingBox(study.next,'L1_rev_office_door'),[12903.2,...insideDoor.slice(1)]);
+assert.deepEqual(openingBox(study.next,'L1_rev_portal_head'),[17119.6,8206,2438.4,304.8,3400,457.2]);
+assert.deepEqual(fromLink(new URLSearchParams('office=863.6')),choice);
+assert.equal(fromLink(new URLSearchParams('office=864')).office,864);
+assert.throws(()=>fromLink(new URLSearchParams('office=863.62')));
+assert.throws(()=>revise(m,{...choice,office:863.62}));
+const movedInside=structuredClone(m);
+openingBox(movedInside,'L1_office_bath_o0')[1]+=100;
+assert.throws(()=>revise(movedInside,choice),/reference geometry/);
+assert.match(brief(choice).intent,/option 1 from rendering 7/);
 assert.equal(takeoff(study.next).find(x=>x.key==='door').qty,29);
 assert.ok(Math.abs(takeoff(study.next)[0].qty-q[0].qty-study.built+study.removed)<1e-7);
 assert.deepEqual(brief(choice).response,choice);
@@ -126,6 +138,7 @@ for(const mask of [1,2,3,4,5,6,7])for(const size of [3,4,5]){
   const {next}=revise(m,picked);
   assert.deepEqual(check(next),[]);
   const at=(x,y,z)=>next.components.find(c=>c.level==='L1'&&c.box&&[x,y,z].every((v,i)=>v>=c.box[i]&&v<c.box[i]+c.box[i+3]))?.family;
+  if(picked.office)assert.equal(openingBox(next,'L1_rev_office_door')[1],insideDoor[1]);
   assert.equal(at(13000,15650,1100),picked.office?'door':'wall');
   assert.equal(at(15189,6800,1100),picked.north?undefined:'wall');
   assert.equal(at(15189,6800,2500),'wall');

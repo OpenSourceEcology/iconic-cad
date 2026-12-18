@@ -59,6 +59,13 @@ export function space(canvas,model,readout,t){
       }
     }else{
       box(x,z,y,w,d,h,...base,systems.includes(c.family)?c.family:'');
+      // Rendering 7, option 1. The dark face trim stays outside the clear
+      // opening and is illustrative finish, excluded from the wall takeoff.
+      if(c.id==='L1_rev_portal_head'){
+        const band=.095,face=x+w,trim=0x302a27;
+        for(const edge of [z-band,z+d])box(face,edge,0,.035,band,y,trim,l,c.id);
+        box(face,z-band,y,.035,d+band*2,band,trim,l,c.id);
+      }
       if(c.family==='column')for(const a of [.01,2.74,5.77])box(x-.06,z-.06,a,w+.12,d+.12,.15,0xe6c39a);
     }
   }
@@ -97,7 +104,9 @@ export function space(canvas,model,readout,t){
   for(const a of [[3,4,5.2],[8,3,3],[4,11,4],[10,12,2.2],[2,8,2.3],[17.95,6.6,1.6],[30.4,13.7,1.8]])grow(...a);
   const vessel=new T.CylinderGeometry(.28,.19,.63,12);
   const clay=new T.MeshStandardMaterial({color:0xba5d33});
-  for(const [x,z] of [[18.25,8.28],[18.25,11.6],[29.6,6.55],[29.6,13.42],[10.8,6.65],[10.8,13.18]]){
+  const atPortal=model.openings?.portal;
+  const pots=atPortal?[]:[[18.25,8.28],[18.25,11.6]];
+  for(const [x,z] of [...pots,[29.6,6.55],[29.6,13.42],[10.8,6.65],[10.8,13.18]]){
     const pot=new T.Mesh(vessel,clay);
     pot.position.set(x,.3,z);pot.castShadow=true;plants.add(pot);grow(x,z,1.44);
   }
@@ -114,7 +123,7 @@ export function space(canvas,model,readout,t){
   boxes.castShadow=true;boxes.receiveShadow=true;boxes.frustumCulled=false;scene.add(boxes);
   const matrix=new T.Matrix4(),color=new T.Color(),shown=[];
   const stops={
-    passage:[20.7,1.63,10,Math.PI,-.025],
+    passage:[20.7,1.55,9.906,Math.PI,-.035],
     court:[30.5,1.6,9.95,Math.PI,0],garden:[3.8,1.68,7.5,.27,-.04],
     gallery:[30.4,4.67,9.86,Math.PI,-.28],kitchen:[17.52,1.64,10.8,3.36,-.07],
     street:[48,2.7,16,3.7,.04]
