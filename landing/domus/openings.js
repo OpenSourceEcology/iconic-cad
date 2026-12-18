@@ -1,7 +1,8 @@
 // A constrained change proposal for one specific plan, in local millimetres.
 // Language models and links may propose widths, never executable geometry.
+import {sectionModel,initialSection} from './section.js';
 export const schema='iconic.domus-openings/1';
-export const baseRevision='2026-12-18.1';
+export const baseRevision='2026-12-18.2';
 // Existing L1 inside door, in the east wall. Mirror the entire rough opening.
 const inside=[17170.4,14986,0,304.8,863.6,2133.6];
 export const mirrorWidth=inside[4];
@@ -14,10 +15,10 @@ export const defaults=()=>({schema,revision:baseRevision,...Object.fromEntries(f
 const round=n=>Math.round(n*1000)/1000;
 const anchors={
   L1_office_bath_o0:inside,
-  L1_office_0:[12903.2,14630.4,0,304.8,4876.8,2895.6],
-  L1_office_entry_0:[13208,14630.4,0,4267.2,304.8,2895.6],
-  L1_kitchen_top_0:[13208,6629.4,0,3911.6,304.8,2895.6],
-  L1_kitchen_base_0:[13208,12877.8,0,3911.6,304.8,2895.6],
+  L1_office_0:[12903.2,14630.4,0,304.8,4876.8,4267.2],
+  L1_office_entry_0:[13208,14630.4,0,4267.2,304.8,4267.2],
+  L1_kitchen_top_0:[13208,6629.4,0,3911.6,304.8,4267.2],
+  L1_kitchen_base_0:[13208,12877.8,0,3911.6,304.8,4267.2],
   L1_dining_entry_o0:[14173.2,4876.8,0,2032,304.8,2133.6],
   L1_service_o4:[12039.6,16764,0,812.8,304.8,2133.6]
 };
@@ -50,8 +51,17 @@ export function brief(p){
     response:parseProposal(p)
   };
 }
+const wallVolume=items=>items.filter(c=>c.family==='wall'&&c.box).reduce((v,c)=>v+c.box[3]*c.box[4]*c.box[5]/1e9,0);
 export function revise(m,p){
   parseProposal(p);
+  if(m.revision.startsWith(baseRevision+'/section/')&&!m.sources.openings){
+    const original=sectionModel(m,initialSection);
+    original.revision=baseRevision;
+    const result=revise(original,p);
+    result.next=sectionModel(result.next,m.basis.section);
+    result.built=wallVolume(result.next.components.filter(c=>c.id.startsWith('L1_rev_portal_')));
+    return result;
+  }
   required(m.revision===baseRevision&&m.units==='mm'&&!m.sources.openings,'This proposal requires the original Domus revision');
   const affected=new Set(),added=[],changes=[];
   for(const [id,box] of Object.entries(anchors)){
@@ -60,7 +70,7 @@ export function revise(m,p){
   }
   function part(id,name,box,door=false){
     added.push({id:'L1_rev_'+id,name,level:'L1',source:'openings',review:'proposed',
-      family:door?'door':'wall',box:box.map(round),...(door?{opening:true,note:'Door envelope. Handing and swing unconfirmed.'}:{})});
+      family:door?'door':'wall',...(!door?{sectionTop:'ground'}:{}),box:box.map(round),...(door?{opening:true,note:'Door envelope. Handing and swing unconfirmed.'}:{})});
   }
   // One wall becomes two jambs and the remaining masonry over a clear void.
   function frame(key,name,box,axis,center,height,door=false){
@@ -82,7 +92,7 @@ export function revise(m,p){
     const label=p.office===mirrorWidth?'L1 office · west courtyard door mirroring inside door':'L1 office · west courtyard door (custom width)';
     frame('office',label,anchors.L1_office_0,1,inside[1]+p.office/2,inside[5],true);
   }
-  if(p.portal)frame('portal','East kitchen portal · option 1 (rendering 7)',[17119.6,6629.4,0,304.8,6553.2,2895.6],1,9906,2438.4);
+  if(p.portal)frame('portal','East kitchen portal · option 1 (rendering 7)',[17119.6,6629.4,0,304.8,6553.2,4267.2],1,9906,2438.4);
   if(p.north){
     affected.add('L1_kitchen_top_0');
     frame('north','North kitchen opening',anchors.L1_kitchen_top_0,0,15189.2,2133.6);
@@ -101,7 +111,6 @@ export function revise(m,p){
   next.revision=baseRevision+'-study-01b-'+p.office+'-'+p.portal+'-'+p.north;
   next.sources.openings='Domus study 01b · L1 courtyard door and kitchen changes, pending review';
   next.openings={...p};
-  const wallVolume=items=>items.filter(c=>c.family==='wall'&&c.box).reduce((v,c)=>v+c.box[3]*c.box[4]*c.box[5]/1e9,0);
   const removed=wallVolume(m.components.filter(c=>affected.has(c.id)))-wallVolume(added.filter(c=>!c.id.startsWith('L1_rev_portal_')));
   const built=wallVolume(added.filter(c=>c.id.startsWith('L1_rev_portal_')));
   return {next,changes,removed,built,door:p.office?1:0};

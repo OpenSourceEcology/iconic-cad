@@ -1,4 +1,4 @@
-import {mirrorWidth,defaults,fields,revise,brief,parseProposal} from './openings.js';
+import {mirrorWidth,defaults,fields,revise,brief,parseProposal} from './openings.js?v=6';
 
 const $=id=>document.getElementById(id);
 const num=n=>Number(n.toFixed(2));

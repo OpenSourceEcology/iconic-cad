@@ -50,6 +50,10 @@ export async function verifyBuildingBrowser(browser, base) {
     assert.equal(await page.locator('.spot').count(),4);
     const fits = async () => assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),'Horizontal overflow');
     await fits();
+    await page.locator('#heights input').first().fill('17');
+    const heightURL=new URL(await page.locator('#section-edit').getAttribute('href'));
+    assert.equal(heightURL.searchParams.get('rise'),'17');
+    await page.locator('#section-reset').click();
     await page.locator('[data-revision="before"]').click();
     await page.locator('[data-revision="after"]').click();
     const officeWidth=page.locator('#study-inputs input[type=range]').first();
@@ -139,6 +143,11 @@ export async function verifyBuildingBrowser(browser, base) {
     await page.waitForFunction(()=>document.querySelector('#stage canvas')?.width>300);
     assert.equal(await page.locator('#view-edition').textContent(),'Proposal');
     await page.locator('#dismiss').click();
+    await page.goto(base+'/building.html'+heightURL.search);
+    await page.locator('#apply-height').click();
+    assert.equal(JSON.parse(await download('#save')).levels[1].origin[2],5181.6);
+    await page.locator('#undo').click();
+    assert.equal(JSON.parse(await download('#save')).levels[1].origin[2],4876.8);
     await page.goto(base+'/building.html'+revisionURL.search);
     await page.waitForSelector('#proposal-plans svg');
     assert.equal(await page.locator('#proposal-plans svg').count(),2);

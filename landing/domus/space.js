@@ -1,3 +1,4 @@
+import {roofProfile} from './section.js';
 // Millimetres in XY plan space become metres in Three's XZ plane.
 // Only the measured boxes carry IDs. Landscape and joinery are illustrations.
 import * as T from './three.module.js';
@@ -7,6 +8,9 @@ export function space(canvas,model,readout,t){
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
+  const floor=model.levels[1].origin[2]/1000;
+  const {clear,low,high}=model.basis.section;
+  const soffit=clear*.3048,peak=floor+high*.3048,eave=floor+low*.3048;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.045,220);
   const sky=new T.HemisphereLight(0xfff7df,0xcab69c,1.65);
   const sun=new T.DirectionalLight(0xffedd4,2.25);
@@ -66,20 +70,46 @@ export function space(canvas,model,readout,t){
         for(const edge of [z-band,z+d])box(face,edge,0,.035,band,y,trim,l,c.id);
         box(face,z-band,y,.035,d+band*2,band,trim,l,c.id);
       }
-      if(c.family==='column')for(const a of [.01,2.74,5.77])box(x-.06,z-.06,a,w+.12,d+.12,.15,0xe6c39a);
+      if(c.family==='column')for(const a of [.01,soffit-.15,eave-.15])box(x-.06,z-.06,a,w+.12,d+.12,.15,0xe6c39a);
     }
   }
   // Illustrative cornices and rails at the interior of the gallery.
   for(const [x,z,w,d] of [[20.955,6.91,8.74,.04],[20.955,12.86,8.74,.04],[20.96,6.91,.04,6],[29.65,6.91,.04,6]]){
     const n=Math.ceil(Math.max(w,d)/.18);
-    box(x,z,4.04,w,d,.065,0x51342a,1);
-    for(let i=0;i<n;i++)box(x+i*w/n,z+i*d/n,3.048,.026,.026,1,0x48362b,1);
-    box(x,z,2.79,w,d,.105,0x85492a,1);
+    box(x,z,floor+.992,w,d,.065,0x51342a,1);
+    for(let i=0;i<n;i++)box(x+i*w/n,z+i*d/n,floor,.026,.026,1,0x48362b,1);
+    box(x,z,floor-.258,w,d,.105,0x85492a,1);
   }
-  for(const [x,z,w,d] of [[12.75,0,25.6,6.91],[12.75,12.91,25.6,6.9],[12.75,6.91,8.2,6],[29.7,6.91,8.65,6]]){
-    box(x,z,5.97,w,d,.24,0xb5633d,1,'','',true);
-    for(let k=0;k<w;k+=.72)box(x+k,z,5.85,.105,d,.12,0x754024,1,'','',true);
+  // Four roof faces meet at a lower rim around the open court. This surface
+  // illustrates the fall only. It is excluded from the CAD volume schedule.
+  const corners=(x,z,X,Z,h)=>[[x,h,z],[X,h,z],[X,h,Z],[x,h,Z]];
+  const outer=corners(15.9258,0,38.0238,19.812,peak+.04);
+  const inner=corners(20.955,6.9088,29.6926,12.9032,eave+.04);
+  const vertices=[];
+  function band(a,b){
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      vertices.push(...a[i],...b[i],...b[j],...a[i],...b[j],...a[j]);
+    }
   }
+  const {run,fall,split}=roofProfile(model.basis.section);
+  if(split){
+    const inset=run*.3048;
+    const bend=corners(15.9258+inset,inset,38.0238-inset,19.812-inset,peak+.04-fall*.3048);
+    band(outer,bend);band(bend,inner);
+  }else band(outer,inner);
+  const roofGeometry=new T.BufferGeometry();
+  roofGeometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  roofGeometry.computeVertexNormals();
+  const plane=new T.Plane(new T.Vector3(-1,0,0),40);
+  renderer.localClippingEnabled=true;
+  const tile=new T.MeshStandardMaterial({color:0xb5633d,side:T.DoubleSide,clippingPlanes:[plane],clipShadows:true});
+  const roofMesh=new T.Mesh(roofGeometry,tile);
+  roofMesh.castShadow=true;roofMesh.receiveShadow=true;scene.add(roofMesh);
+  // Diagrammatic beam bands under the service slab. The supporting column
+  // grid is unresolved, so it appears only in the section sketch.
+  const drop=floor-.1524-soffit;
+  if(drop>.001)for(const x of [15.9258,20.6502])box(x,0,soffit,.3048,19.812,drop,0xa4937e);
   // Courtyard kitchen island, dining table, and planted garden.
   box(15.6,8.4,0,.84,3.1,.91,0xa25831);box(15.52,8.32,.91,1,3.26,.08,0xefd5ae);
   for(const [x,z] of [[6,8],[14.45,1.35]]){
@@ -118,26 +148,30 @@ export function space(canvas,model,readout,t){
     }
   }
   // A row of timber beams above the open kitchen.
-  for(let z=7;z<12.91;z+=.55)box(14.42,z,2.75,6.48,.09,.14,0x814624,1);
+  for(let z=7;z<12.91;z+=.55)box(14.42,z,soffit-.14,6.48,.09,.14,0x814624);
   const boxes=new T.InstancedMesh(cube,plaster,shapes.length);
   boxes.castShadow=true;boxes.receiveShadow=true;boxes.frustumCulled=false;scene.add(boxes);
   const matrix=new T.Matrix4(),color=new T.Color(),shown=[];
   const stops={
     passage:[20.7,1.55,9.906,Math.PI,-.035],
     court:[30.5,1.6,9.95,Math.PI,0],garden:[3.8,1.68,7.5,.27,-.04],
-    gallery:[30.4,4.67,9.86,Math.PI,-.28],kitchen:[17.52,1.64,10.8,3.36,-.07],
-    street:[48,2.7,16,3.7,.04]
+    roofline:[46,peak+5,22,3.62,-.51],
+    gallery:[30.4,floor+1.622,9.86,Math.PI,-.28],kitchen:[17.52,1.64,10.8,3.36,-.07],
+    street:[48,3.4,16,3.7,.12]
   };
   let yaw=1.08,pitch=.79,dist=1,walk=null,selected='',state={},frame=0;
   function build(){
     let j=0;
     const edge=state.section*.382;
+    roofMesh.visible=state.roof&&state.floor!=='ground';
+    roofMesh.position.y=state.lift;
+    plane.constant=edge;
     for(const s of shapes){
       if((s.roof&&!state.roof)||s.x>=edge||state.floor==='ground'&&s.l||state.floor==='upper'&&!s.l)continue;
       if(state.layer==='shell'&&s.system)continue;
       const w=Math.min(edge-s.x,s.w);
       let h=s.h;
-      if(state.floor==='ground')h=Math.min(h,3.048-s.y);
+      if(state.floor==='ground')h=Math.min(h,floor-s.y);
       if(h<=0)continue;
       matrix.makeScale(w,h,s.d);matrix.setPosition(s.x+w/2,s.y+h/2+s.l*state.lift,s.z+s.d/2);
       boxes.setMatrixAt(j,matrix);
@@ -165,7 +199,7 @@ export function space(canvas,model,readout,t){
     const vertical=Math.tan(camera.fov*Math.PI/360),horizontal=vertical*camera.aspect;
     const u=Math.cos(yaw),v=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);
     let r=0;
-    for(const x of [-19.2,20.6])for(const z of [-10.2,10.1])for(const y of [-.2-mid,6.25+state.lift-mid]){
+    for(const x of [-19.2,20.6])for(const z of [-10.2,10.1])for(const y of [-.2-mid,peak+.25+state.lift-mid]){
       const along=x*u+z*v,side=x*v-z*u,up=y*a-along*b;
       r=Math.max(r,along*a+y*b+Math.max(Math.abs(side)/horizontal,Math.abs(up)/vertical)*1.14);
     }
@@ -183,7 +217,7 @@ export function space(canvas,model,readout,t){
         camera.position.set(...walk);
         camera.lookAt(walk[0]+Math.cos(yaw),walk[1]+Math.tan(pitch),walk[2]+Math.sin(yaw));
       }else{
-        const mid=state.floor==='ground'?1.4:3.1+state.lift/2;
+        const mid=state.floor==='ground'?floor/2:(peak+state.lift)/2;
         const r=dist*fitDistance(mid);
         camera.far=Math.max(220,r+70);camera.updateProjectionMatrix();
         camera.position.set(19+r*Math.cos(pitch)*Math.cos(yaw),mid+r*Math.sin(pitch),10+r*Math.cos(pitch)*Math.sin(yaw));
@@ -242,7 +276,7 @@ export function space(canvas,model,readout,t){
     },
     dispose(){
       observer.disconnect();cancelAnimationFrame(frame);
-      for(const item of [cube,leaf,stem,vessel,clay,plaster,...plantMaterials,boxes,renderer])item.dispose();
+      for(const item of [cube,leaf,stem,vessel,clay,plaster,roofGeometry,tile,...plantMaterials,boxes,renderer])item.dispose();
       sun.shadow.dispose();
     }
   };

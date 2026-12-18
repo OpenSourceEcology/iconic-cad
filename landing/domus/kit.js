@@ -6,7 +6,7 @@ export const designs=[
     ['pier','Pier width','Ancho de pilar',200,600,350,25]]},
   {id:'wall',name:['Masonry','Muro'],params:[
     ['length','Wall length','Largo del muro',2400,6500,4200,100],
-    ['height','Wall height','Altura del muro',2400,3900,3000,100],
+    ['height','Wall height','Altura del muro',2400,6100,3000,100],
     ['window','Window width','Ancho de ventana',600,2000,1200,100]]},
   {id:'door',name:['Door','Puerta'],params:[
     ['width','Clear width','Ancho libre',700,1300,900,25],

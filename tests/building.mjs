@@ -109,7 +109,7 @@ assert.equal(study.next.components.length,298);
 const openingBox=(model,id)=>model.components.find(c=>c.id===id).box;
 const insideDoor=openingBox(m,'L1_office_bath_o0');
 assert.deepEqual(openingBox(study.next,'L1_rev_office_door'),[12903.2,...insideDoor.slice(1)]);
-assert.deepEqual(openingBox(study.next,'L1_rev_portal_head'),[17119.6,8206,2438.4,304.8,3400,457.2]);
+assert.deepEqual(openingBox(study.next,'L1_rev_portal_head'),[17119.6,8206,2438.4,304.8,3400,1828.8]);
 assert.deepEqual(fromLink(new URLSearchParams('office=863.6')),choice);
 assert.equal(fromLink(new URLSearchParams('office=864')).office,864);
 assert.throws(()=>fromLink(new URLSearchParams('office=863.62')));
@@ -149,3 +149,44 @@ for(const mask of [1,2,3,4,5,6,7])for(const size of [3,4,5]){
 assert.match(sheet(study.next,'after',choice),/stroke-dasharray/);
 assert.equal(JSON.stringify(m),baseline);
 console.log('PASS all opening combinations, dimensions, preservation, stale edits, volumes and schedule');
+
+const {initialSection,sectionModel,elevation,roofProfile,runs}=await import('../landing/domus/section.js');
+assert.deepEqual(m.basis.section,initialSection);
+assert.equal(m.levels[1].origin[2],4876.8);
+assert.equal(openingBox(m,'L1_office_0')[5],4267.2);
+assert.equal(openingBox(m,'L2_back_0')[5],4876.8);
+assert.equal(openingBox(m,'L2_plant_partition_0')[5],3657.6);
+assert.equal(openingBox(m,'L1_pier1')[5],8534.4);
+for(const id of ['L2_potable','L2_raw']){
+  const box=openingBox(m,id),slab=openingBox(m,'L2_plant_slab');
+  assert.equal(box[2],slab[2]+slab[5]);
+  for(const i of [0,1])assert.ok(box[i]>=slab[i]&&box[i]+box[i+3]<=slab[i]+slab[i+3]);
+}
+assert.ok(openingBox(m,'L2_pump')[0]<openingBox(m,'L2_potable')[0]);
+assert.ok(openingBox(m,'L2_skid')[0]>openingBox(m,'L2_potable')[0]);
+for(const p of [{pitch:4,rise:17,clear:15,high:16,low:13},{pitch:0,rise:11,clear:9,high:11,low:9},{pitch:3,rise:20,clear:19.5,high:20,low:19.5}]){
+  const a=sectionModel(study.next,p);
+  assert.deepEqual(check(a),[]);
+  const b=revise(sectionModel(m,p),choice);
+  assert.deepEqual(a.components,b.next.components);
+  assert.deepEqual(openingBox(a,'L1_office_bath_o0'),insideDoor);
+  assert.deepEqual(openingBox(a,'L2_raw'),openingBox(m,'L2_raw'));
+  assert.ok(Math.abs(takeoff(a)[0].qty-takeoff(sectionModel(m,p))[0].qty-b.built+b.removed)<1e-6);
+  assert.deepEqual(sectionModel(a,initialSection).components,study.next.components);
+  assert.match(elevation(p),/Concrete frame/);
+}
+assert.throws(()=>sectionModel(m,{...initialSection,clear:16}));
+assert.throws(()=>sectionModel(m,{...initialSection,low:17}));
+assert.equal(JSON.stringify(m),baseline);
+console.log('PASS Domus section, tank slab coordinates, mirrored opening and height changes in both orders');
+
+const roofStudy=roofProfile(initialSection);
+assert.equal(roofStudy.run,9);
+assert.equal(roofStudy.fall,3);
+assert.equal(roofStudy.fall/roofStudy.run,4/12);
+for(const [i,r] of runs.entries()){
+  assert.equal(roofStudy.fall+roofStudy.inside[i]*(r-roofStudy.run)/12,4);
+}
+assert.equal(roofProfile({...initialSection,pitch:0}).split,false);
+assert.equal(roofProfile({...initialSection,pitch:2}).split,false);
+assert.throws(()=>roofProfile({...initialSection,pitch:-1}));
