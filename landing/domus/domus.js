@@ -1,6 +1,7 @@
 import {mountKit} from './kit.js?v=3';
-import {album,viewer} from './tour.js?v=4';
-import {openCosts} from './costs.js';
+import {album,viewer} from './tour.js?v=5';
+import {mountRevision} from './redline.js';
+import {openCosts} from './costs.js?v=5';
 const $=id=>document.getElementById(id);
 let es=new URLSearchParams(location.search).get('lang')==='es';
 const say=(en,spanish)=>es?spanish:en;
@@ -108,6 +109,7 @@ let selectedStudy;
 const kit=mountKit(say,s=>selectedStudy=s);
 const openView=viewer(model,say);
 const scenes=album(say,openView);
+const study=mountRevision(model,say,openView,openCosts);
 document.querySelectorAll('[data-walk]').forEach(b=>b.onclick=()=>openView());
 $('estimate').onclick=()=>openCosts(model,say);
 $('price-part').onclick=()=>openCosts(model,say,selectedStudy);
@@ -118,7 +120,7 @@ function language(){
   }
   $('lang').textContent=es?'EN':'ES';$('lang').setAttribute('aria-label',es?'English':'Español');
   $('prev').setAttribute('aria-label',say('Previous','Anterior'));$('next').setAttribute('aria-label',say('Next','Siguiente'));
-  kit();scenes();water();show(current);
+  kit();scenes();water();show(current);study();
 }
 $('lang').onclick=()=>{es=!es;language();const u=new URL(location.href);u.searchParams.set('lang',es?'es':'en');history.replaceState(null,'',u);};
 $('prev').onclick=()=>show(current-1);$('next').onclick=()=>show(current+1);

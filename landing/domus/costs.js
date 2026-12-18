@@ -7,12 +7,12 @@ function download(name,text,type){
   a.href=URL.createObjectURL(new Blob([text],{type}));
   a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
-export function openCosts(model,say=(en)=>en,study=null){
+export function openCosts(model,say=(en)=>en,study=null,original=null){
   const t=say;
   const dialog=document.createElement('dialog');
   dialog.className='budget';
   dialog.setAttribute('aria-label',t('Cost worksheet','Hoja de costos'));
-  const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('costs.css',import.meta.url);
+  const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('costs.css?v=5',import.meta.url);
   if(!document.querySelector('link[href="'+link.href+'"]'))document.head.append(link);
   document.body.append(dialog);
   const el=(tag,text='',cls='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e;};
@@ -71,7 +71,10 @@ export function openCosts(model,say=(en)=>en,study=null){
     button(t('Try sample rates','Probar ejemplo'),sample),
     button(t('Clear all','Borrar todo'),()=>{if(replaceOK()){book=empty();render();}}));
   const info=el('p',t('Rates stay in this tab until reload. Save a file to reuse them.','Las tarifas duran hasta recargar la página. Guarda un archivo para reutilizarlas.'));
-  body.append(tools,totals,notice,warning,notes,actions,grid,info);
+  const comparison=el('p','','comparison');
+  comparison.hidden=!original;
+  if(original)title.textContent=t('Proposal · parts & labor','Propuesta · materiales y mano de obra');
+  body.append(tools,totals,comparison,notice,warning,notes,actions,grid,info);
   dialog.append(head,body);
   dialog.onclose=()=>dialog.remove();
   const labels=[t('Item','Partida'),t('Quantity','Cantidad'),t('Parts / unit','Precio / ud.'),t('Hours / unit','Horas / ud.'),t('Wage / h','Tarifa / h'),t('Line total','Subtotal')];
@@ -86,6 +89,17 @@ export function openCosts(model,say=(en)=>en,study=null){
     totals.replaceChildren();
     for(const [name,n] of [[t('Parts','Materiales'),cash(materials)],[t('Hours','Horas'),fmt(time)],[t('Labor','Mano de obra'),cash(labor)],[t('Contingency','Imprevistos'),cash(reserve)],[t('Known subtotal','Subtotal conocido')+' · '+book.currency,cash(total)]]){
       const d=el('div',name);d.append(el('b',invalid?'—':n));totals.append(d);
+    }
+    if(original){
+      const prior=takeoff(original,scope);
+      const before=estimate([...prior,...rows.filter(r=>r.extra)],book);
+      const changed=rows.filter(r=>!r.extra&&r.qty!==prior.find(o=>o.key===r.key)?.qty);
+      const ready=!invalid&&!estimate(changed,book).missing;
+      const delta=total-before.total;
+      comparison.textContent=t('Original known subtotal ','Subtotal original conocido ')+book.currency+' '+cash(before.total)
+        +' · '+(ready?t('Change ','Cambio ')+(delta<0?'−':'+')+cash(Math.abs(delta)):
+        t('Price the changed lines to compare','Completa las partidas modificadas para comparar'))
+        +t('. New-build comparison only. Excludes demolition, structural changes and other unpriced work.','. Solo obra nueva. Se excluyen demoliciones, cambios estructurales y partidas sin precio.');
     }
     const demo=book.demo?t('SAMPLE RATES · fictitious figures · ','EJEMPLO · cifras ficticias · '):'';
     notice.textContent=demo+(invalid?t('Correct invalid values before exporting.','Corrige los campos no válidos.'):
