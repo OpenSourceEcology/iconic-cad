@@ -1,6 +1,7 @@
 import {stageStudy,families,validate,solids,check,propose,schedule,fcstd} from './building.js?v=3';
 
 const $=id=>document.getElementById(id);
+let previewVersion=0;
 let model, selected, mode='L1', refs=[], pending=null;
 const undoStack=[], future=[];
 const component=()=>model.components.find(c=>c.id===selected);
@@ -19,6 +20,7 @@ function save(name,content,type='application/json'){
 }
 const json=(name,obj)=>save(name,JSON.stringify(obj,null,2));
 function clearPreview(){
+  previewVersion++;$('proposal-plans').hidden=true;$('proposal-plans').replaceChildren();
   pending=null; $('confirm').disabled=true; $('review').textContent='';
 }
 function commit(m){
@@ -70,6 +72,9 @@ function draw(){
   parts.sort((a,b)=>iso? a.level.localeCompare(b.level)||order(a)-order(b) :
     (a.id===selected)-(b.id===selected)||order(a)-order(b));
   for(const c of parts){
+    // Leave the passage clear on the floor plan. Its head remains selectable
+    // in the schedule and in the exploded view.
+    if(!iso&&c.source==='openings'&&c.box[2]>1200&&c.id!==selected)continue;
     const pts=points(c);
     coords.push(...pts);
     const active=c.id===selected;
@@ -123,10 +128,42 @@ function choose(id){
   if(mode==='L1'||mode==='L2') mode=component().level;
   render();
 }
-function preview(){
+async function loadExample(query){
   clearPreview();
+  const version=previewVersion;
+  $('changes').open=true;
+  try{
+    const {fromLink}=await import('../about/domus/openings.js');
+    if(version!==previewVersion)return;
+    $('proposal').value=JSON.stringify(fromLink(query),null,2);
+    await preview();
+  }catch(e){if(version===previewVersion)$('review').textContent=e.message;}
+  $('changes').scrollIntoView({block:'start'});
+}
+async function preview(){
+  clearPreview();
+  const version=previewVersion;
   try {
-    const p=propose(model,JSON.parse($('proposal').value));
+    const data=JSON.parse($('proposal').value);
+    if(data?.schema==='iconic.domus-openings/1'){
+      const [{revise},{sheet}]=await Promise.all([import('../about/domus/openings.js'),import('../about/domus/redline.js')]);
+      if(version!==previewVersion)return;
+      const {next,changes,built,removed}=revise(model,data);
+      const hits=check(validate(next));
+      const area=$('proposal-plans');
+      for(const [m,state,name] of [[model,'before','Before'],[next,'after','Proposed']]){
+        const fig=document.createElement('figure'),cap=document.createElement('figcaption');
+        cap.textContent=name;fig.innerHTML=sheet(m,state,data);fig.append(cap);area.append(fig);
+      }
+      area.hidden=false;
+      $('review').textContent=[...changes,
+        'Wall volume omitted '+removed.toFixed(2)+' m³ · added '+built.toFixed(2)+' m³',
+        'Concept only. Check structure, services, clearances and door swing. Overlapping volumes: '+hits.length,
+        hits.slice(0,5).join(', '),hits.length?'Resolve conflicts before applying.':'Apply locally, then save a separate model or undo.'].filter(Boolean).join('\n');
+      if(!hits.length){pending=next;$('confirm').disabled=false;}
+      return;
+    }
+    const p=propose(model,data);
     const hits=check(p.next);
     $('review').textContent=p.changes.join('\n')+'\nOverlaps after edit: '+hits.length+' '+hits.slice(0,8).join(', ');
     pending=p.next; $('confirm').disabled=false;
@@ -176,6 +213,7 @@ function init(m){
       response:{schema:'iconic.change/1',revision:model.revision,edits:[{id:c.id,before:c.box??null,after:c.box??[],reason:''}]}});
     $('changes').open=true;
   };
+  $('example').onclick=()=>loadExample(new URLSearchParams());
   $('proposal').oninput=clearPreview;$('preview').onclick=preview;
   $('confirm').onclick=()=>{if(pending){commit(pending);$('proposal').value='';$('review').textContent='Applied locally. Save model to retain changes.';}};
   $('cancel').onclick=()=>{clearPreview();$('proposal').value='';};
@@ -188,6 +226,10 @@ function init(m){
       if(f.size>8000000)throw Error('Maximum file size is 8 MB');
       const data=JSON.parse(await f.text());
       if(id==='file'){
+        if(data.schema==='iconic.domus-openings/1'){
+          $('proposal').value=JSON.stringify(data,null,2);$('changes').open=true;
+          await preview();$('changes').scrollIntoView({block:'start'});return;
+        }
         if(data.schema==='iconic.study-part/1'){addPart(data);return;}
         validate(data);selected=null;mode='L1';$('trace').checked=false;
         $('filter').value=$('search').value='';commit(data);
@@ -216,7 +258,8 @@ function init(m){
   };
   render();
   const q=new URLSearchParams(location.search);
-  if(q.has('study')){
+  if(q.get('case')==='openings')loadExample(q);
+  else if(q.has('study')){
     import('../about/domus/kit.js?v=3').then(({design})=>{
       const values=Object.fromEntries([...q.entries()].map(([k,v])=>[k,Number(v)]));
       addPart(design(q.get('study'),values));

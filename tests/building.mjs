@@ -101,3 +101,38 @@ for(const item of designs)for(let i=3;i<6;i++){
 assert.equal(partRows(design('wall'))[0].qty,3.348);
 assert.ok(partRows(design('arch'))[0].qty<1);
 console.log('PASS measured quantities, cost arithmetic and partial quote handling');
+
+const {defaults,revise,fields,fromLink,brief}=await import('../landing/domus/openings.js');
+const {sheet}=await import('../landing/domus/redline.js');
+const choice=defaults(), study=revise(m,choice);
+assert.equal(study.next.components.length,298);
+assert.equal(takeoff(study.next).find(x=>x.key==='door').qty,29);
+assert.ok(Math.abs(takeoff(study.next)[0].qty-q[0].qty-study.built+study.removed)<1e-7);
+assert.deepEqual(brief(choice).response,choice);
+assert.throws(()=>applyLoadedData(choice),/building stud/i);
+assert.throws(()=>revise(study.next,choice),/original Domus/);
+assert.throws(()=>revise(m,{...choice,foo:'unknown'}));
+assert.throws(()=>revise(m,{...choice,portal:8800}));
+assert.throws(()=>revise(m,{...choice,north:2000.5}));
+assert.throws(()=>fromLink(new URLSearchParams('office=850&office=890')));
+assert.throws(()=>fromLink(new URLSearchParams('office=0&portal=0&north=0')));
+const moved=structuredClone(m);
+moved.components.find(c=>c.id==='L1_office_0').box[0]+=50;
+assert.throws(()=>revise(moved,choice),/reference geometry/);
+assert.deepEqual(study.next.components.filter(c=>!c.id.startsWith('L1_rev_')),
+  m.components.filter(c=>!['L1_kitchen_top_0','L1_office_0'].includes(c.id)));
+for(const mask of [1,2,3,4,5,6,7])for(const size of [3,4,5]){
+  const picked={...choice,...Object.fromEntries(fields.map((f,i)=>[f[0],(mask&(1<<i))?f[size]:0]))};
+  const {next}=revise(m,picked);
+  assert.deepEqual(check(next),[]);
+  const at=(x,y,z)=>next.components.find(c=>c.level==='L1'&&c.box&&[x,y,z].every((v,i)=>v>=c.box[i]&&v<c.box[i]+c.box[i+3]))?.family;
+  assert.equal(at(13000,15650,1100),picked.office?'door':'wall');
+  assert.equal(at(15189,6800,1100),picked.north?undefined:'wall');
+  assert.equal(at(15189,6800,2500),'wall');
+  assert.equal(at(17200,9906,1100),undefined);
+  assert.equal(at(17200,9906,2600),picked.portal?'wall':undefined);
+  assert.equal(at(17200,7070,1100),picked.portal?'wall':undefined);
+}
+assert.match(sheet(study.next,'after',choice),/stroke-dasharray/);
+assert.equal(JSON.stringify(m),baseline);
+console.log('PASS all opening combinations, dimensions, preservation, stale edits, volumes and schedule');

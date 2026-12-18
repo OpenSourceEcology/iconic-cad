@@ -114,6 +114,7 @@ export function space(canvas,model,readout,t){
   boxes.castShadow=true;boxes.receiveShadow=true;boxes.frustumCulled=false;scene.add(boxes);
   const matrix=new T.Matrix4(),color=new T.Color(),shown=[];
   const stops={
+    passage:[20.7,1.63,10,Math.PI,-.025],
     court:[30.5,1.6,9.95,Math.PI,0],garden:[3.8,1.68,7.5,.27,-.04],
     gallery:[30.4,4.67,9.86,Math.PI,-.28],kitchen:[17.52,1.64,10.8,3.36,-.07],
     street:[48,2.7,16,3.7,.04]

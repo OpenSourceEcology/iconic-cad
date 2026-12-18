@@ -27,3 +27,4 @@
 .budget .line>div:first-child{grid-column:span 2;font-weight:bold}.line label span{display:block;font-size:12px}.budget .line b{grid-column:1/-1}.line input{padding:7px}
 .budget .sums{padding:12px;gap:10px}.sums b{font-size:19px}.sums div:last-child b{font-size:25px}.budget button{font-size:13px}.budget .budgetTools{gap:7px}
 }
+.budget .comparison{background:#f6e8cf;padding:12px 14px;color:#754224;max-width:none}

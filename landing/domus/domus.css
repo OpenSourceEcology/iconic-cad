@@ -166,3 +166,24 @@ body:has(dialog[open]){overflow:hidden}
 #types{gap:0 15px}.controls input[type=range]{height:16px}
 }
 @media(max-height:500px) and (max-width:840px){.look{position:relative;top:0;min-height:70dvh}}
+#revision{background:#f3efe5;border-top:var(--fine)}
+.revision-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:8%;margin-top:48px}
+.drawing-card{background:#fffdf6;padding:12px clamp(18px,3vw,48px) 25px;border:var(--fine);box-shadow:0 18px 40px #4033210a}
+#study-tabs{margin:0 0 20px;justify-content:space-between}
+#study-plan svg{display:block;margin:auto;max-height:64vh;width:100%}
+#study-key{text-align:center;font-size:13px;line-height:1.4;margin-top:16px}
+.study-controls p{margin:17px 0;color:#41534b;line-height:1.5;font-size:16px}
+#study-inputs>div{border-top:var(--fine);padding:14px 0 17px}
+#study-inputs label{cursor:pointer}#study-inputs input[type=checkbox]{accent-color:#176654;width:17px;height:17px;margin:0 9px 0 0;vertical-align:-2px}
+#study-inputs input:disabled{opacity:.35}
+.study-result{background:var(--ink);color:var(--paper);padding:18px 23px}
+.study-result strong{display:block;font:normal clamp(22px,2.2vw,35px) Georgia;letter-spacing:-.04em}
+#study-vol{color:var(--sun);font-size:14px}
+.study-actions{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}
+.study-actions>*{margin:0}.study-controls details{border-top:var(--fine);margin-top:24px;padding-top:16px;font-size:15px}
+.study-controls summary{cursor:pointer}
+#view-edition{font:12px monospace;text-transform:uppercase;letter-spacing:.09em;color:var(--sun)}
+@media(min-width:961px) and (max-width:1210px){.links{gap:15px}nav.wrap{gap:20px}}
+@media(max-width:940px){.revision-layout{gap:4%}.study-controls p{font-size:15px}#study-inputs{font-size:14px}}
+@media(max-width:840px){.revision-layout{grid-template-columns:1fr;gap:30px;margin-top:25px}#study-plan svg{max-height:55svh}.drawing-card{padding:6px 15px 16px}#study-tabs{margin-bottom:10px}.study-controls h3{font-size:32px}.study-controls details{margin-top:19px}}
+@media(max-width:410px){.shortcuts{font-size:13px}#study-inputs output{font-size:13px}.study-controls p{font-size:14px}}

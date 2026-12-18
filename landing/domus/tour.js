@@ -79,21 +79,22 @@ export function viewer(model,t){
     anim=requestAnimationFrame(step);
   };
   dlg.onclose=()=>{stop();app?.dispose();app=null;$('stage').replaceChildren();};
-  return async(name='orbit',hour=13)=>{
+  return async(name='orbit',hour=13,building=model)=>{
+    $('view-edition').textContent=building===model?t('Original','Original'):t('Proposal','Propuesta');
     dlg.showModal();dlg.scrollTop=0;
     $('picked').textContent=t('Loading the model…','Cargando el modelo…');
     const canvas=document.createElement('canvas');canvas.tabIndex=0;
     canvas.setAttribute('aria-label',t('3D house. Use the arrow keys to move and turn.','Casa 3D. Usa las flechas para moverte y girar.'));
     $('stage').replaceChildren(canvas);
     try{
-      const {space}=await import('./space.js?v=4');
+      const {space}=await import('./space.js?v=5');
       if(!dlg.open||!canvas.isConnected)return;
-      app=space(canvas,model,$('picked'),t);
+      app=space(canvas,building,$('picked'),t);
       pose(name,hour);canvas.focus({preventScroll:true});
     }catch{
       const b=document.createElement('button');
-      b.textContent=t('Open the lightweight 3D view →','Abrir vista 3D ligera →');
-      b.onclick=()=>{dlg.close();document.querySelector('[data-floor="2"]').click();$('house').scrollIntoView();};
+      b.textContent=building===model?t('Open the lightweight 3D view →','Abrir vista 3D ligera →'):t('Return to proposed plan','Volver al plano propuesto');
+      b.onclick=()=>{dlg.close();if(building!==model)return;document.querySelector('[data-floor="2"]').click();$('house').scrollIntoView();};
       $('picked').textContent=t('Interactive graphics unavailable.','Gráficos interactivos no disponibles.');
       $('stage').replaceChildren(b);
     }
