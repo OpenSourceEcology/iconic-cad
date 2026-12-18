@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Domus — A courtyard house for the Caribbean · Iconic CAD</title>
+<meta name="description" content="Walk through Andrew Malone’s open source concept for Caribbean urban housing. Explore two floors, model rainwater collection and customize architectural components in Iconic CAD.">
+<link rel="canonical" href="https://iconic-cad.goodancestor.com/domus/">
+<meta property="og:title" content="Domus · A courtyard house for the Caribbean">
+<meta property="og:image" content="https://iconic-cad.goodancestor.com/domus/court.jpg">
+<meta property="og:description" content="An open source design study from Good Ancestor Foundation. Explore the plans and change the design.">
+<meta property="og:url" content="https://iconic-cad.goodancestor.com/domus/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#18352e">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="domus.css">
+<script type="module" src="domus.js"></script>
+</head>
+<body>
+<header id="top">
+<img class="hero" src="court.jpg" alt="" fetchpriority="high" width="1672" height="941">
+<nav class="wrap"><a class="brand" href="https://iconic-cad.goodancestor.com/"><svg viewBox="0 0 44 42" width="36" height="36" aria-hidden="true"><path d="M2 39V19a20 17 0 0 1 40 0v20H2m7 0V19a13 11 0 0 1 26 0v20m-19 0V19a6 5 0 0 1 12 0v20" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>Iconic CAD</a>
+<div class="links"><a href="#story" data-es="Origen">Origins</a><a href="#house" data-es="Planos">Plans</a><a href="#rain" data-es="Agua">Water</a><a href="#parts" data-es="Piezas">Parts</a></div>
+<button id="lang" aria-label="Español">ES</button>
+<a class="outline" href="https://opensourceecology.github.io/iconic-cad/building.html"><span data-es="Abrir editor">Open editor</span> ↗</a></nav>
+<div class="wrap title">
+<div class="eyebrow"><i></i><span data-es="Good Ancestor Foundation  /  Vivienda de código abierto">Good Ancestor Foundation &nbsp; / &nbsp; Open source housing</span></div>
+<h1>Domus</h1>
+<p data-es="Una casa con patio para el Caribe.">A courtyard house for the Caribbean.</p>
+<a class="pill" href="#house"><span data-es="Explorar la casa">Explore the house</span> <span aria-hidden="true">↓</span></a>
+</div>
+<div class="wrap under"><span data-es="01 / 02   ·   El atrio">01 / 02 &nbsp; · &nbsp; The atrium</span><span data-es="Imagen conceptual generada con IA">AI concept rendering</span></div>
+</header>
+<main>
+<section id="story" class="wrap space">
+<div class="eyebrow"><i></i><span data-es="El origen del proyecto">The origins of the project</span></div>
+<div class="intro"><h2 data-es="¿Por qué poner un estanque en medio de la casa?">Why put a pool in the middle of a house?</h2>
+<div><p data-es="En 2016, el ingeniero Andrew Malone se hizo esta pregunta al estudiar la domus romana. El agua de lluvia caía por una abertura en el techo del atrio y se recogía en un estanque poco profundo llamado impluvium. Debajo, una cisterna podía guardar el agua para otro día.">In 2016, engineer Andrew Malone found himself wondering about a detail in a Roman house. Rain came through an opening in the atrium roof and landed in a shallow basin called the <em>impluvium</em>. A cistern beneath it could hold water for another day.</p>
+<p data-es="Por sus vínculos familiares con la República Dominicana, Malone conocía los patios de la Zona Colonial de Santo Domingo y las interrupciones en el servicio de agua. ¿Podría una casa contemporánea aprovechar la lluvia, dar sombra y dejar espacio para un negocio familiar?">Through family in the Dominican Republic, Malone knew the courtyards of Santo Domingo’s Zona Colonial. He also knew the inconvenience of interrupted water service. Could a city house collect its own rain, offer shade and still leave room for a family business?</p>
+<a class="textlink" href="https://goodancestor.com/open-source-urban-housing-for-the-caribbean-using-roman-inspired-design/"><span data-es="Leer el artículo de Good Ancestor de 2025">Read Good Ancestor’s 2025 project essay</span> ↗</a></div></div>
+<figure><img src="street.jpg" loading="lazy" alt="Two balconies over timber doors, a workshop and the entrance to the courtyard." width="1536" height="1024">
+<figcaption><b data-es="02 / 02   ·   La fachada">02 / 02 &nbsp; · &nbsp; The street</b><span data-es="Imagen conceptual generada con IA">AI concept rendering</span></figcaption></figure>
+<div class="intro street"><h3 data-es="Una puerta para la familia. Otra para el negocio.">One door for the family. Another for the shop.</h3><p data-es="El taller se abre a los vecinos. La entrada central lleva al patio, lejos del ruido. Al fondo, la cocina conecta el patio con el jardín y ocupa el lugar del antiguo tablinum, donde el dueño de una casa romana recibía visitas.">A neighbor can step into the shop without crossing the family’s living space. The central entrance leads away from the street to the courtyard. Further back, an open kitchen takes the place of the Roman reception room, the <em>tablinum</em>. You can talk to someone in the garden while serving lunch to the court.</p></div>
+</section>
+<section id="house"><div class="wrap space">
+<div class="eyebrow"><i></i><span data-es="El diseño  /  Diciembre de 2026">The design &nbsp; / &nbsp; December 2026</span></div>
+<h2 data-es="De la calle al jardín">From street to garden</h2>
+<p class="lead" data-es="Selecciona un número en el plano o recorre las dos plantas. La entrada principal está a la derecha.">Pick a number on the plan or step through both floors. The street is on the right.</p>
+<div class="tabs" id="floors">
+<button data-floor="0" aria-pressed="true" data-es="Planta baja">Ground floor</button><button data-floor="1" data-es="Planta alta">Upper floor</button><button data-floor="2" data-es="Vista 3D">3D view</button></div>
+<div class="tour"><div class="board"><div id="drawing"></div><div id="scale"></div>
+<div id="rotate" hidden><label><span data-es="Girar">Rotate</span><input id="angle" type="range" min="-180" max="180" value="-32"></label>
+<label><span data-es="Separar plantas">Separate floors</span><input id="lift" type="range" min="0" max="20000" value="9600"></label></div></div>
+<div class="info"><div id="place" aria-live="polite"></div><div class="arrows"><button id="prev" aria-label="Previous">←</button><button id="next" aria-label="Next">→</button></div></div></div>
+<div class="caption"><span data-es="Reconstrucción conceptual a partir de planos acotados. Las alturas y la alineación de las plantas son provisionales.">Reconstructed from dimensioned plans. Heights and floor alignment are provisional.</span><a class="textlink" href="https://opensourceecology.github.io/iconic-cad/building.html"><span data-es="Editar en Iconic CAD">Edit in Iconic CAD</span> ↗</a></div>
+</div></section>
+<section class="wrap space" id="rain">
+<div class="eyebrow"><i></i><span data-es="El ciclo del agua">Water in the house</span></div>
+<h2 data-es="¿Cuánta lluvia alcanza?">How far does the rain go?</h2>
+<p class="lead" data-es="El estanque ocupa unos 22 m². La mayor parte del agua vendría de los techos. Prueba distintos escenarios de captación y demanda para las tres viviendas.">The pool occupies about 22 m². Most of the water would come from the roofs. Try changing how much roof feeds the cistern and how much water the three households use.</p>
+<div class="water">
+<div class="gauge"><div class="waterline" id="fill"></div><div><strong id="ratio"></strong><span data-es="de la demanda anual">of annual demand</span></div>
+<div class="numbers"><div><b id="litres"></b><span data-es="litros captados al día en promedio">litres collected per day on average</span></div><div><b id="gap"></b><span id="gaplabel"></span></div></div></div>
+<div class="sliders"><label><span data-es="Área de captación">Catchment area</span><output id="areaOut"></output><input id="area" type="range" min="22" max="600" step="1" value="350"></label>
+<label><span data-es="Lluvia anual">Annual rainfall</span><output id="rainfallOut"></output><input id="rainfall" type="range" min="600" max="2400" step="50" value="1400"></label>
+<label><span data-es="Consumo diario conjunto">Combined daily demand</span><output id="demandOut"></output><input id="demand" type="range" min="1000" max="3000" step="50" value="2000"></label>
+<div class="presets"><button data-area="22" data-es="Solo patio">Court only</button><button data-area="600" data-es="Más techos">More roofs</button><button id="reset" data-es="Restablecer">Reset</button></div>
+<p class="small" data-es="Litros anuales = m² × mm de lluvia × 0,75. Este cálculo anual no simula las sequías ni el desbordamiento de la cisterna.">Annual litres = m² × mm of rain × 0.75 collection efficiency. This annual estimate cannot predict dry spells or tank overflow.</p></div></div>
+<div class="systems">
+<div><b>40–60 m³</b><p data-es="Cisterna propuesta bajo el patio. El agua para beber y el agua para riego seguirían circuitos separados.">Proposed storage below the court. Drinking water and irrigation water would follow separate paths.</p></div>
+<div><b>20 kWp</b><p data-es="Potencia solar propuesta, con 40 kWh de batería útil. Las bombas y el tratamiento del agua tendrían prioridad durante los cortes.">Proposed solar capacity, paired with 40 kWh of usable battery storage. Pumps and water treatment get priority during outages.</p></div>
+<div><b data-es="3 circuitos">3 loops</b><p data-es="Cada vivienda tendría su propio sistema solar de agua caliente. Las tres compartirían el suministro de agua fría.">Each home would have its own solar hot water loop. All three share the cold water plant.</p></div>
+</div>
+</section>
+<section id="parts"><div class="wrap space">
+<div class="eyebrow"><i></i><span data-es="Biblioteca de componentes">Component library</span></div>
+<h2 data-es="Diseña una pieza">Make a part your own</h2>
+<p class="lead" data-es="Modifica las dimensiones de un elemento. Descarga el diseño o genera el sólido exacto con una macro de FreeCAD.">Change the dimensions of a building element. Save your study or generate its solid geometry with a FreeCAD macro.</p>
+<div class="tabs" id="types"></div>
+<div class="kit"><div id="detail"></div><div><div id="kitInputs"></div><p id="metric" aria-live="polite"></p>
+<div class="presets"><button id="macro">FreeCAD ↓</button><button id="params">JSON ↓</button><button id="svg">SVG ↓</button></div>
+<a id="try" class="textlink" data-es="Probar junto a la casa ↗" href="https://opensourceecology.github.io/iconic-cad/building.html">Try alongside the house ↗</a>
+</div></div>
+<p class="small" data-es="El editor muestra el arco como un volumen rectangular. Estudios independientes en milímetros. La macro crea un documento nuevo. Revisa el código antes de ejecutarlo. Las dimensiones son ilustrativas y requieren revisión técnica.">The editor represents the arch by its rectangular envelope. These separate studies use millimetres. The macro creates a new document. Review the code before running it. Dimensions are illustrative and need engineering review.</p>
+</div></section>
+<section class="wrap space" id="contribute">
+<div class="eyebrow"><i></i><span data-es="Proyecto abierto">Open project</span></div>
+<div class="intro"><div><h2 data-es="La próxima revisión">The next revision</h2><a class="pill" href="https://opensourceecology.github.io/iconic-cad/building.html"><span data-es="Abrir el modelo">Open the model</span> ↗</a></div>
+<div><p data-es="Andrew Malone y Good Ancestor Foundation buscan ampliar las herramientas de vivienda del Open Building Institute. El primer objetivo es un prototipo urbano de uso mixto que se pueda adaptar a otras calles del Caribe.">Andrew Malone and Good Ancestor Foundation set out to extend the Open Building Institute’s housing toolkit. The first goal is a mixed-use prototype that other neighborhoods in the Caribbean can adapt, one street frontage at a time.</p>
+<p data-es="Aún no se ha elegido el sitio. Faltan secciones, un diseño de cubierta, estudios de viento, evaluación de la calidad del agua y un presupuesto local. Una casa piloto permitiría medir la temperatura y la humedad del patio junto al consumo de agua y energía.">The concept has no confirmed building site in this study. The team needs sections, a roof design, wind engineering, water quality review and local cost estimates. A pilot home would let residents measure courtyard temperature and humidity alongside water and power use.</p>
+<p data-es="El modelo contiene 280 volúmenes editables y diez equipos por ubicar. Se pueden revisar cambios propuestos por IA antes de aplicarlos. Los planos no están aprobados para construcción.">The model has 280 editable volumes and ten items awaiting placement. The editor lets you review AI-proposed changes before applying them. The study is not approved for construction.</p>
+<div class="downloads"><a href="Domus.FCStd">FreeCAD · FCStd ↓</a><a href="domus.json" download data-es="Modelo · JSON ↓">Model · JSON ↓</a><a href="https://github.com/OpenSourceEcology/iconic-cad/blob/main/docs/domus.md" data-es="Código y notas ↗">Source and notes ↗</a><a href="https://goodancestor.com/volunteer/" data-es="Colaborar ↗">Volunteer ↗</a></div>
+</div></div></section></main>
+<footer><div class="wrap"><a href="https://goodancestor.com/">Good Ancestor Foundation ↗</a><a href="https://iconic-cad.goodancestor.com/">Iconic CAD ↗</a><a href="#top" data-es="Subir ↑">Back to top ↑</a></div></footer>
+</body></html>

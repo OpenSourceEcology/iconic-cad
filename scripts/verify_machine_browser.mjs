@@ -2,6 +2,7 @@
 // npm install --no-save playwright; npx playwright install chromium
 // node scripts/verify_machine_browser.mjs
 import assert from 'node:assert/strict';
+import { verifyBuildingBrowser } from './verify_building_browser.mjs';
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { resolve, extname } from 'node:path';
@@ -18,10 +19,10 @@ const server = createServer(async (req, res) => {
     const pathname = new URL(req.url, 'http://localhost').pathname;
     if (pathname === '/data/gvcs-machines.json') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(catalog)); }
     const isFixture = pathname.startsWith('/assets/gvcs/test-box/');
-    const base = isFixture ? fixture : resolve(root, 'web');
-    const path = resolve(base, isFixture ? pathname.split('/').at(-1) : `.${pathname}`);
+    const base = isFixture ? fixture : resolve(root, pathname.startsWith('/about/') ? 'landing' : 'web');
+    const path = resolve(base, isFixture ? pathname.split('/').at(-1) : '.'+pathname.replace(/^\/about\//,'/'));
     if (!path.startsWith(`${base}/`)) throw new Error('Invalid test path');
-    const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json' }[extname(path)] || 'text/plain';
+    const mime = { '.jpg': 'image/jpeg', '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json' }[extname(path)] || 'text/plain';
     const data = await readFile(path);
     res.writeHead(200, { 'content-type': mime }); res.end(data);
   } catch { res.writeHead(404); res.end(); }
@@ -97,6 +98,7 @@ try {
   assert.equal(await missingMesh.locator('#viewport').getAttribute('aria-busy'), 'false');
   assert.equal(await missingMesh.locator('#viewport').getAttribute('data-rendered-instances'), '0');
   await missingMesh.close();
+  await verifyBuildingBrowser(browser, base);
   console.log('PASS machine browser: filtering, XYZ, history, legacy demo, save/load, invalid load, views, downloads, responsive viewport, offline assets');
 } finally {
   await browser?.close();

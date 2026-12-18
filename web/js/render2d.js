@@ -4,6 +4,7 @@
 // Those are driven by model changes in app.js instead.
 // =====================================================
 import { doc, ui, view } from './state.js';
+import { paintReference } from './reference.js';
 import { mmToPx } from './view.js';
 import { isHorizontal, getModuleBBox, getPortPositions } from './geometry.js';
 import { IN_TO_MM, APERTURE_GAP } from './constants.js';
@@ -166,6 +167,8 @@ export function draw2d() {
   for (let y = view.offsetY % gridPx; y < canvas.height; y += gridPx) {
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
   }
+
+  paintReference(ctx, view, doc);
 
   // On L2: the L1 build region (gray filled standin) under faint L1 ghosts.
   if (onL2) {

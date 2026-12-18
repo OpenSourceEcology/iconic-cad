@@ -119,6 +119,12 @@ footer{padding:0 0 3rem}
   .panel rect.m:nth-of-type(16){animation-delay:1.6s}
   .panel rect.m:nth-of-type(17){animation-delay:1.65s}
 }
+.feature-domus{display:grid;position:relative;isolation:isolate;max-width:760px;margin-top:1.8rem;padding:clamp(20px,4vw,40px);color:#fffaee;background:#1f3229;text-decoration:none}
+.feature-domus img,.feature-domus:after{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;z-index:-2}
+.feature-domus:after{content:"";background:linear-gradient(90deg,#181008df,#18100870 65%,transparent);z-index:-1}
+.feature-domus span{max-width:28ch;line-height:1.4}.feature-domus small{font:11px monospace;letter-spacing:.09em;color:#f6c582}
+.feature-domus strong{display:block;font:normal clamp(52px,7vw,82px)/1.15 Georgia,serif;letter-spacing:-.05em;margin-bottom:.2em}
+.feature-domus:hover{color:#f6c582}
 </style>
 </head>
 <body>
@@ -126,6 +132,7 @@ footer{padding:0 0 3rem}
 <div class="hdr"><div class="wrap">
   <span>ICONIC CAD</span>
   <nav class="nav" aria-label="Tools">
+    <a href="domus/" style="color:var(--rev)">Domus</a>
     <a href="https://opensourceecology.github.io/iconic-cad/">Editor</a>
     <a href="https://opensourceecology.github.io/iconic-tutor/village.html">Village</a>
     <a href="https://opensourceecology.github.io/iconic-cad/machines.html">Machines</a>
@@ -151,6 +158,11 @@ of houses, or
 from the
 <a href="https://wiki.opensourceecology.org/wiki/Global_Village_Construction_Set">GVCS</a>,
 all without CAD knowledge.</p>
+<a class="feature-domus" href="domus/">
+  <img src="domus/court.jpg" alt="" width="1672" height="941">
+  <span><small>CARIBBEAN HOUSING STUDY</small><strong>Domus</strong>
+    Explore the courtyard house and design a component ↗</span>
+</a>
 <div class="peek">
   <a href="https://opensourceecology.github.io/iconic-tutor/village.html"><img src="img/village.webp" width="880" height="495" loading="lazy" alt="The village designer showing twelve two-story cabins arranged around a courtyard in 3D"><span>Village designer <i>— 12 cabins in 3D</i></span></a>
   <a href="https://opensourceecology.github.io/iconic-cad/machines.html"><img src="img/machines.webp" width="880" height="495" loading="lazy" alt="The machine workbench showing the Power Cube v17.08 assembly in 3D with its bounding box"><span>Machine workbench <i>— Power Cube v17.08</i></span></a>
