@@ -1,4 +1,4 @@
-import {stageStudy,families,validate,solids,check,propose,schedule,fcstd} from './building.js';
+import {stageStudy,families,validate,solids,check,propose,schedule,fcstd} from './building.js?v=3';
 
 const $=id=>document.getElementById(id);
 let model, selected, mode='L1', refs=[], pending=null;
@@ -203,6 +203,12 @@ function init(m){
   $('save').onclick=()=>json('building.json',model);
   $('cad').onclick=async()=>{try{save('building.FCStd',await fcstd(model),'application/zip');
     $('message').textContent='Open and recompute in FreeCAD to generate the parametric solids.';}catch(e){error(e);}};
+  $('budget').onclick=async()=>{
+    try{
+      const {openCosts}=await import('../about/domus/costs.js');
+      openCosts(model);
+    }catch{error(new Error('Cost worksheet unavailable. Serve the landing directory at /about/.'));}
+  };
   $('csv').onclick=()=>save('schedule.csv',schedule(model),'text/csv');
   $('drawing').onclick=()=>{
     const clone=$('view').cloneNode(true);clone.querySelectorAll('image').forEach(n=>n.remove());
@@ -211,7 +217,7 @@ function init(m){
   render();
   const q=new URLSearchParams(location.search);
   if(q.has('study')){
-    import('../about/domus/kit.js').then(({design})=>{
+    import('../about/domus/kit.js?v=3').then(({design})=>{
       const values=Object.fromEntries([...q.entries()].map(([k,v])=>[k,Number(v)]));
       addPart(design(q.get('study'),values));
     }).catch(error);

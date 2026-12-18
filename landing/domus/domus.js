@@ -1,4 +1,6 @@
-import {mountKit} from './kit.js';
+import {mountKit} from './kit.js?v=3';
+import {album,viewer} from './tour.js';
+import {openCosts} from './costs.js';
 const $=id=>document.getElementById(id);
 let es=new URLSearchParams(location.search).get('lang')==='es';
 const say=(en,spanish)=>es?spanish:en;
@@ -102,7 +104,13 @@ function water(){
   $('gap').textContent=Math.round(Math.abs(got-d)).toLocaleString(es?'es-DO':'en-US');
   $('gaplabel').textContent=got<d?say('litres short per day','litros diarios de déficit'):say('litres above demand per day','litros diarios de excedente');
 }
-const kit=mountKit(say);
+let selectedStudy;
+const kit=mountKit(say,s=>selectedStudy=s);
+const openView=viewer(model,say);
+const scenes=album(say,openView);
+document.querySelectorAll('[data-walk]').forEach(b=>b.onclick=()=>openView());
+$('estimate').onclick=()=>openCosts(model,say);
+$('price-part').onclick=()=>openCosts(model,say,selectedStudy);
 function language(){
   document.documentElement.lang=es?'es':'en';
   for(const [el,original] of translated){
@@ -110,7 +118,7 @@ function language(){
   }
   $('lang').textContent=es?'EN':'ES';$('lang').setAttribute('aria-label',es?'English':'Español');
   $('prev').setAttribute('aria-label',say('Previous','Anterior'));$('next').setAttribute('aria-label',say('Next','Siguiente'));
-  kit();water();show(current);
+  kit();scenes();water();show(current);
 }
 $('lang').onclick=()=>{es=!es;language();const u=new URL(location.href);u.searchParams.set('lang',es?'es':'en');history.replaceState(null,'',u);};
 $('prev').onclick=()=>show(current-1);$('next').onclick=()=>show(current+1);

@@ -8,6 +8,18 @@ export const designs=[
     ['length','Wall length','Largo del muro',2400,6500,4200,100],
     ['height','Wall height','Altura del muro',2400,3900,3000,100],
     ['window','Window width','Ancho de ventana',600,2000,1200,100]]},
+  {id:'door',name:['Door','Puerta'],params:[
+    ['width','Clear width','Ancho libre',700,1300,900,25],
+    ['height','Clear height','Altura libre',1900,2600,2100,50],
+    ['frame','Jamb width','Ancho de jamba',50,150,75,5]]},
+  {id:'window',name:['Window','Ventana'],params:[
+    ['width','Clear width','Ancho libre',600,3000,1500,50],
+    ['height','Clear height','Altura libre',600,2100,1200,50],
+    ['panes','Panes','Paños',1,5,3,1]]},
+  {id:'roof',name:['Roof','Cubierta'],params:[
+    ['length','Length','Largo',3000,14000,6000,100],
+    ['width','Width','Ancho',2000,8000,4000,100],
+    ['overhang','Overhang','Alero',0,1000,400,50]]},
   {id:'balcony',name:['Balcony','Balcón'],params:[
     ['length','Frontage','Frente',2000,7000,4500,100],
     ['depth','Projection','Vuelo',800,1500,1200,50],
@@ -51,6 +63,27 @@ export function design(id,values){
     box('Above','wall',side,0,2100,p.window,300,H-2100);
     const area=((L*H-p.window*1200)/1e6).toFixed(2);
     metric=[area+' m² net wall face',area+' m² de muro neto'];
+  }else if(id==='door'||id==='window'){
+    const door=id==='door', f=door?p.frame:60, sill=door?0:f;
+    const n=door?1:p.panes, glass=(W-(n-1)*40)/n;
+    box('Left','wall',0,0,0,f,120,H+sill);
+    box('Right','wall',W+f,0,0,f,120,H+sill);
+    box('Head','wall',0,0,H+sill,W+2*f,120,f);
+    if(!door)box('Sill','wall',f,0,0,W,120,f);
+    for(let j=0;j<n;j++){
+      const x=f+j*(glass+40);
+      box(door?'Leaf':'Pane'+j,id,x,40,sill,glass,door?40:10,H);
+      if(j)box('Mullion'+j,'wall',x-40,0,sill,40,120,H);
+    }
+    const area=(glass*n*H/1e6).toFixed(2);
+    metric=door?[area+' m² door leaf',area+' m² de hoja']:[area+' m² glazing',area+' m² de vidrio'];
+  }else if(id==='roof'){
+    const a=L+2*p.overhang,b=W+2*p.overhang;
+    box('Panel','deck',0,0,160,a,b,60);
+    const n=Math.ceil((a-80)/600);
+    for(let j=0;j<=n;j++)box('Joist'+j,'wall',j*(a-80)/n,0,0,80,b,160);
+    const area=(a*b/1e6).toFixed(2);
+    metric=[area+' m² flat roof study · '+(n+1)+' joists',area+' m² de cubierta plana · '+(n+1)+' viguetas'];
   }else if(id==='balcony'){
     box('Deck','deck',0,0,0,L,p.depth,150);
     box('Rail','wall',0,0,H+100,L,60,50);
@@ -99,7 +132,7 @@ export function macro(study){
 
 function illustration(study,say){
   const {parts,id}=study;
-  const top=['solar','court'].includes(id);
+  const top=['solar','court','roof'].includes(id);
   const w=Math.max(...parts.map(p=>p.box[0]+p.box[3]));
   const i=top?1:2, h=Math.max(...parts.map(p=>p.box[i]+p.box[i+3]));
   const scale=Math.min(490/w,305/h),line=1.6/scale;
@@ -119,11 +152,12 @@ function illustration(study,say){
   <text x="300" y="${dy+sh+59}">${w} mm</text>
   <text x="300" y="23">${top?say('PLAN','PLANTA'):say('ELEVATION','ALZADO')} · ${h} mm</text></g></svg>`;
 }
-export function mountKit(say){
+export function mountKit(say,onStudy=()=>{}){
   const $=id=>document.getElementById(id);
   const requested=new URLSearchParams(location.search).get('part');
   let spec=designs.find(p=>p.id===requested)||designs[0], study=design(spec.id);
   function update(){
+    onStudy(study);
     $('detail').innerHTML=illustration(study,say);
     $('metric').textContent=say(...study.metric);
     $('try').href='https://opensourceecology.github.io/iconic-cad/building.html?'+new URLSearchParams({study:study.id,...study.parameters});
@@ -139,7 +173,7 @@ export function mountKit(say){
     for(const [k,en,es,min,max,,step] of spec.params){
       const label=document.createElement('label'),output=document.createElement('output'),input=document.createElement('input');
       Object.assign(input,{type:'range',min,max,step,value:study.parameters[k]});
-      const suffix=spec.id==='solar'?'':' mm';
+      const suffix=k==='watts'?' W':['cols','rows','panes'].includes(k)?'':' mm';
       output.value=input.value+suffix;
       input.oninput=()=>{study=design(spec.id,{...study.parameters,[k]:Number(input.value)});output.value=input.value+suffix;update();};
       label.append(say(en,es),output,input);$('kitInputs').append(label);
