@@ -45,3 +45,23 @@ assert.throws(()=>applyLoadedData(patch),/building stud/i);
 const alternate=structuredClone(m);
 alternate.levels[1].origin[0]=11379.2;
 assert.equal(check(alternate).length,6);
+
+const {designs,design,macro}=await import('../landing/domus/kit.js');
+const {stageStudy}=await import('../web/js/building.js');
+assert.deepEqual(JSON.parse(readFileSync('landing/domus/domus.json','utf8')),m,'Refresh the public model from web/data/domus.json');
+assert.equal(designs.length,6);
+for(const type of designs){
+  for(const j of [3,4,5]){
+    const study=design(type.id,Object.fromEntries(type.params.map(p=>[p[0],p[j]])));
+    const {next,first}=stageStudy(m,study);
+    assert.ok(next.components.find(c=>c.id===first));
+    assert.equal(next.components.length,m.components.length+study.parts.length);
+    assert.deepEqual(check(next),[]);
+    assert.notEqual(stageStudy(next,study).first,first);
+    assert.match(macro(study),/doc.recompute/);
+    assert.throws(()=>applyLoadedData(study),/building stud/i);
+  }
+}
+assert.throws(()=>design('arch',{span:-1}),/dimension/);
+assert.match(macro(design('arch')),/makeCylinder/);
+assert.equal(JSON.stringify(m),baseline);

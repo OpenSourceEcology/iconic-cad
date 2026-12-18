@@ -100,3 +100,32 @@ ${parts.map((c,i)=>'<Object type="Part::Box" Touched="1" name="'+c.id+'" id="'+(
 </Objects><ObjectData Count="${parts.length}">${data.join('\n')}</ObjectData></Document>`);
   return zip.generateAsync({type:'uint8array',compression:'DEFLATE'});
 }
+
+// Add concept parts beside the existing plan. The original building is untouched.
+// Round openings keep a volume reservation here. FreeCAD macros make the actual cut.
+export function stageStudy(m,study,level='L1') {
+  validate(m);
+  assert(study?.schema==='iconic.study-part/1' && study.units==='mm' &&
+    ['arch','wall','balcony','court','tank','solar'].includes(study.id) &&
+    Array.isArray(study.parts) && study.parts.length>0 && study.parts.length<=100 &&
+    study.parts.every(p=>safe(p.name)&&boxOK(p.box)&&Object.hasOwn(families,p.family)) &&
+    ['L1','L2'].includes(level),'Invalid part study');
+  const out=structuredClone(m);
+  const l=out.levels.find(v=>v.id===level);
+  const right=Math.max(...out.levels.map(v=>v.origin[0]+v.extent[0]),
+    ...solids(out).map(c=>c.world[0]+c.world[3]));
+  const start=right+2000-l.origin[0]-Math.min(...study.parts.map(p=>p.box[0]));
+  const stem=level+'_study_'+study.id+'_';
+  let i=1;
+  while(out.components.some(c=>c.id.startsWith(stem+i+'_')))i++;
+  const group=stem+i+'_';
+  out.sources.kit='Domus component library · concept';
+  for(const p of study.parts){
+    const box=[...p.box];
+    box[0]=+(box[0]+start).toFixed(3);
+    out.components.push({id:group+p.name,name:study.id+' · '+p.name,level,family:p.family,
+      source:'kit',box,review:'proposed',studyGroup:group,
+      note:study.id==='arch'?'Envelope only. Use the part macro for the curved opening.':'Staged concept. Verify location and dimensions.'});
+  }
+  return {next:validate(out),first:group+study.parts[0].name};
+}

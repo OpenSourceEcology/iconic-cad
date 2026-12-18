@@ -19,10 +19,10 @@ const server = createServer(async (req, res) => {
     const pathname = new URL(req.url, 'http://localhost').pathname;
     if (pathname === '/data/gvcs-machines.json') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(catalog)); }
     const isFixture = pathname.startsWith('/assets/gvcs/test-box/');
-    const base = isFixture ? fixture : resolve(root, 'web');
-    const path = resolve(base, isFixture ? pathname.split('/').at(-1) : `.${pathname}`);
+    const base = isFixture ? fixture : resolve(root, pathname.startsWith('/about/') ? 'landing' : 'web');
+    const path = resolve(base, isFixture ? pathname.split('/').at(-1) : '.'+pathname.replace(/^\/about\//,'/'));
     if (!path.startsWith(`${base}/`)) throw new Error('Invalid test path');
-    const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json' }[extname(path)] || 'text/plain';
+    const mime = { '.jpg': 'image/jpeg', '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json' }[extname(path)] || 'text/plain';
     const data = await readFile(path);
     res.writeHead(200, { 'content-type': mime }); res.end(data);
   } catch { res.writeHead(404); res.end(); }

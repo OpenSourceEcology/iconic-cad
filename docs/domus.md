@@ -24,3 +24,11 @@ The panel editor retains its own layout contract. It rejects study files before 
 ## Verification
 
 Run `node tests/run_js.mjs building`. The existing browser CI runner also invokes the building smoke test. For an independent geometry check, open the downloaded FCStd in FreeCAD, recompute, compare each named box with the model and save a copy to persist its generated shapes.
+
+## Public tour and component studies
+
+The [Domus page](https://iconic-cad.goodancestor.com/domus/) tells the story in English and Spanish, with an annotated plan, an exploded model and a water budget. Background comes from [Good Ancestor’s essay and Andrew Malone’s original account](https://goodancestor.com/open-source-urban-housing-for-the-caribbean-using-roman-inspired-design/). Both architectural images are original AI concept illustrations. The plan and volumes come from the reconstruction. Do not infer dimensions from the illustrations.
+
+The six geometric studies in [kit.js](../landing/domus/kit.js) produce parameter JSON, an SVG elevation or plan, and a FreeCAD macro. A study opens next to the house in a fresh workbench. To add it to an edited document use Open JSON on its exported study file. Undo removes the staged group. The main workbench shows a rectangular envelope for the arch. The macro cuts the exact curved opening. The balcony sketch includes only the front rail. These studies exclude structural sizing, reinforcement, joints, hardware, drainage, electrical design and engineering approval.
+
+When updating the master model, copy web/data/domus.json to landing/domus/domus.json, regenerate the recomputed FreeCAD download, recheck the tour stops and update the model counts. The JS suite compares both JSON copies. GitHub Pages stages landing as web/about. To reproduce both entry points locally, serve web with the landing directory available at /about/ as in the browser test.

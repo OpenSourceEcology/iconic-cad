@@ -1,4 +1,4 @@
-import {families,validate,solids,check,propose,schedule,fcstd} from './building.js';
+import {stageStudy,families,validate,solids,check,propose,schedule,fcstd} from './building.js';
 
 const $=id=>document.getElementById(id);
 let model, selected, mode='L1', refs=[], pending=null;
@@ -136,6 +136,14 @@ function align(x){
   const m=structuredClone(model);m.levels[1].origin[0]=x;
   try{validate(m);mode='stack';commit(m);}catch(e){error(e);}
 }
+function addPart(data){
+  const level=mode==='L2'?'L2':'L1';
+  const {next,first}=stageStudy(model,data,level);
+  selected=first;mode=level;
+  $('filter').value=$('search').value='';
+  commit(next);
+  $('message').textContent='Study staged on the right. Undo removes the group. Arch openings are shown as envelopes.';
+}
 function init(m){
   model=validate(m);
   for(const f of Object.keys(families)) $('filter').add(new Option(f,f));
@@ -180,6 +188,7 @@ function init(m){
       if(f.size>8000000)throw Error('Maximum file size is 8 MB');
       const data=JSON.parse(await f.text());
       if(id==='file'){
+        if(data.schema==='iconic.study-part/1'){addPart(data);return;}
         validate(data);selected=null;mode='L1';$('trace').checked=false;
         $('filter').value=$('search').value='';commit(data);
       }else{
@@ -200,5 +209,12 @@ function init(m){
     save('building-'+mode+'.svg',new XMLSerializer().serializeToString(clone),'image/svg+xml');
   };
   render();
+  const q=new URLSearchParams(location.search);
+  if(q.has('study')){
+    import('../about/domus/kit.js').then(({design})=>{
+      const values=Object.fromEntries([...q.entries()].map(([k,v])=>[k,Number(v)]));
+      addPart(design(q.get('study'),values));
+    }).catch(error);
+  }
 }
 fetch('data/domus.json').then(r=>r.json()).then(init).catch(error);
