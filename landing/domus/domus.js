@@ -13,7 +13,10 @@ const steps=[
  [1,'Water plant',['Behind the gallery','Detrás de la galería'],['The water plant and electrical equipment occupy separate rooms. Filled tanks could put several tonnes on this floor. The support structure still needs to be designed.','El tratamiento del agua y los equipos eléctricos ocupan salas distintas. Los tanques llenos podrían pesar varias toneladas. Falta diseñar la estructura que los sostendrá.']],
  [2,'',['Look through both floors','Mira entre las plantas'],['Turn the model and separate the floors to see how the upper gallery fits around the court. The four columns rise from below. The roof is still being designed.','Gira el modelo y separa las plantas para ver cómo la galería rodea el patio. Las cuatro columnas nacen en la planta baja. La cubierta sigue en fase de diseño.']]
 ];
-let model,current=0;
+const source=$('domus-data').textContent;
+const model=JSON.parse(source);
+$('model-download').href=URL.createObjectURL(new Blob([source],{type:'application/json'}));
+let current=0;
 function label(tag,txt,cls){
   const node=document.createElement(tag);node.textContent=txt;node.className=cls||'';return node;
 }
@@ -81,7 +84,6 @@ function axon(){
   $('scale').textContent=say('Concept volumes · roof omitted','Volúmenes conceptuales · sin cubierta');
 }
 function show(n){
-  if(!model)return;
   current=(n+steps.length)%steps.length;
   const [f,,title,description]=steps[current];
   document.querySelectorAll('[data-floor]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.floor===f));
@@ -118,6 +120,3 @@ document.querySelectorAll('.sliders input').forEach(el=>el.oninput=water);
 document.querySelectorAll('[data-area]').forEach(b=>b.onclick=()=>{$('area').value=b.dataset.area;water();});
 $('reset').onclick=()=>{document.querySelectorAll('.sliders input').forEach(el=>el.value=el.defaultValue);water();};
 language();
-fetch('domus.json').then(r=>r.json()).then(m=>{model=m;show(0);}).catch(()=>{
-  $('drawing').textContent=say('Plan unavailable. Open the editor below to see the model.','Plano no disponible. Abre el editor para ver el modelo.');
-});
