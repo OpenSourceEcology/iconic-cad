@@ -50,11 +50,12 @@ export function propose(m,p) {
       Object.keys(e).every(k=>['id','before','after','reason'].includes(k)),'Invalid or repeated edit');
     seen.add(e.id);
     const entry=next.components.find(c=>c.id===e.id);
-    assert(entry?.box && same(entry.box,e.before), 'Missing component or stale geometry for '+e.id);
+    assert(entry && same(entry.box??null,e.before), 'Missing component or stale geometry for '+e.id);
     assert(boxOK(e.after) && !same(e.before,e.after),'Provide a changed six-number box for '+e.id);
-    changes.push(e.id+'  ['+e.before.join(', ')+'] → ['+e.after.join(', ')+'] mm · '+e.reason);
+    changes.push(e.id+'  '+(e.before?'['+e.before.join(', ')+']':'unplaced')+' → ['+e.after.join(', ')+'] mm · '+e.reason);
     entry.box=[...e.after];
     entry.review='proposed';
+    entry.editReason=e.reason;
   }
   return {next:validate(next),changes};
 }

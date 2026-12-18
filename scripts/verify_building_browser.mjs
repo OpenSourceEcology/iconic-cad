@@ -17,6 +17,8 @@ export async function verifyBuildingBrowser(browser, base) {
     await page.locator('#list').selectOption('L2_raw');
     const x = page.locator('#fields input').first();
     const original = await x.inputValue();
+    const part = JSON.parse(await download('#part'));
+    assert.equal(part.component.id,'L2_raw');
     const brief = JSON.parse(await download('#ask'));
     assert.equal(brief.component.id,'L2_raw');
     await x.fill('4250');

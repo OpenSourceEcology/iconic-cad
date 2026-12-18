@@ -37,3 +37,11 @@ assert.equal((xml.match(/Part::Box/g)||[]).length,280);
 assert.match(xml,/Touched="1"/);
 assert(!xml.includes('L2_pv'));
 console.log('PASS Domus geometry, changes, document isolation and export');
+
+const placement=structuredClone(patch);
+placement.edits[0]={id:'L2_pv',before:null,after:[500,500,3700,2000,1000,40],reason:'Test only'};
+assert.equal(solids(propose(m,placement).next).length,281);
+assert.throws(()=>applyLoadedData(patch),/building stud/i);
+const alternate=structuredClone(m);
+alternate.levels[1].origin[0]=11379.2;
+assert.equal(check(alternate).length,6);

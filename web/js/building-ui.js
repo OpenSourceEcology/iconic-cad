@@ -33,9 +33,12 @@ function inspect(){
   const c=component();
   $('fields').replaceChildren();
   $('name').textContent=c?.name||'Select a component';
-  $('source').textContent=c ? [c.id,model.sources[c.source],c.box?'Local mm':'Unplaced',c.note,c.review].filter(Boolean).join(' · ') : '';
-  $('edit').disabled=$('ask').disabled=!c?.box;
-  c?.box?.forEach((n,i)=>{
+  $('source').textContent=c ? [c.id,model.sources[c.source],c.box?'Local mm':'Unplaced',c.note,c.review,c.editReason].filter(Boolean).join(' · ') : '';
+  $('edit').disabled=$('ask').disabled=!c;
+  $('part').disabled=!c;
+  if(!c)return;
+  $('edit').textContent=c.box?'Review edit':'Review placement';
+  (c.box||Array(6).fill('')).forEach((n,i)=>{
     const l=document.createElement('label'), input=document.createElement('input');
     l.textContent=['X','Y','Z','Width','Depth','Height'][i];input.type='number';
     input.step='any';input.value=n;l.append(input);$('fields').append(l);
@@ -84,9 +87,8 @@ function draw(){
     const [ox,oy]=levels[0].origin;
     for(const z of model.zones.filter(z=>z.level===mode)){
       const [x,y,w,h]=z.rect;
-      el('text',{x:ox+x+w/2,y:oy+y+h/2,'font-size':Math.min(410,w*1.55/z.name.length),
-        'font-family':'sans-serif','text-anchor':'middle',fill:'#182f36',stroke:'#fffefa',
-        'stroke-width':65,'paint-order':'stroke','pointer-events':'none'},z.name);
+      el('text',{x:ox+x+w/2,y:oy+y+h/2,'font-size':Math.min(505,w*1.55/z.name.length),
+        'font-family':'sans-serif','text-anchor':'middle',fill:z.name==='Court'?'#fff':'#182f36','font-weight':600,'pointer-events':'none'},z.name);
     }
   }
   const xs=coords.map(p=>p[0]), ys=coords.map(p=>p[1]), x=Math.min(...xs), y=Math.min(...ys);
@@ -149,16 +151,21 @@ function init(m){
     const c=component();
     const after=Array.from($('fields').querySelectorAll('input'),i=>i.valueAsNumber);
     $('proposal').value=JSON.stringify({schema:'iconic.change/1',revision:model.revision,
-      edits:[{id:c.id,before:c.box,after,reason:'Manual geometry edit'}]});
+      edits:[{id:c.id,before:c.box??null,after,reason:'Manual geometry edit'}]});
     $('changes').open=true;preview();$('changes').scrollIntoView({block:'nearest'});
+  };
+  $('part').onclick=()=>{
+    const c=component();
+    json(c.id+'.json',{schema:'iconic.component/1',units:model.units,revision:model.revision,
+      source:model.sources[c.source],level:model.levels.find(l=>l.id===c.level),component:c});
   };
   $('ask').onclick=()=>{
     const c=component();
     json(c.id+'-brief.json',{task:'Suggest a geometry change only if justified. Return JSON matching response with a new after and evidence in reason. Keep local XYZ and sizes in mm. Do not infer engineering approval.',
-      source:model.sources[c.source],level:model.levels.find(l=>l.id===c.level),component:c,
-      context:model.components.filter(n=>n.box&&n.level===c.level&&n.id!==c.id&&[0,1].every(i=>
-        Math.max(c.box[i],n.box[i])-Math.min(c.box[i]+c.box[i+3],n.box[i]+n.box[i+3])<1800)),
-      response:{schema:'iconic.change/1',revision:model.revision,edits:[{id:c.id,before:c.box,after:c.box,reason:''}]}});
+      source:model.sources[c.source],basis:model.basis,level:model.levels.find(l=>l.id===c.level),component:c,
+      context:model.components.filter(n=>n.box&&n.level===c.level&&n.id!==c.id&&(!c.box||[0,1].every(i=>
+        Math.max(c.box[i],n.box[i])-Math.min(c.box[i]+c.box[i+3],n.box[i]+n.box[i+3])<1800))),
+      response:{schema:'iconic.change/1',revision:model.revision,edits:[{id:c.id,before:c.box??null,after:c.box??[],reason:''}]}});
     $('changes').open=true;
   };
   $('proposal').oninput=clearPreview;$('preview').onclick=preview;

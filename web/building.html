@@ -32,7 +32,7 @@ label{font-size:12px}label input[type=number]{display:block;padding:6px 3px;widt
 <div class="workspace"><article>
 <nav><button data-mode="L1">Ground</button><button data-mode="L2">Upper</button><button data-mode="stack">Overlay</button><button data-mode="iso">Exploded 3D</button>
 <select id="filter" aria-label="Component family"><option value="">All families</option></select>
-<button id="ref">Trace plan</button><input type="file" id="refFile" accept=".icref" hidden>
+<button id="ref">Load underlay</button><input type="file" id="refFile" accept=".icref" hidden>
 <label id="toggle" hidden><input id="trace" type="checkbox">Source</label></nav>
 <svg id="view" xmlns="http://www.w3.org/2000/svg" aria-label="Selectable building model"></svg>
 <footer><div class="legend" id="legend"></div><span id="summary"></span></footer>
@@ -41,7 +41,7 @@ label{font-size:12px}label input[type=number]{display:block;padding:6px 3px;widt
 <input type="search" placeholder="Find a part, room or ID" aria-label="Find component" id="search" style="margin-top:10px">
 <select id="list" size="7" aria-label="Schedule"></select>
 <h2 id="name"></h2><div class="muted" id="source"></div><div id="fields"></div>
-<div class="row"><button id="edit" class="primary">Review edit</button><button id="ask">LLM brief</button></div>
+<div class="row"><button id="edit" class="primary">Review edit</button><button id="ask">LLM brief</button><button id="part">Part JSON</button></div>
 <div id="message" role="status"></div></aside></div>
 <details open><summary>Floor registration and checks</summary>
 <p id="checks"></p><div class="row"><label>Upper origin X, mm <input id="offset" type="number" step="any"></label>
