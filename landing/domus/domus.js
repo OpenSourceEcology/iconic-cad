@@ -1,5 +1,5 @@
 import {mountKit} from './kit.js?v=3';
-import {album,viewer} from './tour.js';
+import {album,viewer} from './tour.js?v=4';
 import {openCosts} from './costs.js';
 const $=id=>document.getElementById(id);
 let es=new URLSearchParams(location.search).get('lang')==='es';
