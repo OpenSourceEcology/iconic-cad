@@ -1,0 +1,26 @@
+# Open Source Domus
+
+Serve the repository's web directory over HTTP and open [the building study](../web/building.html). The [model](../web/data/domus.json) is the source for the floor plans, exploded projection, component schedule and parametric FreeCAD boxes. Use **Save model** to preserve changes. All processing happens locally.
+
+## What the study represents
+
+The two plans were reconstructed from the dimensioned December 2026 sheet. Coordinates are local millimetres, increasing right and down from each plan's top left corner. A component box is [x, y, z, width, depth, height]. The level origin translates it to world space. FreeCAD reverses the Y axis. Zones are label positions, independent of the solids. Compass-like identifiers refer to sheet directions only. The original drawings and renderings are excluded.
+
+- L1 measures 124 ft 9 in by 65 ft including the garden. L2 spans 82 ft 6 in by 65 ft including both balconies. These rectangles are not habitable area figures.
+- The initial 567 in offset aligns the front walls and the garage partition with the upper return. Aligning the plant room with the kitchen wall gives 448 in. Obtain a common grid or a section before fixing the translation. The top edges coincide by assumption.
+- The 120 in storey, 114 in walls, 6 in deck and opening heights are assumptions. Some aperture widths, placements, partitions and service volumes are approximate. An opening volume marks reserved space. It is not masonry. Four full-height columns follow the annotation. The standalone ground sheet also contains other column symbols. The roof, staircase geometry, details, support, piping and conductor routes need further drawings.
+- Service intent follows the water Rev A, hot water Rev C and power A.1 briefs. Keep the three independent hot water sets separate. Resolve the greywater label, seven condenser symbols versus six bedroom units, roof catchment and the 5 ft balcony versus 1.5 m note. Confirm L2 tank loads and their supports. Placed equipment is conceptual. Unlocated items remain schedule-only.
+
+**Export scope.** FreeCAD output contains editable Part::Box objects, including opening and equipment envelopes. Recompute on opening to generate shapes. Check the schedule for unplaced items. SVG excludes source raster images. The extent overlap check catches intersecting boxes at a tolerance of 0.1 mm. It does not assess structural adequacy, headroom, connections or accessibility. This study has no construction pricing or fabrication release.
+
+## Editing and future revisions
+
+Choose an object in plan or in the component list. Edit local dimensions, review and apply, or download an **LLM brief**. It contains the selected geometry, nearby components and a proposed response format. Send only material approved for the chosen model. No provider, account or network inference is built in. Paste plain JSON into the review area. Each edit requires an existing placed ID, the exact before box, a new box and a reason. Use one change set for dependent edits. The editor checks all edits before applying any and reports proposed overlaps. Review the result and undo as needed. The source revision identifies the input set, not a unique hash of each working copy.
+
+On receiving more drawings, preserve the old JSON, record the source revision, keep IDs for unchanged parts and compare changed geometry against the local working copy. Resolve coordinate differences before combining edits. New parts and sources belong in the JSON source. Assign a unique ID, level, source key, family and name. Omit box if location is unknown. Update fixture counts and tests when the source changes. Existing boxes can be revised through the review tool. Native CAD import and automatic source synchronization are future work.
+
+The panel editor retains its own layout contract. It rejects study files before clearing a design. Both workspaces can display local .icref files. Use Plan reference in the panel editor or Trace plan here. The private file is JSON with schema iconic.reference/0.1, units mm and two planes, each with id L1 or L2, x_mm, y_mm, w_mm, h_mm and png (a PNG data URL). The building study uses its own active origins. The panel canvas uses the file offsets. The reference is transient and excluded from exports.
+
+## Verification
+
+Run `node tests/run_js.mjs building`. The existing browser CI runner also invokes the building smoke test. For an independent geometry check, open the downloaded FCStd in FreeCAD, recompute, compare each named box with the model and save a copy to persist its generated shapes.

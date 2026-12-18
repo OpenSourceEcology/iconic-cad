@@ -28,6 +28,8 @@ function record(value, label) {
 
 export function applyLoadedData(input) {
   record(input, 'layout');
+  if (input.schema === 'iconic.building/1') throw new Error('Open building studies in the Domus building study workspace');
+  if (input.schema === 'iconic.reference/0.1') throw new Error('Use Plan reference to open .icref files');
   // Saved JSON shares no mutable references with the editing session (a
   // frozen or reused input must not be modified by ensureLevel2 or edits).
   const data = JSON.parse(JSON.stringify(input));

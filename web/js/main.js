@@ -3,9 +3,11 @@
 // switches tabs (switchTab -> setViewport touches the renderer).
 // =====================================================
 import { initUI } from './ui.js';
+import { referenceTools } from './reference.js';
+import { doc, view } from './state.js';
 import { init3d } from './render3d.js';
 import { loadPricing, updateBOM } from './bom.js';
-import { resizeCanvas } from './render2d.js';
+import { draw2d, resizeCanvas } from './render2d.js';
 import { initHome } from './home.js';
 import { initProjectOptions } from './options.js';
 import { initFoundationModal } from './foundation.js';
@@ -20,6 +22,7 @@ try {
   console.warn('3D preview unavailable (no WebGL?):', e);
 }
 initUI();
+referenceTools(document.getElementById('canvas-wrap'), document.getElementById('design-canvas'), view, doc, draw2d);
 initProjectOptions();
 initFoundationModal();
 initTrades();
