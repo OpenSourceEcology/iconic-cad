@@ -86,7 +86,7 @@ export function viewer(model,t){
     canvas.setAttribute('aria-label',t('3D house. Use the arrow keys to move and turn.','Casa 3D. Usa las flechas para moverte y girar.'));
     $('stage').replaceChildren(canvas);
     try{
-      const {space}=await import('./space.js');
+      const {space}=await import('./space.js?v=4');
       if(!dlg.open||!canvas.isConnected)return;
       app=space(canvas,model,$('picked'),t);
       pose(name,hour);canvas.focus({preventScroll:true});

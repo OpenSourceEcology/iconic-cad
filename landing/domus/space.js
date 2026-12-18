@@ -23,6 +23,10 @@ export function space(canvas,model,readout,t){
     column:0xf1d7af,deck:0xe8c499,water:0x327984,electrical:0xa07851,hvac:0x93a6a2,thermal:0xb65732};
   const box=(x,z,y,w,d,h,color,l=0,id='',system='',roof=false)=>shapes.push({x,z,y,w,d,h,color,l,id,system,roof});
   box(-.12,-.12,-.18,38.26,20.06,.16,0xb38c65);
+  // Floor joints, under the planting bed and pool. Keep the presentation
+  // details separate from measured solids and never add them to the takeoff.
+  for(let x=.4;x<38;x+=.4)box(x,0,-.021,.009,19.8,.004,0xe3cda5);
+  for(let z=.4;z<19.8;z+=.4)box(0,z,-.022,38,.009,.004,0xe3cda5);
   box(.3,.3,-.025,11.1,14.35,.04,0x8b9c60);
   box(22.073,8.065,-.03,5.893,3.683,.075,0x448e88);
   for(let i=0;i<2;i++){
@@ -91,6 +95,21 @@ export function space(canvas,model,readout,t){
     }
   }
   for(const a of [[3,4,5.2],[8,3,3],[4,11,4],[10,12,2.2],[2,8,2.3],[17.95,6.6,1.6],[30.4,13.7,1.8]])grow(...a);
+  const vessel=new T.CylinderGeometry(.28,.19,.63,12);
+  const clay=new T.MeshStandardMaterial({color:0xba5d33});
+  for(const [x,z] of [[18.25,8.28],[18.25,11.6],[29.6,6.55],[29.6,13.42],[10.8,6.65],[10.8,13.18]]){
+    const pot=new T.Mesh(vessel,clay);
+    pot.position.set(x,.3,z);pot.castShadow=true;plants.add(pot);grow(x,z,1.44);
+  }
+  for(const z of [5.92,13.91]){
+    for(const x of [19.6,25,30.1]){
+      box(x,z,2.48,.035,.035,.42,0x573e28);
+      box(x-.098,z-.098,2.15,.23,.23,.33,0xffd985);
+      for(const y of [2.12,2.47])box(x-.13,z-.13,y,.29,.29,.04,0x573e28);
+    }
+  }
+  // A row of timber beams above the open kitchen.
+  for(let z=7;z<12.91;z+=.55)box(14.42,z,2.75,6.48,.09,.14,0x814624,1);
   const boxes=new T.InstancedMesh(cube,plaster,shapes.length);
   boxes.castShadow=true;boxes.receiveShadow=true;boxes.frustumCulled=false;scene.add(boxes);
   const matrix=new T.Matrix4(),color=new T.Color(),shown=[];
@@ -99,7 +118,7 @@ export function space(canvas,model,readout,t){
     gallery:[30.4,4.67,9.86,Math.PI,-.28],kitchen:[17.52,1.64,10.8,3.36,-.07],
     street:[48,2.7,16,3.7,.04]
   };
-  let yaw=.64,pitch=.79,dist=1,walk=null,selected='',state={},frame=0;
+  let yaw=1.08,pitch=.79,dist=1,walk=null,selected='',state={},frame=0;
   function build(){
     let j=0;
     const edge=state.section*.382;
@@ -130,6 +149,18 @@ export function space(canvas,model,readout,t){
     canvas.style.background='linear-gradient('+ (day<.1?'#172d4a,#56627a':'#b6d4d6,#f3ebd7 76%')+')';
     render();
   }
+  // Fit all eight corners in perspective, including the street-side balcony
+  // and the lifted upper floor. Leave room for the on-screen controls.
+  function fitDistance(mid){
+    const vertical=Math.tan(camera.fov*Math.PI/360),horizontal=vertical*camera.aspect;
+    const u=Math.cos(yaw),v=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);
+    let r=0;
+    for(const x of [-19.2,20.6])for(const z of [-10.2,10.1])for(const y of [-.2-mid,6.25+state.lift-mid]){
+      const along=x*u+z*v,side=x*v-z*u,up=y*a-along*b;
+      r=Math.max(r,along*a+y*b+Math.max(Math.abs(side)/horizontal,Math.abs(up)/vertical)*1.14);
+    }
+    return r;
+  }
   function render(){
     if(frame)return;
     frame=requestAnimationFrame(()=>{
@@ -142,8 +173,9 @@ export function space(canvas,model,readout,t){
         camera.position.set(...walk);
         camera.lookAt(walk[0]+Math.cos(yaw),walk[1]+Math.tan(pitch),walk[2]+Math.sin(yaw));
       }else{
-        const r=dist*Math.max(45,63/camera.aspect);
         const mid=state.floor==='ground'?1.4:3.1+state.lift/2;
+        const r=dist*fitDistance(mid);
+        camera.far=Math.max(220,r+70);camera.updateProjectionMatrix();
         camera.position.set(19+r*Math.cos(pitch)*Math.cos(yaw),mid+r*Math.sin(pitch),10+r*Math.cos(pitch)*Math.sin(yaw));
         camera.lookAt(19,mid,10);
       }
@@ -193,14 +225,14 @@ export function space(canvas,model,readout,t){
       state=settings;
       if(view){
         const pose=stops[view];walk=pose?pose.slice(0,3):null;
-        yaw=pose?pose[3]:.64;pitch=pose?pose[4]:.79;dist=1;
+        yaw=pose?pose[3]:1.08;pitch=pose?pose[4]:.79;dist=1;
         readout.textContent='';selected='';
       }
       build();
     },
     dispose(){
       observer.disconnect();cancelAnimationFrame(frame);
-      for(const item of [cube,leaf,stem,plaster,...plantMaterials,boxes,renderer])item.dispose();
+      for(const item of [cube,leaf,stem,vessel,clay,plaster,...plantMaterials,boxes,renderer])item.dispose();
       sun.shadow.dispose();
     }
   };
