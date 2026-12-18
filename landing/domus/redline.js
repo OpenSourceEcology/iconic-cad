@@ -1,4 +1,4 @@
-import {defaults,fields,revise,brief,parseProposal} from './openings.js';
+import {mirrorWidth,defaults,fields,revise,brief,parseProposal} from './openings.js';
 
 const $=id=>document.getElementById(id);
 const num=n=>Number(n.toFixed(2));
@@ -25,7 +25,8 @@ export function sheet(m,state,p,t=(en)=>en){
   for(const [x,y,a,b,s] of [
     [15190,4500,'Dining','Comedor',410],[15170,10050,'Kitchen','Cocina',590],
     [15200,17450,'Office','Despacho',575],[11960,18420,'Pantry','Despensa',355],
-    [11170,10050,'Garden','Jardín',435],[18840,10050,'Court →','Patio →',440],
+    [11290,9720,'Outside','Patio',405],[11290,10250,'courtyard','exterior',405],
+    [18840,9720,'Inside','Patio',405],[18840,10250,'courtyard','interior',405],
     [18850,18150,'Bath','Baño',380]]){
     svg+=label(x,y,t(a,b),s);
   }
@@ -37,11 +38,17 @@ export function sheet(m,state,p,t=(en)=>en){
       <path d="M12790 14400c-1000 390-1200 2030-100 2280 970 220 2090-2000 990-2290-850-260-1430 520-1690 940"/>
     </g>`;
   }
+  // Derive both swings from the plan so they match the solids and exports.
+  for(const id of ['L1_office_bath_o0','L1_rev_office_door']){
+    const door=m.components.find(c=>c.id===id);
+    if(!door)continue;
+    const [x,y,,depth,w]=door.box,west=id==='L1_rev_office_door';
+    svg+='<path fill="none" stroke="'+(west?teal:ink)+'" stroke-width="38" stroke-dasharray="95 62" d="M'+(west?x+depth:x)+' '+y+'h'+(west?w:-w)+'a'+w+' '+w+' 0 0 '+(west?1:0)+' '+(west?-w:w)+' '+w+'"/>';
+  }
   if(after){
     svg+='<g fill="none" stroke="#08796b" stroke-width="44" stroke-dasharray="100 70">';
     if(p.north)svg+=`<path d="M${15189.2-p.north/2} 6782h${p.north}"/>`;
     if(p.portal)svg+=`<path d="M17272 ${9906-p.portal/2}v${p.portal}"/>`;
-    if(p.office)svg+=`<path d="M13208 ${15650-p.office/2}h${p.office}a${p.office} ${p.office} 0 0 1 -${p.office} ${p.office}"/>`;
     svg+='</g>';
   }
   if(state!=='before')for(const [i,[key]] of fields.entries()){
@@ -64,7 +71,7 @@ export function mountRevision(model,t,openView,openCosts){
     for(const b of document.querySelectorAll('[data-revision]'))b.setAttribute('aria-pressed',b.dataset.revision===state);
     $('study-plan').innerHTML=sheet(state==='after'?result.next:model,state,p,t);
     $('study-key').textContent=state==='mark'?t('Redrawn markup · red marks show intent','Croquis reproducido · intenciones en rojo'):
-      state==='after'?t('Teal · new edges and passages. Door swing illustrative.','Verde · nuevos bordes y pasos. Giro de puerta ilustrativo.'):
+      state==='after'?t('Teal · new edges and passages. Door swings are illustrative.','Verde · nuevos bordes y pasos. Giros de puertas ilustrativos.'):
       t('Original plan · existing doors in ochre','Plano original · puertas existentes en ocre');
     $('study-walk').textContent=state==='after'?t('Walk the proposal ↗','Visitar la propuesta ↗'):t('Walk the original ↗','Visitar el original ↗');
   }
@@ -84,15 +91,26 @@ export function mountRevision(model,t,openView,openCosts){
       const toggle=document.createElement('input'),range=document.createElement('input');
       const name=t(en,es);
       Object.assign(toggle,{type:'checkbox',checked:!!p[k]});
-      Object.assign(range,{type:'range',min,max,step:1,value:saved[k],disabled:!p[k]});
+      Object.assign(range,{type:'range',min,max,step:k==='office'?0.1:1,value:saved[k],disabled:!p[k]});
       range.setAttribute('aria-label',name+' (mm)');out.value=p[k]?p[k]+' mm':'—';
+      const match=k==='office'?document.createElement('button'):null;
+      const updateMatch=()=>{
+        if(!match)return;
+        match.hidden=!p.office;
+        match.disabled=p.office===mirrorWidth;
+        match.className=match.hidden||match.disabled?'':'textlink';
+        match.textContent=match.disabled?t('Matches inside door','Igual a la puerta interior'):t('Match inside door ↺','Igualar a la puerta interior ↺');
+      };
+      if(match)match.onclick=()=>{range.value=mirrorWidth;range.oninput();};
       toggle.onchange=()=>{
         if(!toggle.checked&&fields.filter(([key])=>p[key]).length===1){toggle.checked=true;return;}
         p[k]=toggle.checked?saved[k]:0;range.disabled=!p[k];out.value=p[k]?p[k]+' mm':'—';
-        state='after';refresh();
+        state='after';updateMatch();refresh();
       };
-      range.oninput=()=>{p[k]=saved[k]=Number(range.value);out.value=p[k]+' mm';state='after';refresh();};
-      title.append(toggle,(i+1)+' · '+name);row.append(title,out,range);controls.append(row);
+      range.oninput=()=>{p[k]=saved[k]=Number(range.value);out.value=p[k]+' mm';state='after';updateMatch();refresh();};
+      title.append(toggle,(i+1)+' · '+name);row.append(title,out,range);
+      if(k==='office'){updateMatch();row.append(match);}
+      controls.append(row);
     });
     refresh();
   }
