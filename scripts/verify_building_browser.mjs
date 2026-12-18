@@ -55,6 +55,7 @@ export async function verifyBuildingBrowser(browser, base) {
     await page.locator('#study-inputs input[type=range]').first().fill('920');
     assert.match(await page.locator('#study-diff').innerText(),/1 door/);
     const revisionURL=new URL(await page.locator('#study-review').getAttribute('href'));
+    await page.locator('#revision summary').click();
     const proposal=JSON.parse(await download('#study-patch'));
     assert.equal(proposal.office,920);
     assert.deepEqual(JSON.parse(await download('#study-brief')).response,proposal);
