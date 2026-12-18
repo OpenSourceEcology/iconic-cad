@@ -1,3 +1,4 @@
+import {sectionModel,sectionFields,sectionControls,elevation,initialSection,checkSection} from '../about/domus/section.js';
 import {stageStudy,families,validate,solids,check,propose,schedule,fcstd} from './building.js?v=3';
 
 const $=id=>document.getElementById(id);
@@ -107,6 +108,33 @@ function draw(){
     dot.className='dot';dot.style.background=color;item.append(dot,f);$('legend').append(item);
   }
 }
+function renderSection(query){
+  const p={...model.basis?.section};
+  $('heights').replaceChildren();$('profile').replaceChildren();
+  $('apply-height').disabled=$('reset-height').disabled=true;
+  const status=$('height-status');
+  try{checkSection(p);}catch{status.textContent='Use the latest Domus model to edit linked heights.';return;}
+  if(query){
+    const requested=Object.fromEntries(sectionFields.map(([k])=>[k,Number(query.get(k))]));
+    checkSection(requested);Object.assign(p,requested);
+  }
+  function previewHeights(){
+    $('profile').innerHTML=elevation(p);
+    $('apply-height').disabled=sectionFields.every(([k])=>model.basis.section[k]===p[k]);
+    status.textContent=(p.rise+p.high)+' ft to peak · '+(p.rise-p.clear)+' ft floor zone · '+
+      ($('apply-height').disabled?'Current model':'Preview only');
+  }
+  sectionControls($('heights'),p,en=>en,previewHeights);
+  $('reset-height').disabled=false;
+  $('reset-height').onclick=()=>{Object.assign(p,initialSection);sectionControls($('heights'),p,en=>en,previewHeights);};
+  $('apply-height').onclick=()=>{
+    try{
+      const next=sectionModel(model,p);
+      if(check(next).length)throw Error('Resolve overlapping volumes before applying heights.');
+      commit(next);status.textContent='Applied locally. Save model or undo.';
+    }catch(e){status.textContent=e.message;}
+  };
+}
 function render(){
   $('title').textContent=model.title;
   $('meta').textContent=model.revision+' · '+solids(model).length+' volumes / '+model.components.length+' components';
@@ -121,7 +149,7 @@ function render(){
   const hits=check(model);
   $('checks').textContent=hits.length+' overlapping box pairs · '+(model.components.length-solids(model).length)+' unplaced components. Review all source assumptions separately.';
   $('conflicts').textContent=hits.slice(0,18).join(' | ')+(hits.length>18?' …':'');
-  inspect();draw();
+  inspect();draw();renderSection();
 }
 function choose(id){
   selected=id;
@@ -133,7 +161,7 @@ async function loadExample(query){
   const version=previewVersion;
   $('changes').open=true;
   try{
-    const {fromLink}=await import('../about/domus/openings.js');
+    const {fromLink}=await import('../about/domus/openings.js?v=6');
     if(version!==previewVersion)return;
     $('proposal').value=JSON.stringify(fromLink(query),null,2);
     await preview();
@@ -146,7 +174,7 @@ async function preview(){
   try {
     const data=JSON.parse($('proposal').value);
     if(data?.schema==='iconic.domus-openings/1'){
-      const [{revise},{sheet}]=await Promise.all([import('../about/domus/openings.js'),import('../about/domus/redline.js')]);
+      const [{revise},{sheet}]=await Promise.all([import('../about/domus/openings.js?v=6'),import('../about/domus/redline.js?v=6')]);
       if(version!==previewVersion)return;
       const {next,changes,built,removed}=revise(model,data);
       const hits=check(validate(next));
@@ -259,8 +287,12 @@ function init(m){
   render();
   const q=new URLSearchParams(location.search);
   if(q.get('case')==='openings')loadExample(q);
+  else if(q.get('case')==='section'){
+    $('section').open=true;renderSection(q.size===1?null:q);
+    $('section').scrollIntoView({block:'start'});
+  }
   else if(q.has('study')){
-    import('../about/domus/kit.js?v=3').then(({design})=>{
+    import('../about/domus/kit.js?v=6').then(({design})=>{
       const values=Object.fromEntries([...q.entries()].map(([k,v])=>[k,Number(v)]));
       addPart(design(q.get('study'),values));
     }).catch(error);
