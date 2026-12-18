@@ -217,4 +217,4 @@ function init(m){
     }).catch(error);
   }
 }
-fetch('data/domus.json').then(r=>r.json()).then(init).catch(error);
+try { init(JSON.parse($('domus-data').textContent)); } catch(e) { error(e); }

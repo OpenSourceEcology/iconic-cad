@@ -11,6 +11,7 @@ export async function verifyBuildingBrowser(browser, base) {
     return readFile(await file.path());
   };
   try {
+    await page.route('**/domus.json',route=>route.fulfill({status:403,body:'Forbidden'}));
     await page.goto(base+'/building.html');
     await page.locator('[data-id="L1_north_0"]').waitFor();
     await page.locator('[data-mode="L2"]').click();
@@ -43,6 +44,7 @@ export async function verifyBuildingBrowser(browser, base) {
     assert.ok(await page.evaluate(()=>document.body.scrollWidth<=window.innerWidth));
     await page.goto(base+'/about/domus/index.html');
     await page.waitForSelector('.spot');
+    assert.equal(JSON.parse(await download('#model-download')).components.length,290);
     assert.equal(await page.locator('.spot').count(),4);
     const fits = async () => assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),'Horizontal overflow');
     await fits();

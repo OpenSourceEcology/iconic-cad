@@ -49,6 +49,10 @@ assert.equal(check(alternate).length,6);
 const {designs,design,macro}=await import('../landing/domus/kit.js');
 const {stageStudy}=await import('../web/js/building.js');
 assert.deepEqual(JSON.parse(readFileSync('landing/domus/domus.json','utf8')),m,'Refresh the public model from web/data/domus.json');
+for(const path of ['landing/domus/index.html','web/building.html']){
+  const data=readFileSync(path,'utf8').split('<script id="domus-data" type="application/json">')[1].split('</script>')[0];
+  assert.deepEqual(JSON.parse(data),m,'Run node scripts/sync_domus.mjs for '+path);
+}
 assert.equal(designs.length,6);
 for(const type of designs){
   for(const j of [3,4,5]){
