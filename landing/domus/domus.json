@@ -37,7 +37,7 @@
   },
   "basis": {
     "geometry": "Concept only. Fronts aligned. Section dimensions in feet. Court roof height provisional. Beam and slab zone includes a provisional 6 inch slab. Concrete tank frame layout and sizing unresolved.",
-    "section": {"rise": 16, "clear": 14, "high": 16, "low": 12},
+    "section": {"rise": 16, "clear": 14, "high": 16, "low": 12, "pitch": 4},
     "water": {
       "cistern_target_m3": [
         40,

@@ -1,3 +1,4 @@
+import {roofProfile} from './section.js';
 // Millimetres in XY plan space become metres in Three's XZ plane.
 // Only the measured boxes carry IDs. Landscape and joinery are illustrations.
 import * as T from './three.module.js';
@@ -79,16 +80,24 @@ export function space(canvas,model,readout,t){
     for(let i=0;i<n;i++)box(x+i*w/n,z+i*d/n,floor,.026,.026,1,0x48362b,1);
     box(x,z,floor-.258,w,d,.105,0x85492a,1);
   }
-  // Four planes meet at a lower rim around the open court. This surface
+  // Four roof faces meet at a lower rim around the open court. This surface
   // illustrates the fall only. It is excluded from the CAD volume schedule.
   const corners=(x,z,X,Z,h)=>[[x,h,z],[X,h,z],[X,h,Z],[x,h,Z]];
   const outer=corners(15.9258,0,38.0238,19.812,peak+.04);
   const inner=corners(20.955,6.9088,29.6926,12.9032,eave+.04);
   const vertices=[];
-  for(let i=0;i<4;i++){
-    const j=(i+1)%4;
-    vertices.push(...outer[i],...inner[i],...inner[j],...outer[i],...inner[j],...outer[j]);
+  function band(a,b){
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      vertices.push(...a[i],...b[i],...b[j],...a[i],...b[j],...a[j]);
+    }
   }
+  const {run,fall,split}=roofProfile(model.basis.section);
+  if(split){
+    const inset=run*.3048;
+    const bend=corners(15.9258+inset,inset,38.0238-inset,19.812-inset,peak+.04-fall*.3048);
+    band(outer,bend);band(bend,inner);
+  }else band(outer,inner);
   const roofGeometry=new T.BufferGeometry();
   roofGeometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
   roofGeometry.computeVertexNormals();
