@@ -116,7 +116,7 @@ footer .wrap{gap:16px;font-size:12px}footer a:last-child{margin-left:0}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 .hero3d{margin-left:12px;padding:14px 22px;font-size:15px;background:#18261845;line-height:1.45}
 .shortcuts{display:none}
-#life,#section{border-bottom:var(--fine)}
+#story,#section{border-bottom:var(--fine)}
 .album{display:grid;grid-template-columns:1.7fr 1fr;gap:7%;margin-top:45px}
 #album-view,#strip button{aspect-ratio:1.5;background-size:203% 203%;background-color:var(--stone)}
 #album-view{touch-action:pan-y}
@@ -188,3 +188,17 @@ body:has(dialog[open]){overflow:hidden}
 @media(max-width:840px){.revision-layout{grid-template-columns:1fr;gap:30px;margin-top:25px}#study-plan svg{max-height:55svh}.drawing-card{padding:6px 15px 16px}#study-tabs{margin-bottom:10px}.study-controls h3{font-size:32px}.study-controls details{margin-top:19px}}
 @media(max-width:490px){.shortcuts{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:13px;gap:10px 0}}
 @media(max-width:410px){#study-inputs output{font-size:13px}.study-controls p{font-size:14px}}
+
+.hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:34px}
+.hero-actions>*{margin:0;display:flex;align-items:center;justify-content:center;line-height:1.4}
+.hero-actions .outline{font-size:15px;padding:14px 22px;background:#1c1b16a3}
+.hero-actions .outline:hover{background:var(--sun)}
+@media(max-width:720px){
+ .hero-actions{display:grid;grid-template-columns:auto auto;gap:10px;width:fit-content;margin-top:24px}
+ .hero-actions .outline,.hero-actions .pill{margin:0;font-size:14px;padding:12px 17px;gap:9px}
+ .hero-actions .motivation{grid-column:1/-1}
+ .title{padding:15vh 0 4vh}
+}
+@media(max-width:380px){
+ .hero-actions .outline,.hero-actions .pill{font-size:13px;padding:12px 10px}
+}

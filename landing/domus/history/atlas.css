@@ -1,0 +1,63 @@
+.volume{margin:28px 0 0;display:flex;align-items:center;gap:24px;padding:18px 0;border-block:var(--rule);max-width:680px}
+.volume img{width:84px;height:auto;border-radius:44px 44px 0 0}
+.volume strong{display:block;font:30px var(--serif);letter-spacing:-.04em}
+.volume span{line-height:1.35}
+.volume small{display:block;font-size:11px}
+.volume b{margin-left:auto;font:28px var(--serif)}
+.atlas header,.atlas .cover,.atlas footer{background:#452c23}
+.atlas .art img{display:block;width:100%;height:auto;border-radius:50% 50% 0 0 / 49% 49% 0 0}
+.atlas .art{max-width:615px}
+.atlas .cover h1{font-size:clamp(60px,7.6vw,128px)}
+.atlas .cover h1 i{font-size:.94em}
+.atlas .contents{grid-template-columns:1fr 1fr}
+.atlas .chapter{scroll-margin-top:24px}
+.refs{margin-top:42px;font-size:15px;padding-top:18px;border-top:var(--rule);color:#495b54}
+.refs small{display:block;margin-bottom:10px}
+.refs a,.byline a{color:var(--rust);text-decoration:underline;text-underline-offset:.2em}
+.experiment{padding:clamp(16px,3vw,48px);background:#efe9da}
+.experiment svg{display:block;width:100%;height:auto}
+.experiment figcaption{border-top:var(--rule);padding-top:15px;margin-top:24px}
+.grid-pair,.play{display:grid;grid-template-columns:1fr 1fr;gap:4%;align-items:center}
+.grid-pair svg{margin:10px 0}
+.grid-pair b,.play strong,.controls strong{font:clamp(25px,2.2vw,38px)/1.15 var(--serif);letter-spacing:-.025em;display:block}
+.controls{display:flex;flex-direction:column;gap:14px}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 15px}
+.choices button{border-radius:24px;padding:10px 18px;font-size:15px;border:1px solid #17382f66}
+.choices button[aria-pressed=true]{background:var(--ink);color:white}
+.experiment label{display:block;font-size:16px}
+.experiment input{accent-color:var(--rust);display:block;width:100%;margin:9px 0 0;height:24px;cursor:pointer}
+.experiment output{float:right;font-weight:600;font-variant-numeric:tabular-nums}
+.experiment .result{font:clamp(23px,2vw,34px)/1.28 var(--serif);max-width:60ch;text-wrap:pretty}
+.experiment .stat{font:clamp(38px,4.3vw,64px)/1.1 var(--serif);color:var(--rust);letter-spacing:-.04em}
+.experiment .note{max-width:72ch;font-size:15px}
+.experiment [data-spot]{fill:none;stroke:#ac3e1c;stroke-width:3;vector-effect:non-scaling-stroke;opacity:0}
+.experiment [data-spot].picked{opacity:1}
+.experiment .marks{font:16px Arial;fill:#18342e;text-anchor:middle}
+.play{grid-template-columns:1.33fr 1fr}
+#shops .choices{margin:8px 0}
+.trip{stroke:#ad522c;stroke-width:2.4;fill:none}
+.tilebox{max-width:920px}
+@media(max-width:840px){
+ .grid-pair,.play{grid-template-columns:1fr;gap:22px}
+ .grid-pair svg{max-height:300px}
+ .experiment{width:94vw}
+ .choices button{font-size:14px;padding:10px 14px}
+}
+@media(max-width:740px){
+ .volume{gap:13px}.volume img{width:60px}.volume strong{font-size:22px}.volume small{font-size:10px}
+ .atlas .contents{grid-template-columns:1fr}
+ .atlas .art{width:88%;max-width:420px}
+ .atlas .cover h1{font-size:clamp(53px,14vw,84px)}
+ .experiment .note{font-size:14px}
+ .bar #current{font-size:9px}
+}
+@media print{
+ .volume,.choices,.experiment input{display:none}
+ .atlas .cover{background:white}
+ .experiment{print-color-adjust:exact;padding:12pt}
+ .play,.grid-pair{grid-template-columns:1fr 1fr}
+ .refs{font-size:10pt;break-inside:avoid}
+ .experiment .result,.experiment .note,.controls strong,.grid-pair b{font-size:12pt}
+ .experiment .stat{font-size:22pt}
+ .atlas .art{display:none}
+}

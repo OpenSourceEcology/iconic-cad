@@ -47,7 +47,9 @@ export async function verifyBuildingBrowser(browser, base) {
     await page.goto(base+'/about/domus/index.html');
     await page.waitForSelector('.spot');
     const sections=await page.locator('main > section').evaluateAll(nodes=>nodes.map(node=>node.id));
-    assert.equal(sections[0],'life');
+    assert.deepEqual(sections.slice(0,2),['story','life']);
+    assert.equal(await page.locator('.hero-actions .pill').getAttribute('href'),'#story');
+    assert.equal(await page.locator('.hero-actions [data-walk] + [data-history]').getAttribute('href'),'history/?v=9');
     assert.ok(sections.indexOf('revision')>sections.indexOf('cost'));
     const essay=await page.locator('.links [data-history]').getAttribute('href');
     assert.equal(JSON.parse(await download('#model-download')).components.length,290);
@@ -104,7 +106,7 @@ export async function verifyBuildingBrowser(browser, base) {
     assert.equal(await page.locator('.budget .line b').count(),1);
     await page.locator('.budgetTop button').click();
     assert.equal(await page.locator('html').getAttribute('lang'),'es');
-    assert.equal(await page.locator('.shortcuts [data-history]').getAttribute('href'),'history/es.html');
+    assert.equal(await page.locator('.shortcuts [data-history]').getAttribute('href'),'history/es.html?v=9');
     await page.locator('[data-floor="1"]').click();
     assert.equal(await page.locator('.spot').count(),3);
     await page.locator('[data-floor="2"]').click();
@@ -175,7 +177,7 @@ export async function verifyBuildingBrowser(browser, base) {
     assert.equal(await page.locator('#fields input').nth(3).inputValue(),'2600');
     await page.locator('#undo').click();
     assert.equal(await page.locator('[data-id="L1_study_arch_1_Portal"]').count(),0);
-    await page.goto(new URL(essay+'index.html',base+'/about/domus/').href);
+    await page.goto(new URL(essay.replace('/?', '/index.html?'),base+'/about/domus/').href);
     for(const locale of ['en','es']){
       await page.setViewportSize({width:locale==='en'?1360:390,height:900});
       assert.equal(await page.locator('html').getAttribute('lang'),locale);
@@ -187,6 +189,23 @@ export async function verifyBuildingBrowser(browser, base) {
       await page.waitForURL(/\#street$/);
       await fits();
       if(locale==='en')await page.locator('.lang').click();
+    }
+    await page.locator('.volume').first().click();
+    for(const locale of ['es','en']){
+      await page.setViewportSize({width:locale==='es'?390:1360,height:900});
+      assert.equal(await page.locator('html').getAttribute('lang'),locale);
+      assert.equal(await page.locator('.chapter').count(),10);
+      assert.equal(await page.locator('.experiment').count(),5);
+      await page.locator('#compare button').last().click();
+      assert.equal(await page.locator('[data-spot="3"].picked').count(),2);
+      await page.locator('#sun').press('End');
+      assert.match(await page.locator('#shadow').innerText(),/^3[.,]00 m$/);
+      await page.locator('#space').press('Home');
+      assert.match(await page.locator('#balance').innerText(),/· 0 L$/);
+      await page.locator('#shops button').nth(1).click();
+      assert.match(await page.locator('#average').innerText(),/^15[.,]0 m$/);
+      await fits();
+      if(locale==='es')await page.locator('.lang').click();
     }
     assert.deepEqual(errors,[]);
     console.log('PASS Domus tour, ES/EN, water, nine studies, immersive 3D, cost worksheet and staged component');
