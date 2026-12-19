@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 660" fill="none">
+<defs>
+  <pattern id="slats" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#21554b"/><path d="M0 0h5" stroke="#101e21" stroke-width="2"/></pattern>
+  <pattern id="roof" width="9" height="20" patternUnits="userSpaceOnUse" patternTransform="skewX(-16)"><rect width="9" height="20" fill="#b24e32"/><path d="M0 0v20" stroke="#673126" stroke-width="3"/><path d="M3 0v20" stroke="#de8253" stroke-width="2"/></pattern>
+  <pattern id="bars" width="12" height="40" patternUnits="userSpaceOnUse"><path stroke="#192f2e" stroke-width="3" d="M6 0v40"/><circle cx="6" cy="10" r="3" fill="#192f2e"/></pattern>
+  <pattern id="water" width="111" height="21" patternUnits="userSpaceOnUse"><path stroke="#f7d29a" stroke-width="2" d="M4 5h13m8 0h8m12 9h38m5 0h6"/><path stroke="#195248" stroke-width="3" d="M50 7h12m20 0h24M6 16h27"/></pattern>
+  <g id="arch">
+    <rect x="-70" y="-18" width="140" height="172" fill="#f2bb75"/>
+    <path d="M-59 154V60a59 59 0 0 1 118 0v94" fill="#a14932"/>
+    <path d="M-44 154V64A53 53 0 0 1 59 46v108" fill="#522f27"/>
+    <path d="M-29 154V70h69v84" fill="#192f2d"/>
+    <path d="M-22 154V77H9v77m5 0V77h20v77" fill="url(#slats)"/>
+    <path d="M-63 60a63 63 0 0 1 126 0" stroke="#b85531" stroke-width="2"/>
+    <path d="M-70 59h16v6h-16m140 0H54v-6h16M-70 148h16v6h-16m140 0H54v-6h16" fill="#ffe6a9"/>
+    <path d="M60 65h8v83h-8" fill="#da7846"/>
+  </g>
+  <g id="house">
+   <path d="M0 225h640v277H0" fill="#ca673b"/>
+   <use href="#arch" x="40" y="345"/><use href="#arch" x="180" y="345"/><use href="#arch" x="320" y="345"/><use href="#arch" x="460" y="345"/><use href="#arch" x="600" y="345"/>
+   <path d="M288 499v-54a32 32 0 0 1 64 0v54" fill="#e5a55d"/>
+   <path d="M288 499v-20l28-25 11 8 25-16v53" fill="#74a18a"/>
+   <path d="M288 499v-8l64-9v17" fill="#f7dfa4"/>
+   <g transform="translate(0 205) scale(1 .76)">
+     <use href="#arch" x="40"/><use href="#arch" x="180"/><use href="#arch" x="320"/><use href="#arch" x="460"/><use href="#arch" x="600"/>
+   </g>
+   <path d="M0 195h640v21H0" fill="#783c2c"/>
+   <path d="M0 165h640v31H0" fill="url(#roof)"/>
+   <path d="M0 165h640M0 197h640" stroke="#622c21" stroke-width="6"/>
+   <path d="M0 275h640v47H0" fill="url(#bars)"/>
+   <path d="M0 276h640M0 315h640" stroke="#162e29" stroke-width="5"/>
+   <path d="M0 322h640v8H0" fill="#ffe0a0"/>
+   <path d="M0 330h640v10H0" fill="#b25c3b"/>
+   <path d="M0 340h640v4H0" fill="#8f4628"/>
+   <path d="M0 498h640v7H0" fill="#f3be75"/>
+  </g>
+  <g id="frond">
+    <path d="M0 0Q38-117 154-60Q112-71 81-55L95-69L69-54L54-49L67-64L38-42L24-30L31-47Z" fill="currentColor"/>
+    <path d="M0 0Q51-117 154-60" stroke="#dab064" stroke-width="1.5"/>
+  </g>
+  <g id="palm">
+    <path d="M-5 0Q13 122-28 280h24Q26 118 3 0" fill="#4a3122"/>
+    <path d="M-5 0Q13 122-28 280" stroke="#b7773f" stroke-width="5"/>
+    <g color="#356653"><use href="#frond" transform="rotate(-40)"/><use href="#frond" transform="scale(-1 1) rotate(-28)"/><use href="#frond" transform="rotate(35)"/></g>
+    <g color="#183d32"><use href="#frond" transform="rotate(4)"/><use href="#frond" transform="scale(-1 1) rotate(14)"/><use href="#frond" transform="rotate(80)"/><use href="#frond" transform="scale(-1 1) rotate(48)"/></g>
+  </g>
+  <g id="pot">
+    <g color="#376145"><use href="#frond" transform="scale(.4 .54) rotate(-32)"/><use href="#frond" transform="scale(-.32 .5) rotate(-54)"/></g>
+    <g color="#112f2a"><use href="#frond" transform="scale(-.53 .7) rotate(5)"/><use href="#frond" transform="scale(.45 .58) rotate(17)"/><use href="#frond" transform="scale(.23 .7) rotate(-62)"/></g>
+    <path d="M-32 0h64Q31 30 12 46h-24Q-31 30-32 0" fill="#ad4429"/><path d="M6 46Q20 23 15 0H-31q3 28 20 46" fill="#e8904d"/><path d="M-36 0h72" stroke="#f8c687" stroke-width="7"/>
+  </g>
+</defs>
+<rect width="640" height="660" fill="#eeb364"/>
+<circle cx="384" cy="117" r="72" fill="#fff0b6"/>
+<path d="M0 150l102-32 103 35 52-15 70 24 148-38 60 19 105-31v78H0" fill="#a68654"/>
+<path d="M183 72q13 0 21 10q3-15 15-19m10-19q13 0 21 10q3-15 15-19m-3 63q9 0 15 7q3-10 12-13" stroke="#342f1c" stroke-width="3"/>
+<use href="#house"/>
+<path d="M0 505h640v155H0" fill="#cd773f"/>
+<path d="M0 511h640M0 520h640M0 535h640M0 560h640M0 606h640M320 505L-280 660m600-155l600 155M170 505L-300 610M470 505l470 105M320 505v155" stroke="#8b4e34" stroke-width="2"/>
+<path d="M159 529h322l156 131H3Z" fill="#22645d" stroke="#ffe3a0" stroke-width="12"/>
+<clipPath id="pool"><path d="M159 529h322l156 131H3Z"/></clipPath>
+<g clip-path="url(#pool)">
+<use href="#house" transform="translate(0 1034) scale(1 -1)" opacity=".43"/>
+<path d="M0 529h640v131H0" fill="url(#water)" opacity=".72"/>
+</g>
+<use href="#palm" transform="translate(98 166) scale(1.16 1.21)"/>
+<use href="#palm" transform="translate(555 259) scale(-.9 .88)"/>
+<use href="#pot" transform="translate(70 452) scale(1.5)"/><use href="#pot" transform="translate(550 458) scale(1.21)"/>
+<use href="#pot" transform="translate(214 468) scale(.77)"/><use href="#pot" transform="translate(423 466) scale(.8)"/>
+<g color="#142f29"><use href="#frond" transform="translate(-24 705) scale(1.45 1.76) rotate(-19)"/><use href="#frond" transform="translate(666 689) scale(-1.15 1.4) rotate(3)"/><use href="#frond" transform="translate(662 668) scale(-1.18 1.62) rotate(-38)"/></g>
+</svg>

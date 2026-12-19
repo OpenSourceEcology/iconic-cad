@@ -32,4 +32,4 @@ for(const stop of stops)stop.onclick=()=>{
     one('.m'+button.dataset.mark).classList.toggle('active',button===stop);
   }
 };
-stops[0].click();
+stops[0]?.click();
