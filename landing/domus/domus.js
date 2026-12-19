@@ -130,6 +130,7 @@ $('section-cost').onclick=()=>openCosts(variant,say,null,model);
 $('section-walk').onclick=()=>openView('roofline',13,variant);
 function language(){
   document.documentElement.lang=es?'es':'en';
+  for(const a of document.querySelectorAll('[data-history]'))a.href=es?'history/es.html':'history/';
   for(const [el,original] of translated){
     if(es)el.textContent=el.dataset.es;else el.replaceChildren(...original.cloneNode(true).childNodes);
   }
