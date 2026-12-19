@@ -46,6 +46,10 @@ export async function verifyBuildingBrowser(browser, base) {
     assert.ok(await page.evaluate(()=>document.body.scrollWidth<=window.innerWidth));
     await page.goto(base+'/about/domus/index.html');
     await page.waitForSelector('.spot');
+    const sections=await page.locator('main > section').evaluateAll(nodes=>nodes.map(node=>node.id));
+    assert.equal(sections[0],'life');
+    assert.ok(sections.indexOf('revision')>sections.indexOf('cost'));
+    const essay=await page.locator('.links [data-history]').getAttribute('href');
     assert.equal(JSON.parse(await download('#model-download')).components.length,290);
     assert.equal(await page.locator('.spot').count(),4);
     const fits = async () => assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),'Horizontal overflow');
@@ -100,6 +104,7 @@ export async function verifyBuildingBrowser(browser, base) {
     assert.equal(await page.locator('.budget .line b').count(),1);
     await page.locator('.budgetTop button').click();
     assert.equal(await page.locator('html').getAttribute('lang'),'es');
+    assert.equal(await page.locator('.shortcuts [data-history]').getAttribute('href'),'history/es.html');
     await page.locator('[data-floor="1"]').click();
     assert.equal(await page.locator('.spot').count(),3);
     await page.locator('[data-floor="2"]').click();
@@ -170,6 +175,19 @@ export async function verifyBuildingBrowser(browser, base) {
     assert.equal(await page.locator('#fields input').nth(3).inputValue(),'2600');
     await page.locator('#undo').click();
     assert.equal(await page.locator('[data-id="L1_study_arch_1_Portal"]').count(),0);
+    await page.goto(new URL(essay+'index.html',base+'/about/domus/').href);
+    for(const locale of ['en','es']){
+      await page.setViewportSize({width:locale==='en'?1360:390,height:900});
+      assert.equal(await page.locator('html').getAttribute('lang'),locale);
+      assert.equal(await page.locator('.chapter').count(),9);
+      await page.locator('.stop').last().click();
+      assert.equal(await page.locator('.cut .m3.active').count(),1);
+      await page.locator('.bar summary').click();
+      await page.locator('.menu a[href="#street"]').click();
+      await page.waitForURL(/\#street$/);
+      await fits();
+      if(locale==='en')await page.locator('.lang').click();
+    }
     assert.deepEqual(errors,[]);
     console.log('PASS Domus tour, ES/EN, water, nine studies, immersive 3D, cost worksheet and staged component');
     console.log('PASS building study, change review, history, registration and exports');
