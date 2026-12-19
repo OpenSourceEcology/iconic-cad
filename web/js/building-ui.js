@@ -1,3 +1,5 @@
+import {mountVersions,historyOf} from './variations.js';
+import {context,base,repo,complete,site} from '../about/domus/brief.js';
 import {sectionModel,sectionFields,sectionControls,elevation,initialSection,checkSection} from '../about/domus/section.js';
 import {stageStudy,families,validate,solids,check,propose,schedule,fcstd} from './building.js?v=3';
 
@@ -24,9 +26,12 @@ function clearPreview(){
   previewVersion++;$('proposal-plans').hidden=true;$('proposal-plans').replaceChildren();
   pending=null; $('confirm').disabled=true; $('review').textContent='';
 }
-function commit(m){
+let refreshVersions=()=>{},primary;
+function commit(m,external=false){
+  if(!external&&!m.lineage&&!m.derivedFrom&&model===primary)m.derivedFrom=base.commit;
+  historyOf(m);
   validate(m); undoStack.push(model); if(undoStack.length>40) undoStack.shift();
-  future.length=0; model=m; clearPreview(); render();
+  future.length=0; model=m; clearPreview(); render(); refreshVersions();
 }
 function matches(c){
   return (!$('filter').value || c.family===$('filter').value) &&
@@ -137,6 +142,9 @@ function renderSection(query){
 }
 function render(){
   $('title').textContent=model.title;
+  $('budget').disabled=!!model.modules;
+  $('module-caption').hidden=!model.modules;
+  for(const id of ['section','note','registration','sources','open-example'])$(id).hidden=!!model.modules;
   $('meta').textContent=model.revision+' · '+solids(model).length+' volumes / '+model.components.length+' components';
   $('offset').value=model.levels[1].origin[0];
   $('undo').disabled=!undoStack.length;$('redo').disabled=!future.length;
@@ -161,7 +169,7 @@ async function loadExample(query){
   const version=previewVersion;
   $('changes').open=true;
   try{
-    const {fromLink}=await import('../about/domus/openings.js?v=6');
+    const {fromLink}=await import('../about/domus/openings.js?v=11');
     if(version!==previewVersion)return;
     $('proposal').value=JSON.stringify(fromLink(query),null,2);
     await preview();
@@ -174,7 +182,7 @@ async function preview(){
   try {
     const data=JSON.parse($('proposal').value);
     if(data?.schema==='iconic.domus-openings/1'){
-      const [{revise},{sheet}]=await Promise.all([import('../about/domus/openings.js?v=6'),import('../about/domus/redline.js?v=6')]);
+      const [{revise},{sheet}]=await Promise.all([import('../about/domus/openings.js?v=11'),import('../about/domus/redline.js?v=11')]);
       if(version!==previewVersion)return;
       const {next,changes,built,removed}=revise(model,data);
       const hits=check(validate(next));
@@ -210,7 +218,16 @@ function addPart(data){
   $('message').textContent='Study staged on the right. Undo removes the group. Arch openings are shown as envelopes.';
 }
 function init(m){
-  model=validate(m);
+  primary=model=validate(m);
+  const show=()=>{$('version-panel').open=true;$('version-panel').scrollIntoView({block:'start'});};
+  $('version-jump').onclick=show;
+  const restore=data=>{
+    validate(data);historyOf(data);
+    selected=null;mode='L1';$('trace').checked=false;
+    $('filter').value=$('search').value='';commit(data,true);
+  };
+  refreshVersions=mountVersions({current:()=>model,restore,save,primary,show,base,repo,complete,site});
+  refreshVersions();
   for(const f of Object.keys(families)) $('filter').add(new Option(f,f));
   document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;selected=null;render();});
   $('align').onclick=()=>align($('offset').valueAsNumber);
@@ -218,8 +235,8 @@ function init(m){
   $('filter').onchange=$('search').oninput=render;
   $('list').onchange=()=>choose($('list').value);
   $('view').onclick=e=>{if(e.target.dataset.id){$('search').value='';$('filter').value='';choose(e.target.dataset.id);}};
-  $('undo').onclick=()=>{if(undoStack.length){future.push(model);model=undoStack.pop();clearPreview();render();}};
-  $('redo').onclick=()=>{if(future.length){undoStack.push(model);model=future.pop();clearPreview();render();}};
+  $('undo').onclick=()=>{if(undoStack.length){future.push(model);model=undoStack.pop();clearPreview();render();refreshVersions();}};
+  $('redo').onclick=()=>{if(future.length){undoStack.push(model);model=future.pop();clearPreview();render();refreshVersions();}};
   $('edit').onclick=()=>{
     const c=component();
     const after=Array.from($('fields').querySelectorAll('input'),i=>i.valueAsNumber);
@@ -234,7 +251,7 @@ function init(m){
   };
   $('ask').onclick=()=>{
     const c=component();
-    json(c.id+'-brief.json',{task:'Suggest a geometry change only if justified. Return JSON matching response with a new after and evidence in reason. Keep local XYZ and sizes in mm. Do not infer engineering approval.',
+    json(c.id+'-brief.json',{...context(model),task:'Suggest a geometry change only if justified. Return JSON matching response with a new after and evidence in reason. Keep local XYZ and sizes in mm. Do not infer engineering approval.',
       source:model.sources[c.source],basis:model.basis,level:model.levels.find(l=>l.id===c.level),component:c,
       context:model.components.filter(n=>n.box&&n.level===c.level&&n.id!==c.id&&(!c.box||[0,1].every(i=>
         Math.max(c.box[i],n.box[i])-Math.min(c.box[i]+c.box[i+3],n.box[i]+n.box[i+3])<1800))),
@@ -254,13 +271,17 @@ function init(m){
       if(f.size>8000000)throw Error('Maximum file size is 8 MB');
       const data=JSON.parse(await f.text());
       if(id==='file'){
-        if(data.schema==='iconic.domus-openings/1'){
+        if(['iconic.domus-openings/1','iconic.change/1'].includes(data.schema)){
           $('proposal').value=JSON.stringify(data,null,2);$('changes').open=true;
           await preview();$('changes').scrollIntoView({block:'start'});return;
         }
+        if(data.schema==='iconic.domus-variant/1'){
+          const {materialize}=await import('../about/domus/versions/catalog.js');
+          restore(materialize(data,primary));show();return;
+        }
         if(data.schema==='iconic.study-part/1'){addPart(data);return;}
-        validate(data);selected=null;mode='L1';$('trace').checked=false;
-        $('filter').value=$('search').value='';commit(data);
+        restore(data);
+        if(data.lineage)show();
       }else{
         if(data.schema!=='iconic.reference/0.1'||data.units!=='mm'||data.planes?.length!==2||
            !model.levels.every(l=>data.planes.some(r=>r.id===l.id&&r.w_mm===l.extent[0]&&r.h_mm===l.extent[1]&&
@@ -286,7 +307,25 @@ function init(m){
   };
   render();
   const q=new URLSearchParams(location.search);
-  if(q.get('case')==='openings')loadExample(q);
+  if(q.has('assembly')){
+    const start=model;
+    import('../about/domus/assembly.js').then(({assemble})=>{
+      if(model!==start)return;
+      const rows=JSON.parse(q.get('assembly'));
+      restore(assemble(rows));
+      $('message').textContent='Independent module layout. Use Save variation to keep your design.';
+    }).catch(error);
+  }
+  else if(q.has('variant')){
+    const start=model;
+    import('../about/domus/versions/catalog.js').then(async({loadVariant})=>{
+      const data=await loadVariant(q.get('variant'),start);
+      if(model!==start)return;
+      restore(data);show();$('version-status').textContent='Opened a published design. Choose New variation to make your own branch.';
+    }).catch(error);
+  }
+  else if(q.get('case')==='openings')loadExample(q);
+  else if(q.has('versions'))show();
   else if(q.get('case')==='section'){
     $('section').open=true;renderSection(q.size===1?null:q);
     $('section').scrollIntoView({block:'start'});
