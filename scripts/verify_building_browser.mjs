@@ -179,7 +179,7 @@ export async function verifyBuildingBrowser(browser, base) {
     for(const locale of ['en','es']){
       await page.setViewportSize({width:locale==='en'?1360:390,height:900});
       assert.equal(await page.locator('html').getAttribute('lang'),locale);
-      assert.equal(await page.locator('.chapter').count(),8);
+      assert.equal(await page.locator('.chapter').count(),9);
       await page.locator('.stop').last().click();
       assert.equal(await page.locator('.cut .m3.active').count(),1);
       await page.locator('.bar summary').click();
