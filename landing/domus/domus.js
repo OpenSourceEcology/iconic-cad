@@ -1,6 +1,6 @@
 import {sectionControls,sectionModel,elevation} from './section.js';
 import {mountKit} from './kit.js?v=6';
-import {album,viewer} from './tour.js?v=6';
+import {album,viewer} from './tour.js?v=10';
 import {mountRevision} from './redline.js?v=6';
 import {openCosts} from './costs.js?v=5';
 const $=id=>document.getElementById(id);
@@ -8,14 +8,14 @@ let es=new URLSearchParams(location.search).get('lang')==='es';
 const say=(en,spanish)=>es?spanish:en;
 const translated=[...document.querySelectorAll('[data-es]')].map(node=>[node,node.cloneNode(true)]);
 const steps=[
- [0,'Shop',['The shop','El local'],['A customer can enter from the street. Across the main entrance, the garage has its own wide doors. A family could convert it to a second shop if its needs change.','Se entra desde la calle. Al otro lado del acceso principal hay un garaje con puertas anchas. La familia podría convertirlo en un segundo local si cambian sus necesidades.']],
- [0,'Court',['The rain court','El patio de lluvia'],['Four full-height columns frame a shallow pool. A covered walk would keep a path around it dry. The design team wants to measure how much the shade and moving air improve comfort in a humid climate.','Cuatro columnas enmarcan un estanque poco profundo. Una galería cubierta permitiría rodearlo sin mojarse. El equipo quiere medir el efecto de la sombra y la circulación del aire en un clima húmedo.']],
- [0,'Kitchen',['At the kitchen window','La ventana de la cocina'],['A wide opening faces the garden. Malone imagined two worktables on wheels, ready to move aside when a weekday kitchen becomes a gathering place.','Una abertura amplia da al jardín. Malone imaginó dos mesas de trabajo con ruedas que se pueden apartar cuando la cocina se convierte en lugar de reunión.']],
- [0,'Garden',['A private garden','Un jardín privado'],['A family could grow food here, share a shaded meal or use the workshop along the lower edge of the plan. None of these activities needs to face the street.','Aquí la familia podría cultivar alimentos, comer a la sombra o usar el taller al pie del plano. Todas estas actividades quedarían resguardadas de la calle.']],
- [1,'Granny flat',['Room for relatives','Espacio para la familia'],['An independent apartment wraps around two sides of the court. Its occupants can share daily life downstairs and close their own front door upstairs.','Un apartamento independiente rodea dos lados del patio. Sus habitantes pueden compartir la vida familiar abajo y tener su propio espacio arriba.']],
- [1,'Rental 1BR',['A second income','Un posible alquiler'],['The proposed one-bedroom rental has a kitchen and bathroom. Whether a family could rent this unit separately depends on the site and local approval.','La vivienda propuesta tiene un dormitorio, cocina y baño. La posibilidad de alquilarla por separado depende del lugar y de los permisos locales.']],
- [1,'Water plant',['Behind the gallery','Detrás de la galería'],['The water plant and electrical equipment occupy separate rooms. Filled tanks could put several tonnes on this floor. The support structure still needs to be designed.','El tratamiento del agua y los equipos eléctricos ocupan salas distintas. Los tanques llenos podrían pesar varias toneladas. Falta diseñar la estructura que los sostendrá.']],
- [2,'',['Look through both floors','Mira entre las plantas'],['Turn the model and separate the floors to see how the upper gallery fits around the court. The four columns rise from below. The roof is still being designed.','Gira el modelo y separa las plantas para ver cómo la galería rodea el patio. Las cuatro columnas nacen en la planta baja. La cubierta sigue en fase de diseño.']]
+ [0,'Shop',['The shop','El local'],['The shop and garage flank the entrance to the house. The garage has its own street frontage, a site for a second shop in Malone’s original proposal.','El local y el garaje flanquean la entrada de la casa. En la propuesta original de Malone, el frente independiente del garaje permite convertirlo en un segundo local.']],
+ [0,'Court',['The courtyard','El patio central'],['Four columns rise through both floors at the corners of the shallow pool. The covered gallery links the entrance to the kitchen.','Cuatro columnas de doble altura enmarcan el estanque. La galería cubierta comunica la entrada con la cocina.']],
+ [0,'Kitchen',['At the kitchen window','La ventana de la cocina'],['The kitchen faces the courtyard and opens to the garden through a serving hatch. Malone’s two movable worktables can form a single long island.','La cocina da al patio y se comunica con el jardín por un pasaplatos. Las dos mesas móviles de Malone pueden formar una sola isla alargada.']],
+ [0,'Garden',['A private garden','Un jardín privado'],['The garden occupies the rear of the lot, beside the kitchen. A workshop, laundry and storeroom line its southern edge.','El jardín ocupa el fondo del solar, junto a la cocina. El taller, el lavadero y el almacén se alinean a lo largo del borde sur del plano.']],
+ [1,'Granny flat',['Room for relatives','Espacio para la familia'],['An independent apartment for extended family wraps around two sides of the courtyard, with its own entrance off the gallery.','Un apartamento independiente para familiares rodea dos lados del patio y tiene su propia entrada desde la galería.']],
+ [1,'Rental 1BR',['The rental apartment','El apartamento de alquiler'],['The second apartment has one bedroom, a kitchen and a bathroom. Its separate entrance gives a tenant direct access from the gallery.','El segundo apartamento dispone de un dormitorio, cocina y baño. El inquilino tiene entrada independiente desde la galería.']],
+ [1,'Water plant',['Water and power','Agua y electricidad'],['The water plant groups the tanks, pumps and filters in a dedicated room. The electrical equipment occupies the adjoining room.','El cuarto de agua reúne los tanques, las bombas y los filtros. Los equipos eléctricos están en el cuarto contiguo.']],
+ [2,'',['Look through both floors','Mira entre las plantas'],['Rotate the model and separate the floors to see the upper gallery and the four courtyard columns.','Gira el modelo y separa las plantas para ver la galería superior y las cuatro columnas del patio.']]
 ];
 const source=$('domus-data').textContent;
 const model=JSON.parse(source);
@@ -130,8 +130,8 @@ $('section-cost').onclick=()=>openCosts(variant,say,null,model);
 $('section-walk').onclick=()=>openView('roofline',13,variant);
 function language(){
   document.documentElement.lang=es?'es':'en';
-  for(const a of document.querySelectorAll('[data-history]'))a.href=es?'history/es.html?v=9':'history/?v=9';
-  $('atlas').href=es?'history/atlas-es.html':'history/atlas.html';
+  for(const a of document.querySelectorAll('[data-history]'))a.href=es?'history/es.html?v=10':'history/?v=10';
+  $('atlas').href=es?'history/atlas-es.html?v=10':'history/atlas.html?v=10';
   for(const [el,original] of translated){
     if(es)el.textContent=el.dataset.es;else el.replaceChildren(...original.cloneNode(true).childNodes);
   }

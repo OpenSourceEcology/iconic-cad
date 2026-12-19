@@ -49,7 +49,7 @@ export async function verifyBuildingBrowser(browser, base) {
     const sections=await page.locator('main > section').evaluateAll(nodes=>nodes.map(node=>node.id));
     assert.deepEqual(sections.slice(0,2),['story','life']);
     assert.equal(await page.locator('.hero-actions .pill').getAttribute('href'),'#story');
-    assert.equal(await page.locator('.hero-actions [data-walk] + [data-history]').getAttribute('href'),'history/?v=9');
+    assert.match(await page.locator('.hero-actions [data-walk] + [data-history]').getAttribute('href'),/^history\/(?:\?v=\d+)?$/);
     assert.ok(sections.indexOf('revision')>sections.indexOf('cost'));
     const essay=await page.locator('.links [data-history]').getAttribute('href');
     assert.equal(JSON.parse(await download('#model-download')).components.length,290);
@@ -106,7 +106,7 @@ export async function verifyBuildingBrowser(browser, base) {
     assert.equal(await page.locator('.budget .line b').count(),1);
     await page.locator('.budgetTop button').click();
     assert.equal(await page.locator('html').getAttribute('lang'),'es');
-    assert.equal(await page.locator('.shortcuts [data-history]').getAttribute('href'),'history/es.html?v=9');
+    assert.match(await page.locator('.shortcuts [data-history]').getAttribute('href'),/^history\/es\.html(?:\?v=\d+)?$/);
     await page.locator('[data-floor="1"]').click();
     assert.equal(await page.locator('.spot').count(),3);
     await page.locator('[data-floor="2"]').click();
@@ -127,6 +127,7 @@ export async function verifyBuildingBrowser(browser, base) {
     assert.equal(await page.locator('#strip button').count(),8);
     await page.locator('#later').click();
     assert.equal(await page.locator('#album-index').textContent(),'02 / 08');
+    assert.match(await page.locator('#album-copy').innerText(),/Timber louvers/);
     await page.locator('.hero3d').click();
     await page.waitForFunction(()=>document.querySelector('#stage canvas')?.width>300);
     await page.locator('[data-pose="court"]').click();
@@ -177,11 +178,14 @@ export async function verifyBuildingBrowser(browser, base) {
     assert.equal(await page.locator('#fields input').nth(3).inputValue(),'2600');
     await page.locator('#undo').click();
     assert.equal(await page.locator('[data-id="L1_study_arch_1_Portal"]').count(),0);
-    await page.goto(new URL(essay.replace('/?', '/index.html?'),base+'/about/domus/').href);
+    const essayURL = new URL(essay,base+'/about/domus/');
+    essayURL.pathname += 'index.html';
+    await page.goto(essayURL.href);
     for(const locale of ['en','es']){
       await page.setViewportSize({width:locale==='en'?1360:390,height:900});
       assert.equal(await page.locator('html').getAttribute('lang'),locale);
       assert.equal(await page.locator('.chapter').count(),9);
+      assert.equal(await page.locator('h1 .subtitle').innerText(),locale==='en'?'History and design':'Historia y diseño');
       await page.locator('.stop').last().click();
       assert.equal(await page.locator('.cut .m3.active').count(),1);
       await page.locator('.bar summary').click();
