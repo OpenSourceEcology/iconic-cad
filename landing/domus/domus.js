@@ -1,7 +1,7 @@
 import {sectionControls,sectionModel,elevation} from './section.js';
 import {mountKit} from './kit.js?v=6';
-import {album,viewer} from './tour.js?v=10';
-import {mountRevision} from './redline.js?v=6';
+import {album,viewer} from './tour.js?v=11';
+import {mountRevision} from './redline.js?v=11';
 import {openCosts} from './costs.js?v=5';
 const $=id=>document.getElementById(id);
 let es=new URLSearchParams(location.search).get('lang')==='es';
@@ -129,9 +129,12 @@ $('section-reset').onclick=()=>{Object.assign(heights,model.basis.section);profi
 $('section-cost').onclick=()=>openCosts(variant,say,null,model);
 $('section-walk').onclick=()=>openView('roofline',13,variant);
 function language(){
+  for(const a of document.querySelectorAll('[data-local]')){
+    const u=new URL(a.href);u.searchParams.set('lang',es?'es':'en');a.href=u.href;
+  }
   document.documentElement.lang=es?'es':'en';
-  for(const a of document.querySelectorAll('[data-history]'))a.href=es?'history/es.html?v=10':'history/?v=10';
-  $('atlas').href=es?'history/atlas-es.html?v=10':'history/atlas.html?v=10';
+  for(const a of document.querySelectorAll('[data-history]'))a.href=es?'history/es.html?v=11':'history/?v=11';
+  $('atlas').href=es?'history/atlas-es.html?v=11':'history/atlas.html?v=11';
   for(const [el,original] of translated){
     if(es)el.textContent=el.dataset.es;else el.replaceChildren(...original.cloneNode(true).childNodes);
   }

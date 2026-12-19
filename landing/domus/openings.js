@@ -1,3 +1,4 @@
+import {context,previewLink} from './brief.js';
 // A constrained change proposal for one specific plan, in local millimetres.
 // Language models and links may propose widths, never executable geometry.
 import {sectionModel,initialSection} from './section.js';
@@ -43,6 +44,7 @@ export function fromLink(q){
 }
 export function brief(p){
   return {
+    ...context(),preview:previewLink(p),purpose:'Andrew Malone’s proposed primary revision. Alternative widths can be saved as independent designs.',
     task:'Review these proposed changes to Domus. Reply with only the response object. Change just the widths in mm (whole mm, except the office allows tenths) or set a width to 0 to omit that change. Keep at least one change. Do not claim structural approval.',
     intent:'Add a door in the west wall of the L1 office to the outside courtyard mirroring the existing door to the inside. Keep the east door. Use kitchen portal option 1 from rendering 7, a centered rectangular opening with a dark surround facing the inner court. Retain the serving hatch and open the north wall opposite the dining doorway.',
     assumptions:'Local X right, Y down, Z up. The exact mirror is 863.6 mm wide. Preserve it unless asked to vary the width. Alternatives keep the north jamb fixed. Door and north passage 2133.6 high. Portal size estimated at 3400 × 2438.4. Trim illustrative. Wall thickness 304.8. Verify structure, access, services and swings separately.',

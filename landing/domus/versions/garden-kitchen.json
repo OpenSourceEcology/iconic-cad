@@ -1,0 +1,25 @@
+{
+  "schema": "iconic.domus-variant/1",
+  "lineage": {
+    "schema": "iconic.lineage/1",
+    "root": "144b82f07f26c39e63857a7410b1d0eda9a77f9e",
+    "entries": [
+      {
+        "id": "ebea5d22-b545-4ead-ad47-8f8200a142f9",
+        "parent": "144b82f07f26c39e63857a7410b1d0eda9a77f9e",
+        "title": "A three-metre kitchen portal",
+        "author": "Iconic CAD",
+        "kind": "branch",
+        "note": "Tutorial example. A centered three-metre portal leaves an extra 200 mm on each side compared with the proposed primary revision.",
+        "time": "2026-12-19T22:40:53.845Z"
+      }
+    ]
+  },
+  "patch": {
+    "schema": "iconic.domus-openings/1",
+    "revision": "2026-12-18.2",
+    "office": 863.6,
+    "portal": 3000,
+    "north": 2032
+  }
+}
