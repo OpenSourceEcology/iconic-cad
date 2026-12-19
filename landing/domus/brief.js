@@ -10,7 +10,7 @@ export const credits={
 };
 export function context(model){
   return {
-    project:'Domus · an open source Caribbean courtyard house. Preserve the relationship between the kitchen, garden and inner court. The ground floor includes a shop, garage and office. Two apartments share the upper gallery.',
+    project:model?.modules?'Independent Domus kit assembly. Work from the supplied components. The reference house is a separate design.':'Domus · an open source Caribbean courtyard house. Preserve the relationship between the kitchen, garden and inner court. The ground floor includes a shop, garage and office. Two apartments share the upper gallery.',
     credits,repository:repo,primaryBranch:'main',publishedBase:base,
     modelSource:repo+'/blob/'+base.commit+'/'+base.file,notes:repo+'/blob/main/docs/domus.md',
     history:site+'history/',tutorial:site+'design/',versions:site+'versions/',editor,

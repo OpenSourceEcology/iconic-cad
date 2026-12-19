@@ -89,6 +89,7 @@ export function mountVersions({current,restore,save,primary,show,base,repo,compl
     list();
   }
   function origin(m){
+    if(m.modules)return "Independent assembly · Domus kit";
     if(m===primary||(!m.lineage&&JSON.stringify(m)===JSON.stringify(primary)))return base.commit;
     return m.derivedFrom===base.commit?base.commit:'Untracked model · '+m.revision.slice(0,170);
   }

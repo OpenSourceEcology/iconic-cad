@@ -219,6 +219,17 @@ export async function verifyBuildingBrowser(browser, base) {
     assert.equal((await page.locator('#prompt').inputValue()).includes('OpenSourceEcology/iconic-cad'),true);
     assert.equal(await page.locator('html').getAttribute('lang'),'es');
     await fits();
+    await page.locator('#assembly button[type=submit]').click();
+    await page.locator('#kind').selectOption('wall');
+    await page.locator('#turn').selectOption('90');
+    await page.locator('#assembly button[type=submit]').click();
+    const assembled=JSON.parse(await download('#layout-file'));
+    assert.equal(assembled.components.length,9);
+    const assemblyLink=new URL(await page.locator('#layout-open').getAttribute('href'));
+    await page.goto(base+'/building.html'+assemblyLink.search);
+    await page.waitForSelector('#module-caption:not([hidden])');
+    assert.equal(JSON.parse(await download('#save')).components.length,9);
+    await fits();
     await page.goto(base+'/about/domus/versions/index.html');
     await page.waitForSelector('#garden-kitchen');
     await fits();

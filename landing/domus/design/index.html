@@ -12,7 +12,7 @@
 <section class="cover"><div><small data-es="Taller de arquitectura   /   01">Design workshop &nbsp; / &nbsp; 01</small>
 <h1 data-es="Diseña tu propia Domus">Design your own Domus</h1>
 <p data-es="Desde el patio se ve la isla de la cocina. ¿Qué ancho le darías al vano que enmarca esa vista?">Look across the courtyard toward the kitchen island. How wide would you make the opening that frames that view?</p>
-<div class="row"><a class="btn" href="#try" data-es="Probar con IA ↓">Try it with AI ↓</a><a href="../versions/" lang-link data-es="Ver las versiones →">Browse designs →</a></div></div>
+<div class="row"><a class="btn" href="#try" data-es="Probar con IA ↓">Try it with AI ↓</a><a href="#modules" data-es="Montar con módulos ↓">Build from modules ↓</a><a href="../versions/" lang-link data-es="Ver las versiones →">Browse designs →</a></div></div>
 <div class="photo night" role="img" aria-label="Domus · courtyard"></div></section>
 <section id="try"><div><small data-es="01   /   La propuesta de Andrew Malone">01 &nbsp; / &nbsp; Andrew Malone’s proposal</small>
 <h2 data-es="Tres cambios en planta baja">Three changes downstairs</h2>
@@ -43,6 +43,29 @@
 <p data-es="Para crear muros, vanos nuevos en otros lugares o una planta distinta, trabaja con alguien que pueda editar los archivos del proyecto. Este contexto indica a un agente de programación qué archivos modificar y cómo comprobarlos.">New walls, openings elsewhere and larger changes to the plan require editing the project files. A coding assistant can use this brief to locate the source, prepare a branch and check its work. An ordinary chat can prepare a proposal to send to a maintainer.</p>
 <div class="row"><button id="developer" data-es="Contexto de desarrollo ↓">Developer brief ↓</button></div></details>
 <p class="note" data-es="Revisa los archivos antes de compartirlos. Solo tú decides qué enviar a tu asistente.">Read your files before sharing. You choose what to send to your assistant.</p></div></section>
+<section id="modules"><div><small data-es="Otra vía   /   Biblioteca de piezas">Another starting point &nbsp; / &nbsp; Component library</small>
+<h2 data-es="Empieza con un patio">Start with a courtyard</h2>
+<p data-es="Prueba una planta propia. Añade el patio, luego elige un muro y gíralo 90° para situarlo junto al estanque. El siguiente módulo comienza en el borde derecho del conjunto. Puedes ajustar su posición en milímetros.">Try a layout of your own. Add the courtyard, then choose Masonry and turn it 90° to run alongside the pool. Each new module starts at the right edge of the layout. Adjust its position in millimetres.</p>
+<form id="assembly">
+<label for="kind" data-es="Módulo">Module</label><select id="kind"></select>
+<div id="dimensions" class="inputs"></div>
+<div class="inputs">
+<label>X · mm<input id="mx" type="number" min="0" max="60000" value="0" required></label>
+<label>Y · mm<input id="my" type="number" min="0" max="60000" value="0" required></label>
+<label>Z · mm<input id="mz" type="number" min="0" max="60000" value="0" required></label></div>
+<div class="row"><select id="turn" aria-label="Rotation" style="width:auto;margin:0"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select>
+<button class="primary" type="submit" data-es="Añadir módulo">Add module</button><button type="button" id="remove" data-es="Deshacer">Undo</button></div>
+<div role="status" id="module-feedback"></div>
+</form></div>
+<div class="book"><small data-es="Planta independiente   /   hasta 30 módulos">Independent plan &nbsp; / &nbsp; up to 30 modules</small>
+<p id="no-parts" data-es="Elige una pieza para dibujar la planta.">Add a part to draw the plan.</p>
+<svg id="drawing" viewBox="0 0 600 150" role="img" aria-label="Module layout" style="width:100%;height:clamp(190px,25vw,340px)"></svg>
+<ol id="placed"></ol>
+<div class="row"><a class="btn" id="layout-open" hidden data-es="Abrir en CAD ↗">Open in CAD ↗</a><button id="layout-file" disabled data-es="Descargar modelo ↓">Download model ↓</button></div>
+<p class="note" data-es="El último módulo aparece en terracota. Guarda el modelo antes de salir. Para una planta grande, descarga el archivo y usa «Open JSON». En el editor usa «Save variation» para guardar revisiones.">The last module appears in terracotta. Save before leaving. For a large plan, download the model and use “Open JSON”. Choose “Save variation” in the editor to keep revisions.</p>
+<p class="note" data-es="Los arcos se representan como volúmenes rectangulares. Calcula el costo de cada módulo en la biblioteca.">Arches appear as rectangular envelopes. Price individual modules in the library.</p>
+<div class="row"><a href="../?v=11#parts" lang-link data-es="Biblioteca de piezas →">Component library →</a><a href="https://opensourceecology.github.io/iconic-cad/" data-es="Editor de paneles de OSE ↗">OSE panel editor ↗</a></div>
+</div></section>
 <section id="share"><div><small data-es="03   /   Versiones">03 &nbsp; / &nbsp; Versions</small><h2 data-es="Una casa, muchas versiones">One house, many versions</h2>
 <p data-es="Pulsa «Save variation». Ponle nombre al diseño, indica el autor y explica el cambio. Conserva el archivo descargado. Ábrelo con «Open JSON» para continuar en otro dispositivo.">Choose “Save variation”. Name the design, give credit and describe what changed. Keep the downloaded file. Use “Open JSON” to continue on another device.</p>
 <p data-es="Vuelve a abrir una versión anterior y elige «New variation» para explorar otro camino. «Revision of this variation» mantiene el nombre y añade una entrada al historial.">Reopen an earlier version and choose “New variation” to explore another direction. “Revision of this variation” keeps its name and adds an entry to its history.</p>

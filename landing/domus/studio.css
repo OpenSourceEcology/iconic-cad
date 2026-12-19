@@ -57,3 +57,9 @@ footer{border-top:var(--line);justify-content:space-between}
  .plans figure{padding:3px}
  .book{padding:19px}
 }
+.inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.inputs label{display:flex;flex-direction:column;justify-content:space-between}
+.inputs input{margin-top:4px;min-width:0;font-size:16px;padding:9px 5px}
+#placed{max-height:180px;overflow:auto;font-size:14px;padding-left:24px}
+#module-feedback{color:var(--clay);margin-top:10px}
+button:disabled{opacity:.5;cursor:default}

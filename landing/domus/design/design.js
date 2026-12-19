@@ -1,3 +1,5 @@
+import {mountAssembly} from '../assembly.js';
+import {editor} from '../brief.js';
 import {setup,$,t,es,copy,download} from '../studio.js';
 import {previewLink,complete,prompt} from '../brief.js';
 import {sheet} from '../redline.js?v=11';
@@ -28,3 +30,5 @@ function render(){
 }
 for(const button of buttons)button.onclick=()=>{p.portal=Number(button.dataset.width);render();};
 render();
+
+mountAssembly($,t,editor,download);

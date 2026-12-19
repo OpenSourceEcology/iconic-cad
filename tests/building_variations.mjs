@@ -53,3 +53,19 @@ for(const row of catalog){
 }
 assert.equal(JSON.stringify(model),original);
 console.log('PASS Domus briefs, published variants, sibling branches, portable history and stale base rejection');
+
+const {assemble}=await import('../landing/domus/assembly.js');
+const {designs}=await import('../landing/domus/kit.js');
+const courtyard={id:'court',x:0,y:0,z:0,turn:0};
+const wall={id:'wall',x:7100,y:0,z:0,turn:90};
+const standalone=assemble([courtyard,wall]);
+assert.equal(validate(standalone).components.length,9);
+assert.deepEqual(check(standalone),[]);
+assert.deepEqual(standalone.levels[0].extent,[7400,4900]);
+for(const {id} of designs)for(const turn of [0,90,180,270]){
+  assert.deepEqual(check(validate(assemble([{...courtyard,id,turn}]))),[]);
+}
+assert.throws(()=>assemble([courtyard,courtyard]),/Overlap/);
+assert.throws(()=>assemble([{...wall,turn:12}]));
+assert.throws(()=>assemble([{...wall,id:'unknown'}]));
+assert.throws(()=>assemble([]));

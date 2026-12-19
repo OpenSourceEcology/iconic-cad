@@ -142,6 +142,9 @@ function renderSection(query){
 }
 function render(){
   $('title').textContent=model.title;
+  $('budget').disabled=!!model.modules;
+  $('module-caption').hidden=!model.modules;
+  for(const id of ['section','note','registration','sources','open-example'])$(id).hidden=!!model.modules;
   $('meta').textContent=model.revision+' · '+solids(model).length+' volumes / '+model.components.length+' components';
   $('offset').value=model.levels[1].origin[0];
   $('undo').disabled=!undoStack.length;$('redo').disabled=!future.length;
@@ -304,7 +307,16 @@ function init(m){
   };
   render();
   const q=new URLSearchParams(location.search);
-  if(q.has('variant')){
+  if(q.has('assembly')){
+    const start=model;
+    import('../about/domus/assembly.js').then(({assemble})=>{
+      if(model!==start)return;
+      const rows=JSON.parse(q.get('assembly'));
+      restore(assemble(rows));
+      $('message').textContent='Independent module layout. Use Save variation to keep your design.';
+    }).catch(error);
+  }
+  else if(q.has('variant')){
     const start=model;
     import('../about/domus/versions/catalog.js').then(async({loadVariant})=>{
       const data=await loadVariant(q.get('variant'),start);
