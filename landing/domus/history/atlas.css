@@ -61,3 +61,6 @@
  .experiment .stat{font-size:22pt}
  .atlas .art{display:none}
 }
+
+.cover h1 .subtitle{font-size:.47em;letter-spacing:-.035em;line-height:1.16;margin-top:.19em}
+@media print{.cover h1 .subtitle{font-size:.55em}}
