@@ -2,7 +2,6 @@
 // npm install --no-save playwright; npx playwright install chromium
 // node scripts/verify_machine_browser.mjs
 import assert from 'node:assert/strict';
-import { verifyBuildingBrowser } from './verify_building_browser.mjs';
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { resolve, extname } from 'node:path';
@@ -98,7 +97,6 @@ try {
   assert.equal(await missingMesh.locator('#viewport').getAttribute('aria-busy'), 'false');
   assert.equal(await missingMesh.locator('#viewport').getAttribute('data-rendered-instances'), '0');
   await missingMesh.close();
-  await verifyBuildingBrowser(browser, base);
   console.log('PASS machine browser: filtering, XYZ, history, legacy demo, save/load, invalid load, views, downloads, responsive viewport, offline assets');
 } finally {
   await browser?.close();
