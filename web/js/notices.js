@@ -1,3 +1,5 @@
+import { manifestSystemNames } from './systems.js';
+
 let _noticeTimer = null;
 
 export function showNotice(message) {
@@ -12,6 +14,7 @@ export function showNotice(message) {
   _noticeTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
-export function showVcsDisabled(feature) {
-  showNotice(`${feature} is disabled for the VCS-12 demonstrator.`);
+// Notice for a tool a manifest system (VCS-12, OBI greenhouse) leaves disabled.
+export function showSystemDisabled(feature) {
+  showNotice(`${feature} is disabled for ${manifestSystemNames().notice}.`);
 }

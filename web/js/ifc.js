@@ -38,7 +38,7 @@ import { enumerateMembers } from './members.js';
 import { panelHeightMM, designIdFor } from './designs.js';
 import { computeRegion } from './region.js';
 import { foundationSolids } from './foundation_geom.js';
-import { isVcs12Active } from './systems.js';
+import { isManifestSystemActive, manifestSystemNames } from './systems.js';
 
 export const LICENSE = 'AGPL-3.0';
 export const LICENSE_URL = 'https://www.gnu.org/licenses/agpl-3.0.html';
@@ -313,7 +313,7 @@ export function buildIfc(state, { timestamp = DEFAULT_TIMESTAMP } = {}) {
 
 // UI entry: build from the live document and download it.
 export function exportIfc(filename = ifcFilename(doc.project && doc.project.name)) {
-  if (isVcs12Active()) { alert('IFC export is disabled for the VCS-12 demonstrator.'); return; }
+  if (isManifestSystemActive()) { alert(`IFC export is disabled for ${manifestSystemNames().notice}.`); return; }
   let text;
   try { text = buildIfc(doc); }
   catch (err) { alert(err.message); return; }

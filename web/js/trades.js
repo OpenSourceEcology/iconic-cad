@@ -22,8 +22,8 @@ import { setRenderMode, resize3d, setFoundationLayerVisible } from './render3d.j
 import { openFoundationModal } from './foundation.js';
 import { markModelChanged } from './app.js';
 import { shellEnclosed } from './export_gate.js';
-import { isVcs12Active } from './systems.js';
-import { showVcsDisabled } from './notices.js';
+import { isManifestSystemActive, manifestSystemNames } from './systems.js';
+import { showSystemDisabled } from './notices.js';
 
 export const TRADES = ['framing', 'foundation', '3d'];
 
@@ -134,8 +134,8 @@ export function refreshTradeUI() {
 
   const terminal = ui.activeTrade === '3d';
   wrap.classList.toggle('terminal', terminal);
-  hint.textContent = isVcs12Active() && ui.activeTrade === 'framing'
-    ? 'Foundation is disabled for VCS-12; continue directly to 3D preview.'
+  hint.textContent = isManifestSystemActive() && ui.activeTrade === 'framing'
+    ? `Foundation is disabled for ${manifestSystemNames().short}; continue directly to 3D preview.`
     : NEXT_HINT[ui.activeTrade];
 
   if (terminal) {
@@ -167,8 +167,8 @@ function flashLocked() {
 
 // ---- Wiring ---------------------------------------------------------------
 function onRailClick(trade) {
-  if (isVcs12Active() && trade === 'foundation') {
-    showVcsDisabled('Foundation trade');
+  if (isManifestSystemActive() && trade === 'foundation') {
+    showSystemDisabled('Foundation trade');
     return;
   }
   const ti = TRADES.indexOf(trade);
@@ -180,7 +180,7 @@ function onNext() {
   const ai = TRADES.indexOf(ui.activeTrade);
   if (ai >= TRADES.length - 1) return;
   if (!tradeDone(ui.activeTrade)) return; // gray/disabled anyway
-  if (isVcs12Active() && ui.activeTrade === 'framing') {
+  if (isManifestSystemActive() && ui.activeTrade === 'framing') {
     ui.reachedTrade = 2;
     setActiveTrade('3d');
     return;

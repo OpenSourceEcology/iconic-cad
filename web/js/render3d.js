@@ -15,6 +15,7 @@ import { enumerateMembers } from './members.js';
 import { panelHeightMM } from './designs.js';
 import { regionForLevel } from './region.js';
 import { foundationSolids } from './foundation_geom.js';
+import { isManifestSystem } from './systems.js';
 
 // One revolution every ~35 s at 60 fps.
 const DEFAULT_SPEED = 2 * Math.PI / (35 * 60);
@@ -186,7 +187,7 @@ function addBoxTo(group, sx, sy, sz, px, py, pz, mat) {
 // this maps them into the scene by `dir`, choosing the OSB face side, exactly as
 // the old hand-written loops did. 3D output is identical by construction.
 export function buildWall3D(mod, dir, xPos, yPos, zPos = 0) {
-  if (mod.system === 'vcs12') return buildManifestWall3D(mod, dir, xPos, yPos, zPos);
+  if (isManifestSystem(mod.system)) return buildManifestWall3D(mod, dir, xPos, yPos, zPos);
   const group = new THREE.Group();
   const isInt = mod.interior;
   const D = isInt ? (3.5 * IN_TO_MM) : STUD_DEPTH;
@@ -298,7 +299,7 @@ export function rebuildModel3D() {
   // the L1 top plate. (Refined when the flooring/height features add the gap.)
   const l1Walls = placed.filter(p => (p.level || 'L1') === 'L1');
   const l2BaseZ = l1Walls.length
-    ? Math.max(...l1Walls.map(p => p.mod.system === 'vcs12'
+    ? Math.max(...l1Walls.map(p => isManifestSystem(p.mod.system)
       ? (p.mod.height_mm || 96 * IN_TO_MM)
       : panelHeightMM(enumerateMembers(p.mod)))) : 0;
   const zForLevel = id => (id === 'L2' ? l2BaseZ : 0);

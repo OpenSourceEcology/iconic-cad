@@ -23,8 +23,8 @@ import { exportIfc, ifcFilename } from './ifc.js';
 import { exportFabDrawings } from './render_fab.js';
 import { generateBuildSummary } from './render_summary.js';
 import { framingEditable } from './trades.js';
-import { activeSystem, isVcs12Active, manifestPaletteModules } from './systems.js';
-import { showVcsDisabled } from './notices.js';
+import { activeSystem, isManifestSystemActive, manifestPaletteModules, manifestSystemNames } from './systems.js';
+import { showSystemDisabled } from './notices.js';
 import { saveCustomModuleFromDocument } from './custom_save.js';
 import { customAssemblyBounds, ensureBuiltinLibrary, loadLibraryZipFiles, renderCustomLibrary } from './custom_library.js';
 import { explodeAssembly } from './assembly_translate.js';
@@ -38,8 +38,8 @@ const canvas = document.getElementById('design-canvas');
 // Begin placing a module facing `dir`.
 function pickModule(mod, dir) {
   if (!framingEditable()) return; // framing locked after advancing — no placing
-  if (isVcs12Active() && mod.interior) {
-    showVcsDisabled('Interior wall placement');
+  if (isManifestSystemActive() && mod.interior) {
+    showSystemDisabled('Interior wall placement');
     return;
   }
   // Interior partitions have no inside/outside face, so they need only TWO
@@ -86,9 +86,9 @@ const LIB_TABS = [
 ];
 
 function categoryMods(cat) {
-  if (isVcs12Active()) {
+  if (isManifestSystemActive()) {
     if (cat !== 'walls') return [];
-    return manifestPaletteModules('vcs12');
+    return manifestPaletteModules(activeSystem().id);
   }
   switch (cat) {
     case 'windows':  return APERTURE_MODULES.filter(m => m.aperture.type === 'window');
@@ -106,10 +106,10 @@ function buildLibTabs() {
     const b = document.createElement('button');
     b.className = 'lib-tab' + (ui.libCategory === t.id ? ' active' : '');
     b.textContent = t.label;
-    b.disabled = isVcs12Active() && !['walls', 'assemblies'].includes(t.id);
+    b.disabled = isManifestSystemActive() && !['walls', 'assemblies'].includes(t.id);
     b.addEventListener('click', () => {
-      if (isVcs12Active() && !['walls', 'assemblies'].includes(t.id)) {
-        showVcsDisabled(t.id === 'interior' ? 'Interior wall placement' : 'Aperture placement');
+      if (isManifestSystemActive() && !['walls', 'assemblies'].includes(t.id)) {
+        showSystemDisabled(t.id === 'interior' ? 'Interior wall placement' : 'Aperture placement');
         return;
       }
       ui.libCategory = t.id;
@@ -124,17 +124,17 @@ function buildLibTabs() {
 function buildSidebar() {
   const lib = document.getElementById('module-library');
   lib.innerHTML = '';
-  if (isVcs12Active() && !['walls', 'assemblies'].includes(ui.libCategory)) ui.libCategory = 'walls';
-  if (isVcs12Active() && ui.libCategory !== 'assemblies') ensureBuiltinLibrary(activeSystem());
+  if (isManifestSystemActive() && !['walls', 'assemblies'].includes(ui.libCategory)) ui.libCategory = 'walls';
+  if (isManifestSystemActive() && ui.libCategory !== 'assemblies') ensureBuiltinLibrary(activeSystem());
   if (ui.libCategory === 'assemblies') {
     renderCustomLibrary(lib, { onPick: pickCustomAssembly, manifest: activeSystem() });
     return;
   }
   const mods = categoryMods(ui.libCategory);
-  if (isVcs12Active() && mods.length === 0) {
+  if (isManifestSystemActive() && mods.length === 0) {
     const note = document.createElement('div');
     note.className = 'system-disabled-note';
-    note.textContent = 'Only exterior wall modules are enabled for VCS-12.';
+    note.textContent = `Only exterior wall modules are enabled for ${manifestSystemNames().short}.`;
     lib.appendChild(note);
     return;
   }
@@ -863,7 +863,7 @@ export function initUI() {
   function closeAndExport(fn) { exportModal.classList.remove('open'); fn(); }
 
   document.getElementById('btn-modal-fcstd').addEventListener('click', () => {
-    if (isVcs12Active()) { showVcsDisabled('FreeCAD export'); return; }
+    if (isManifestSystemActive()) { showSystemDisabled('FreeCAD export'); return; }
     // A house.FCStd is only a real house once the foundation trade is done.
     // Otherwise warn it will be framing-only before emitting (CAD-AUD-008).
     if (!houseExportReady() && !window.confirm(
@@ -872,16 +872,16 @@ export function initUI() {
     promptFilename('house.FCStd', (f) => closeAndExport(() => exportFcstd(f)));
   });
   document.getElementById('btn-modal-ifc').addEventListener('click', () =>
-    isVcs12Active() ? showVcsDisabled('IFC export') :
+    isManifestSystemActive() ? showSystemDisabled('IFC export') :
     promptFilename(ifcFilename(doc.project && doc.project.name), (f) => closeAndExport(() => exportIfc(f))));
   document.getElementById('btn-modal-export-json').addEventListener('click', () =>
-    isVcs12Active() ? showVcsDisabled('Export menu paths') :
+    isManifestSystemActive() ? showSystemDisabled('Export menu paths') :
     promptFilename('layout.json', (f) => closeAndExport(() => exportJSON(f))));
   document.getElementById('btn-modal-fab').addEventListener('click', () =>
-    isVcs12Active() ? showVcsDisabled('Fab drawings') :
+    isManifestSystemActive() ? showSystemDisabled('Fab drawings') :
     promptFilename('fab-drawings.html', (f) => closeAndExport(() => exportFabDrawings(f))));
   document.getElementById('btn-modal-summary').addEventListener('click', () =>
-    isVcs12Active() ? showVcsDisabled('Build summary and fab cards') :
+    isManifestSystemActive() ? showSystemDisabled('Build summary and fab cards') :
     promptFilename('build-summary.html', (f) => closeAndExport(() => generateBuildSummary(f))));
 
   // Trade rail buttons (FRAMING / FOUNDATION / 3D PREVIEW) are wired by
@@ -890,7 +890,7 @@ export function initUI() {
   // Keep the big 3D viewport sized to its container.
   window.addEventListener('resize', () => { if (ui.activeTab === '3d') resize3d(); });
   window.addEventListener('iconic:project', () => {
-    if (isVcs12Active() && ui.libCategory !== 'assemblies') ui.libCategory = 'walls';
+    if (isManifestSystemActive() && ui.libCategory !== 'assemblies') ui.libCategory = 'walls';
     buildLibTabs();
     buildDirSelector();
     buildSidebar();

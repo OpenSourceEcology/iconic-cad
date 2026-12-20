@@ -28,7 +28,34 @@ const VCS12 = {
   ],
 };
 
-const manifests = new Map([['seh', SEH], ['vcs12', VCS12]]);
+// Mirrors web/data/systems/obi_greenhouse.json, which replaces it when loaded.
+// That file is written by `scripts/bake_external_library.py --system
+// obi_greenhouse` from https://github.com/OpenSourceEcology/obi-library.
+const OBI_GREENHOUSE = {
+  id: 'obi_greenhouse',
+  label: 'OBI greenhouse',
+  module_grid_in: 3,
+  stud_spacing_in: 24,
+  wall_depth_in: 6.5,
+  palette: [
+    { id: 'chicken_door_wall_48', label: 'Plywood wall module with chicken door, 48 in', thumb: 'assets/lib/obi_greenhouse/chicken_door_wall_48.svg', brep_base: 'assets/lib/obi_greenhouse/chicken_door_wall_48', width_in: 48, height_in: 96, depth_in: 6.5, exterior_face: '-y' },
+    { id: 'glazed_door_frame_48', label: 'Door frame wall module with glazed door, 48 in', thumb: 'assets/lib/obi_greenhouse/glazed_door_frame_48.svg', brep_base: 'assets/lib/obi_greenhouse/glazed_door_frame_48', width_in: 48, height_in: 96, depth_in: 6.5, exterior_face: '-y' },
+    { id: 'glazed_vent_wall_48', label: 'Glazed wall module with vent, 48 in', thumb: 'assets/lib/obi_greenhouse/glazed_vent_wall_48.svg', brep_base: 'assets/lib/obi_greenhouse/glazed_vent_wall_48', width_in: 48, height_in: 96, depth_in: 7.5, exterior_face: '-y' },
+    { id: 'glazed_wall_39', label: 'Glazed wall module, 39 in', thumb: 'assets/lib/obi_greenhouse/glazed_wall_39.svg', brep_base: 'assets/lib/obi_greenhouse/glazed_wall_39', width_in: 39, height_in: 96, depth_in: 6.5, exterior_face: '-y' },
+    { id: 'glazed_wall_48', label: 'Glazed wall module, 48 in', thumb: 'assets/lib/obi_greenhouse/glazed_wall_48.svg', brep_base: 'assets/lib/obi_greenhouse/glazed_wall_48', width_in: 48, height_in: 96, depth_in: 6.5, exterior_face: '-y' },
+    { id: 'plywood_wall_48', label: 'Plywood wall module, 48 in', thumb: 'assets/lib/obi_greenhouse/plywood_wall_48.svg', brep_base: 'assets/lib/obi_greenhouse/plywood_wall_48', width_in: 48, height_in: 96, depth_in: 6, exterior_face: '-y' },
+  ],
+};
+
+// Manifest systems take their palette from a baked library manifest. They
+// place exterior wall modules only; interior walls, apertures, BOM pricing,
+// the foundation trade, fab drawings and CAD export stay disabled.
+const MANIFEST_SYSTEMS = new Map([
+  ['vcs12', { short: 'VCS-12', notice: 'the VCS-12 demonstrator' }],
+  ['obi_greenhouse', { short: 'OBI greenhouse', notice: 'the OBI greenhouse system' }],
+]);
+
+const manifests = new Map([['seh', SEH], ['vcs12', VCS12], ['obi_greenhouse', OBI_GREENHOUSE]]);
 let activeSystemId = 'seh';
 
 export function systemIds() {
@@ -49,8 +76,17 @@ export function setActiveSystem(id) {
   return activeSystem();
 }
 
-export function isVcs12Active() {
-  return activeSystemId === 'vcs12';
+export function isManifestSystem(id) {
+  return MANIFEST_SYSTEMS.has(id);
+}
+
+export function isManifestSystemActive() {
+  return isManifestSystem(activeSystemId);
+}
+
+// Names used in notices: { short: 'VCS-12', notice: 'the VCS-12 demonstrator' }.
+export function manifestSystemNames(id = activeSystemId) {
+  return MANIFEST_SYSTEMS.get(id) || null;
 }
 
 export function exteriorWallDepthMM() {
@@ -86,7 +122,7 @@ export function findSystemModule(moduleId, systemId = activeSystemId) {
 
 export async function loadSystemManifests(base = 'data/systems') {
   if (typeof fetch !== 'function') return manifests;
-  for (const id of ['seh', 'vcs12']) {
+  for (const id of ['seh', ...MANIFEST_SYSTEMS.keys()]) {
     const resp = await fetch(`${base}/${id}.json`, { cache: 'reload' });
     if (!resp.ok) throw new Error(`Unable to load construction system ${id}: HTTP ${resp.status}`);
     const manifest = await resp.json();
