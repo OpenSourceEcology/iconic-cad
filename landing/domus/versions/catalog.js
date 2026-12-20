@@ -8,7 +8,7 @@ export const catalog=[
 ];
 export function pathFor(slug){
   if(!catalog.some(c=>c.slug===slug)||!/^[a-z0-9-]+$/.test(slug))throw Error('Unknown published design');
-  return 'landing/domus/versions/'+slug+'.json';
+  return 'versions/'+slug+'.json';
 }
 export function materialize(item,model){
   if(item.schema==='iconic.building/1'&&item.lineage?.entries?.length)return item;

@@ -28,7 +28,7 @@ function record(value, label) {
 
 export function applyLoadedData(input) {
   record(input, 'layout');
-  if (['iconic.building/1','iconic.component/1','iconic.study-part/1','iconic.change/1','iconic.domus-openings/1'].includes(input.schema)) throw new Error('Use the Domus building study for building files. Components and proposals are not layouts');
+  if (['iconic.building/1','iconic.component/1','iconic.study-part/1','iconic.change/1','iconic.domus-openings/1'].includes(input.schema)) throw new Error('Use the building study editor to open this file. Components and proposals are not layouts');
   if (input.schema === 'iconic.reference/0.1') throw new Error('Use Plan reference to open .icref files');
   // Saved JSON shares no mutable references with the editing session (a
   // frozen or reused input must not be modified by ensureLevel2 or edits).
