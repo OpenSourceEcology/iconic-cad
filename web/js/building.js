@@ -119,7 +119,7 @@ export function stageStudy(m,study,level='L1') {
   let i=1;
   while(out.components.some(c=>c.id.startsWith(stem+i+'_')))i++;
   const group=stem+i+'_';
-  out.sources.kit='Domus component library · concept';
+  out.sources.kit='Component library · concept';
   for(const p of study.parts){
     const box=[...p.box];
     box[0]=+(box[0]+start).toFixed(3);

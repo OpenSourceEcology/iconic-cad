@@ -1,18 +1,18 @@
-// The model was last changed in #28. Pin the geometry, not the latest website build.
-export const repo='https://github.com/OpenSourceEcology/iconic-cad';
+// Frozen compatibility page. The imported layout keeps its original lineage ID.
+export const repo='https://github.com/GoodAncestor/domus';
 export const site='https://iconic-cad.goodancestor.com/domus/';
 export const editor='https://opensourceecology.github.io/iconic-cad/building.html';
-export const base={revision:'2026-12-18.2',commit:'144b82f07f26c39e63857a7410b1d0eda9a77f9e',file:'web/data/domus.json'};
+export const base={revision:'2026-12-18.2',commit:'144b82f07f26c39e63857a7410b1d0eda9a77f9e',file:'model/domus.json',source:'https://github.com/OpenSourceEcology/iconic-cad/blob/144b82f07f26c39e63857a7410b1d0eda9a77f9e/web/data/domus.json'};
 export const credits={
   design:'Andrew Malone · design engineer and author of the 2016 and 2025 essays',
-  digital:'Cameron Colby Thomson · interactive edition, Iconic CAD integration and AI-assisted illustrations',
+  digital:'Cameron Colby Thomson · builder of Iconic CAD v2, creator of the Domus models, website and AI-assisted illustrations',
   funding:'Good Ancestor Foundation · grant funding for Domus'
 };
 export function context(model){
   return {
     project:model?.modules?'Independent Domus kit assembly. Work from the supplied components. The reference house is a separate design.':'Domus · an open source Caribbean courtyard house. Preserve the relationship between the kitchen, garden and inner court. The ground floor includes a shop, garage and office. Two apartments share the upper gallery.',
     credits,repository:repo,primaryBranch:'main',publishedBase:base,
-    modelSource:repo+'/blob/'+base.commit+'/'+base.file,notes:repo+'/blob/main/docs/domus.md',
+    modelSource:repo+'/blob/main/'+base.file,notes:repo+'/blob/main/docs/domus.md',
     history:site+'history/',tutorial:site+'design/',versions:site+'versions/',editor,
     workingRevision:model?.revision??base.revision,workingVersion:model?.lineage?.entries?.at(-1)?.id??null,
     coordinates:'Millimetres. Local box [x,y,z,width,depth,height] from the upper left of each level. X right, Y down, Z up. Add the level origin for world coordinates. Opening boxes reserve space. Do not measure illustrations.',
@@ -20,9 +20,9 @@ export function context(model){
     contribution:[
       'Private design: save a named variation or portable JSON. Save another revision to continue that line, or branch from a saved version to start a different one.',
       'Submit an improvement to the parent or publish a separate variant. Confirm the intended destination first. Prepare title, author, reason, parent version, before/after and checks. Only share material cleared for public release.',
-      'Use '+repo+'/fork without write permission. Create domus/<short-name> from the latest upstream main on your fork or an authorized project branch. Never push straight to main. Confirm current geometry and revision before replaying any patch.',
-      'For a separate variant, use landing/domus/versions/ and the catalog instructions in docs/domus.md. Keep the primary model unchanged. For a primary revision, obtain Andrew Malone’s design decision. Open a pull request to OpenSourceEcology/iconic-cad:main for review.',
-      'Without Git tools supply the exact proposal and steps. A GitHub issue is a request for help, not a pull request. No account? Use the contact form on '+site+'team/ to arrange a handoff. Never request credentials.'
+      'Handle Git for the designer. Work only in GoodAncestor/domus. Read its README.md. Compare the supplied geometry and revision with model/domus.json on main before making edits. The imported lineage ID belongs to the original archive. Never use it as a new branch head.',
+      'Use a separate design branch from the current main, or a fork without write access. Register a new variation in versions/ with scripts/register.mjs. A reference change requires Andrew Malone’s design decision. Confirm the exact public files and attribution with the designer before opening a pull request to GoodAncestor/domus. Do not merge or push to main.',
+      'Without repository access provide a portable design and change summary. Never ask for credentials. Offer the team contact link for review.'
     ]
   };
 }
@@ -35,9 +35,9 @@ export function complete(model,developer=false){
     model
   };
   if(developer)result.development={
-    read:['docs/domus.md','web/js/building.js','web/js/building-ui.js','landing/domus/openings.js','landing/domus/section.js','tests/building.mjs'],
-    primary:'Edit web/data/domus.json only after agreement on scope. Preserve stable IDs. Update the model revision, pinned model reference, dependent studies, counts, exports and history. Keep the prior design accessible.',
-    checks:['node scripts/sync_domus.mjs','node tests/run_js.mjs building','node scripts/verify_machine_browser.mjs'],
+    read:['docs/domus.md','js/building.js','js/building-ui.js','openings.js','section.js','tests/building.mjs'],
+    primary:'Edit model/domus.json only after agreement on scope. Preserve stable IDs. Update the model revision, pinned model reference, dependent studies, counts, exports and history. Keep the prior design accessible.',
+    checks:['node scripts/sync_domus.mjs','npm test'],
     review:'For a changed primary, regenerate and recompute the FreeCAD download. Compare plans, section, walk, parts and labor. Report any missing verification. Ask before publishing.'
   };
   return result;

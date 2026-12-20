@@ -5,7 +5,7 @@ import { applyLoadedData } from '../web/js/load.js';
 import { doc } from '../web/js/state.js';
 import { validate, check, propose, schedule, solids, fcstd } from '../web/js/building.js';
 
-const m=validate(JSON.parse(readFileSync('web/data/domus.json','utf8')));
+const m=validate(JSON.parse(readFileSync('landing/domus/domus.json','utf8')));
 const baseline=JSON.stringify(m);
 assert.equal(m.components.length,290);
 assert.equal(solids(m).length,280);
@@ -48,10 +48,9 @@ assert.equal(check(alternate).length,6);
 
 const {designs,design,macro}=await import('../landing/domus/kit.js');
 const {stageStudy}=await import('../web/js/building.js');
-assert.deepEqual(JSON.parse(readFileSync('landing/domus/domus.json','utf8')),m,'Refresh the public model from web/data/domus.json');
 for(const path of ['landing/domus/index.html','web/building.html']){
   const data=readFileSync(path,'utf8').split('<script id="domus-data" type="application/json">')[1].split('</script>')[0];
-  assert.deepEqual(JSON.parse(data),m,'Run node scripts/sync_domus.mjs for '+path);
+  assert.deepEqual(JSON.parse(data),m,'Frozen example changed in '+path);
 }
 assert.equal(designs.length,9);
 for(const type of designs){

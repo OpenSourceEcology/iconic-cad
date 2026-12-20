@@ -54,7 +54,6 @@ label{font-size:12px}label input[type=number]{display:block;padding:6px 3px;widt
 <div class="row"><button id="edit" class="primary">Review edit</button><button id="ask">LLM brief</button><button id="part">Part JSON</button></div>
 <div id="message" role="status"></div></aside></div>
 <details id="section"><summary>Wall heights, floor levels &amp; tank slab</summary>
-<p id="module-caption" hidden>Independent layout · Price individual modules in the <a href="https://iconic-cad.goodancestor.com/domus/#parts">component library</a>. Arches use rectangular envelopes.</p>
 <div class="workspace"><div id="profile" style="max-width:610px"></div>
 <div><p>Heights in feet. The 12 ft court edge is provisional. The outer pitch covers 75% of the drop where possible. Choose zero for single slopes. Openings and equipment keep their sizes.</p><div id="heights"></div>
 <div class="row"><button id="apply-height" class="primary">Apply heights</button><button id="reset-height">Reset</button></div>
@@ -78,14 +77,14 @@ label{font-size:12px}label input[type=number]{display:block;padding:6px 3px;widt
 <p id="version-root"></p><ol id="version-history"></ol>
 <h2>Contribute a saved version</h2>
 <div class="row"><select id="v-target" aria-label="Contribution type"><option>Suggest a primary revision</option><option>Improve the parent variation</option><option>Publish a separate design</option></select>
-<button id="v-prepare">Prepare proposal</button><a href="https://iconic-cad.goodancestor.com/domus/design/#share">How to send a pull request ↗</a></div>
+<button id="v-prepare">Prepare proposal</button><a href="https://iconic-cad.goodancestor.com/domus/design/#share">Share your design ↗</a></div>
 <p role="status" id="version-status"></p>
 <div id="v-share" hidden><textarea rows="9" id="v-draft" aria-label="Proposal text"></textarea>
 <div class="row"><button id="v-issue">Open GitHub issue draft ↗</button><a id="v-contact">Contact the project without GitHub ↗</a></div>
-<p>For a private inquiry, copy your summary into the contact form. To propose files directly, open a pull request with your reviewed JSON. Check the author credits and earlier notes before sharing.</p></div>
+<p>Review the author credits and earlier notes before sharing a design with Good Ancestor. Keep the downloaded JSON to open your work in another browser.</p></div>
 </details>
 <details id="changes"><summary>Review an edit or LLM proposal</summary>
-<p><a href="https://iconic-cad.goodancestor.com/domus/design/">Design with Grok or another assistant ↗</a> · Download the selected component’s brief, then use it with a model of your choice. Paste the returned JSON below. Nothing is sent automatically.</p>
+<p><a href="https://iconic-cad.goodancestor.com/domus/design/">Design with your favorite LLM ↗</a> · Download the selected component’s brief, then use it with a model of your choice. Paste the returned JSON below. Nothing is sent automatically.</p>
 <div class="row" id="open-example"><button id="example">Load office &amp; kitchen example</button><a href="https://iconic-cad.goodancestor.com/domus/#revision">View the markup ↗</a></div>
 <textarea id="proposal" rows="5" aria-label="Change set JSON"></textarea>
 <div class="row"><button id="preview">Preview changes</button><button id="confirm" disabled class="primary">Apply reviewed changes</button><button id="cancel">Discard</button></div>
