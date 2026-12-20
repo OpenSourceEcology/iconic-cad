@@ -946,21 +946,21 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
 
     <div class="export-row">
       <div class="export-row-info">
+        <strong>Export to IFC</strong>
+        <span>Downloads an IFC4 (.ifc) file for BIM tools such as Revit, ArchiCAD, BlenderBIM/Bonsai, or FreeCAD. One box per module (walls, interior walls, doors and windows in their openings, foundation pieces) with module ids as properties; no framing members. Built in the browser.</span>
+      </div>
+      <div class="export-row-actions">
+        <button class="btn-modal-export" id="btn-modal-ifc">Export</button>
+      </div>
+    </div>
+
+    <div class="export-row">
+      <div class="export-row-info">
         <strong>Export to JSON <span style="color:#557; font-size:10px; font-weight:normal;">(Legacy / Developer)</span></strong>
         <span>Downloads the layout as a v2 JSON file for use with the compiler pipeline. Intended for developers and advanced users feeding into external tooling.</span>
       </div>
       <div class="export-row-actions">
         <button class="btn-modal-export" id="btn-modal-export-json">Export</button>
-      </div>
-    </div>
-
-    <div class="export-row export-coming-soon">
-      <div class="export-row-info">
-        <strong>Export to IFC <span style="color:#557; font-size:10px; font-weight:normal;">(Coming Soon)</span></strong>
-        <span>IFC (Industry Foundation Classes) is an open BIM standard supported by Revit, ArchiCAD, and other AEC tools. Export will be available in a future release.</span>
-      </div>
-      <div class="export-row-actions">
-        <button class="btn-modal-export" disabled>Export</button>
       </div>
     </div>
 

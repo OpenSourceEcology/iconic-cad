@@ -27,8 +27,10 @@ web UI (web/js/) ──Export──▶ layout.json ──compile_from_json.py─
                                   ├──web/js/fcstd.js──▶ house.FCStd
                                   │   (browser, no terminal; loads the .brp +
                                   │    specs.json browser assets above)
+                                  ├──web/js/ifc.js──▶ <project>.ifc
+                                  │   (browser, IFC4, one box per module)
                                   └──export_ifc.py──▶ house.ifc
-                                      (Python, requires ifcopenshell)
+                                      (Python CLI, experimental, requires ifcopenshell)
 ```
 
 The library entry is the authored source of truth. `python build_lib.py` is the

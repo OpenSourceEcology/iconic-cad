@@ -19,6 +19,7 @@ import { setViewport, resize3d, set3dPreviewEnabled } from './render3d.js';
 import { cardHover, cardLeave } from './card_preview3d.js';
 import { exportJSON, saveLayout, loadLayout } from './io.js';
 import { exportFcstd } from './fcstd.js';
+import { exportIfc, ifcFilename } from './ifc.js';
 import { exportFabDrawings } from './render_fab.js';
 import { generateBuildSummary } from './render_summary.js';
 import { framingEditable } from './trades.js';
@@ -870,6 +871,9 @@ export function initUI() {
       'not a full house (no foundation/floor system). Export anyway?')) return;
     promptFilename('house.FCStd', (f) => closeAndExport(() => exportFcstd(f)));
   });
+  document.getElementById('btn-modal-ifc').addEventListener('click', () =>
+    isVcs12Active() ? showVcsDisabled('IFC export') :
+    promptFilename(ifcFilename(doc.project && doc.project.name), (f) => closeAndExport(() => exportIfc(f))));
   document.getElementById('btn-modal-export-json').addEventListener('click', () =>
     isVcs12Active() ? showVcsDisabled('Export menu paths') :
     promptFilename('layout.json', (f) => closeAndExport(() => exportJSON(f))));

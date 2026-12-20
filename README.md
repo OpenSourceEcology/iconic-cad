@@ -15,7 +15,7 @@ The [ICHL-015 framing compiler](ichl_wall/README.md) generates eleven reviewable
 
 Browser-based drag-and-snap wall layout tool that compiles directly to 3D FreeCAD models.
 
-**Status:** Exterior walls, interior walls with blocking (continuous/transverse), window and door aperture modules, live 3D preview, BOM estimator, save/load, in-browser FreeCAD (`.FCStd`) export, and the JSON-to-FreeCAD compiler are all working. An IFC4 export (one box `IfcWall` per module, no framing) is **experimental and in testing — not a fully supported feature**.
+**Status:** Exterior walls, interior walls with blocking (continuous/transverse), window and door aperture modules, live 3D preview, BOM estimator, save/load, in-browser FreeCAD (`.FCStd`) export, and the JSON-to-FreeCAD compiler are all working. An in-browser IFC4 export (one box per module: walls, partitions, doors and windows in openings, foundation; no framing members) is new and checked with IfcOpenShell, not yet in commercial BIM tools; the older command-line `export_ifc.py` remains **experimental**.
 
 **Construction systems:** New layouts default to the SEH panelized system. The project setup modal also includes a VCS-12 demonstrator system backed by `web/data/systems/vcs12.json`; it enables exterior wall placement only and deliberately disables interior walls, BOM pricing, foundation trade flow, fab cards, and CAD export paths.
 
@@ -23,7 +23,8 @@ Browser-based drag-and-snap wall layout tool that compiles directly to 3D FreeCA
 
 > **Just want the layout tool + FreeCAD export?** Do steps 1, 4, 5, 6 only. The
 > in-browser **Export FreeCAD** button needs no Python deps and no library
-> generation — those (steps 2–3) are only for the command-line compiler and IFC export.
+> generation — those (steps 2–3) are only for the command-line compiler and the
+> command-line IFC export. The in-browser **Export to IFC** needs neither.
 
 ### 1. Clone the repo
 
@@ -133,11 +134,48 @@ Raw `freecadcmd` equivalent:
 ```bash
 freecadcmd -c "import sys; sys.argv=['compile_from_json.py','layout.json']; exec(open('compile_from_json.py').read())"
 ```
+</details>
 
-> **Experimental — not fully supported, in testing.** There is also an IFC4
-> export — one box-shaped `IfcWall` per module (no stud/blocking/opening
-> geometry), a placeholder for trade-software hand-off rather than a detailed
-> model:
+### 7. Export to IFC
+
+**Export menu → Export to IFC** downloads `<project name>.ifc`, an IFC4 file
+(ISO 10303-21 text, `application/x-step`) built in the browser by
+`web/js/ifc.js`, for BIM tools (Revit, ArchiCAD, Bonsai/BlenderBIM, FreeCAD's
+BIM workbench). It is a module-level model, not a framing model: one box per
+module, no studs, plates or blocking (use the FreeCAD export for those).
+
+| Layout entity | IFC4 |
+|---|---|
+| exterior wall module | `IfcWall` |
+| interior wall module | `IfcWall`, PredefinedType `PARTITIONING` |
+| window / door module (exterior or interior) | the host `IfcWall`, voided by an `IfcOpeningElement` the size of the rough opening and filled by an `IfcWindow` or `IfcDoor` (OverallWidth/OverallHeight = rough opening) |
+| foundation slab / grade beam / frost skirt | `IfcSlab` `BASESLAB` / `IfcFooting` `STRIP_FOOTING` / `IfcBuildingElementProxy` `USERDEFINED` (`frost_skirt`) |
+| any other kind | `IfcBuildingElementProxy` `USERDEFINED`, ObjectType = kind |
+
+Elements sit in one `IfcBuildingStorey` per level under
+`IfcProject → IfcSite → IfcBuilding`. Lengths are millimetres (inches × 25.4).
+Placement matches the FreeCAD export: right-handed, +Y toward plan north (the
+plan's Y axis reversed), origin at the layout's minimum corner. Each element
+carries an `IconicCAD_Module` property set (entity id, module id, design id,
+direction, level, sizes, rough opening, blocking connections) and walls carry
+`Pset_WallCommon.IsExternal`. GlobalIds are derived from the project name and
+entity ids, and the header timestamp is fixed, so re-exporting the same layout
+gives a byte-identical file and unchanged walls keep their GlobalIds.
+
+The browser export is new: `node tests/web_ifc.mjs` checks its structure, and
+its output was checked with IfcOpenShell 0.8.4 (schema validation and
+geometry for every element); it has not been tried in commercial BIM tools yet.
+
+<details>
+<summary>Command-line IFC export (experimental)</summary>
+
+> **Experimental — not fully supported, in testing.** `export_ifc.py` reads an
+> exported layout JSON and writes one box-shaped `IfcWall` per wall or
+> interior-wall module (window and door modules are plain wall boxes, no
+> openings); foundation entities are skipped with a warning. Wall sizes match
+> the browser export, but it places walls differently: plan Y is not reversed,
+> and east/west walls land one wall depth to the west of their plan position.
+> Needs `ifcopenshell` (`requirements.txt`).
 >
 > ```bash
 > python3 export_ifc.py layout.json
