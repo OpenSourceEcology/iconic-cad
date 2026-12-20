@@ -468,7 +468,7 @@ function findTJunctionSnap(cursorX_mm, cursorY_mm, mod, dir) {
 
       if (contactX < face.x1 || contactX > face.x2) continue;
       if (nearACorner(p, contactX)) continue;                       // keep clear of corners
-      if (interiorContactTooClose(contactX, faceY, 'x')) continue;  // 48" between interior walls
+      if (interiorContactTooClose(contactX, faceY, 'x')) continue;  // MIN_IWALL_SPACING_MM (12") between interior walls
 
       const snapX = contactX - bb.w / 2;
       const snapY = (p.dir === 'north') ? faceY : faceY - bb.h;
@@ -513,7 +513,7 @@ function findTJunctionSnap(cursorX_mm, cursorY_mm, mod, dir) {
 
       if (contactY < face.y1 || contactY > face.y2) continue;
       if (nearACorner(p, contactY)) continue;                       // keep clear of corners
-      if (interiorContactTooClose(faceX, contactY, 'y')) continue;  // 48" between interior walls
+      if (interiorContactTooClose(faceX, contactY, 'y')) continue;  // MIN_IWALL_SPACING_MM (12") between interior walls
 
       const snapY = contactY - bb.h / 2;
       const snapX = (p.dir === 'east') ? faceX - bb.w : faceX;

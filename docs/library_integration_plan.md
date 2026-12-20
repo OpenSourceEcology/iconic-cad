@@ -1,5 +1,27 @@
 # Library Integration Plan
 
+> **Status as of 2026-12-20.** The plan text below is the original and is not
+> rewritten; where it says `wall_instances.yaml` is the authored source, the
+> current state is the reverse. Evidence at the HEAD of this date:
+>
+> - **L1 (validate the 15 modules): done.** `library/modules/*/` holds 15 entries
+>   (`schema.py`, `compiler.py`, `meta.yaml`, `expect.yaml`) and `seh_lib/` holds the
+>   shared builders. CI runs the step "Validate library entry code"
+>   (`python -m libtools validate-code --root . --all`) in `.github/workflows/ci.yml`,
+>   and `.github/workflows/geometry-verify.yml` runs
+>   `python3 -m libtools validate-output --root . --all`. The drift test is
+>   `tests/test_library_drift.py`.
+> - **L2 (palette from the library): done.** `build_lib.py` validates entries first
+>   (`validate_entries()`), then regenerates the derived assets, and
+>   `wall_instances.yaml` is now generated from the entries by
+>   `scripts/gen_wall_instances.py` (CI step "Assert wall_instances.yaml is generated
+>   from library entries"). The "inverting L1's drift direction" option was taken.
+> - **L3 (second construction system): demonstrator present.**
+>   `web/data/systems/seh.json` and `vcs12.json` exist, and
+>   `scripts/bake_external_library.py` is the external-library bake step. Not
+>   re-checked here beyond the files' presence.
+> - **L4:** not assessed in this status line.
+
 Goal: connect Iconic CAD (the interface) to validated part libraries built on
 the [Schema Canon](https://wiki.opensourceecology.org/wiki/Schema_Canon)
 structure, as implemented in
