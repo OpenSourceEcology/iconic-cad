@@ -18,7 +18,9 @@ assert.ok(base.source.includes('/'+base.commit+'/'));
 assert.equal(pathFor('garden-kitchen'),'versions/garden-kitchen.json');
 assert.doesNotMatch(JSON.stringify(context().contribution),/OpenSourceEcology|landing\/domus/);
 assert.doesNotMatch(read('landing/domus/design/index.html'),/grok|OpenSourceEcology\/iconic-cad\/fork/i);
-assert.equal((read('web/building.html').match(/id="module-caption"/g)||[]).length,1);
+const editorMarkup=read('web/building.html');
+assert.equal((editorMarkup.match(/id="module-caption"/g)||[]).length,1);
+assert.ok(editorMarkup.indexOf('id="module-caption"')<editorMarkup.indexOf('<div class="workspace">'));
 for(const lang of [false,true]){
   const links=prompt(proposal,lang).split('\n').filter(l=>l.includes(' m · https:'));
   assert.equal(links.length,2);

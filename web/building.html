@@ -38,6 +38,7 @@ label{font-size:12px}label input[type=number]{display:block;padding:6px 3px;widt
 <input type="file" id="file" accept=".json" hidden></header>
 <main><div class="row"><h1 id="title">Open Source Domus</h1><a href="https://iconic-cad.goodancestor.com/domus/team/">Design engineer Andrew Malone · Digital edition Cameron Colby Thomson · Funded by Good Ancestor</a><div id="meta"></div></div>
 <div id="note">Concept study · Geometry includes assumptions. Verify floor registration, heights, openings and support before design development. No fabrication quantities.</div>
+<p id="module-caption" hidden>Independent layout · Price individual modules in the <a href="https://iconic-cad.goodancestor.com/domus/#parts">component library</a>. Arches use rectangular envelopes.</p>
 <div class="workspace"><article>
 <nav><button data-mode="L1">Ground</button><button data-mode="L2">Upper</button><button data-mode="stack">Overlay</button><button data-mode="iso">Exploded 3D</button>
 <select id="filter" aria-label="Component family"><option value="">All families</option></select>
@@ -53,7 +54,6 @@ label{font-size:12px}label input[type=number]{display:block;padding:6px 3px;widt
 <div class="row"><button id="edit" class="primary">Review edit</button><button id="ask">LLM brief</button><button id="part">Part JSON</button></div>
 <div id="message" role="status"></div></aside></div>
 <details id="section"><summary>Wall heights, floor levels &amp; tank slab</summary>
-<p id="module-caption" hidden>Independent layout · Price individual modules in the <a href="https://iconic-cad.goodancestor.com/domus/#parts">component library</a>. Arches use rectangular envelopes.</p>
 <div class="workspace"><div id="profile" style="max-width:610px"></div>
 <div><p>Heights in feet. The 12 ft court edge is provisional. The outer pitch covers 75% of the drop where possible. Choose zero for single slopes. Openings and equipment keep their sizes.</p><div id="heights"></div>
 <div class="row"><button id="apply-height" class="primary">Apply heights</button><button id="reset-height">Reset</button></div>
