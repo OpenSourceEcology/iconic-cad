@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 """
-Bake placeable VCS library entries into Iconic CAD editor assets.
+Bake placeable part-library entries into Iconic CAD editor assets.
 
 Usage:
     scripts/bake_external_library.py <path-to-vcs-library-checkout>
+    scripts/bake_external_library.py --system obi_greenhouse <path-to-obi-library-checkout>
 
-The script uses the checkout's installed/importable libtools package to discover
-entries with interface metadata, validates selected entries with validate-code,
-and writes web/data/systems/vcs12.json. When freecadcmd is available it also
-compiles wall/ceiling entries and bakes per-direction BREP assets into
-web/assets/lib/vcs12/.
+--system picks the construction system (default vcs12). The script uses the
+checkout's installed/importable libtools package to discover entries whose
+interface metadata names that system, validates them with validate-code, and
+writes web/data/systems/<system>.json with the wall entries as the palette.
+When freecadcmd is available it also compiles the wall, ceiling and roof
+entries and bakes per-direction BREP assets into web/assets/lib/<system>/.
+Ceiling and roof entries are baked but stay out of the palette.
+
+Libraries: vcs12 from https://github.com/OpenSourceEcology/vcs-library,
+obi_greenhouse from https://github.com/OpenSourceEcology/obi-library.
 """
 from __future__ import annotations
 
@@ -25,20 +31,48 @@ import tempfile
 from textwrap import dedent
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+DIRECTIONS = ("north", "south", "east", "west")
+
+# Manifest header per construction system. The palette comes from the library.
+SYSTEMS = {
+    "vcs12": {
+        "label": "VCS 12-ft Demonstrator",
+        "module_grid_in": 12,
+        "stud_spacing_in": 24,
+        "wall_depth_in": 6,
+    },
+    "obi_greenhouse": {
+        "label": "OBI greenhouse",
+        "module_grid_in": 3,
+        "stud_spacing_in": 24,
+        "wall_depth_in": 6.5,
+    },
+}
+BAKED_ROLES = {"wall", "ceiling", "roof"}
+
 OUT_DIR = REPO_ROOT / "web" / "assets" / "lib" / "vcs12"
 MANIFEST_PATH = REPO_ROOT / "web" / "data" / "systems" / "vcs12.json"
-DIRECTIONS = ("north", "south", "east", "west")
+
+
+def set_system(system_id: str) -> None:
+    global OUT_DIR, MANIFEST_PATH
+    OUT_DIR = REPO_ROOT / "web" / "assets" / "lib" / system_id
+    MANIFEST_PATH = REPO_ROOT / "web" / "data" / "systems" / f"{system_id}.json"
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("library_root", type=Path)
+    ap.add_argument("--system", default="vcs12", choices=sorted(SYSTEMS),
+                    help="construction system id to bake (default vcs12)")
     ap.add_argument("--no-thumbs", action="store_true", help="skip thumbnail generation")
     args = ap.parse_args()
+    system_id = args.system
+    set_system(system_id)
 
     lib_root = args.library_root.resolve()
     if not (lib_root / "library").is_dir():
-      fail(f"not a vcs-library checkout: {lib_root}")
+      fail(f"not a part-library checkout: {lib_root}")
 
     sys.path.insert(0, str(lib_root))
     from libtools.export_json import export_entry
@@ -48,17 +82,17 @@ def main() -> int:
     exported = [export_entry(e) for e in entries]
     placeable = [
         (entry, data) for entry, data in zip(entries, exported)
-        if (data.get("interface") or {}).get("system") == "vcs12"
-        and (data.get("interface") or {}).get("role") in {"wall", "ceiling"}
+        if (data.get("interface") or {}).get("system") == system_id
+        and (data.get("interface") or {}).get("role") in BAKED_ROLES
     ]
-    if not placeable:
-        fail("no vcs12 wall/ceiling interface entries found")
+    if not any(data["interface"]["role"] == "wall" for _, data in placeable):
+        fail(f"no {system_id} wall interface entries found")
 
     validate_ids = [data["id"] for _, data in placeable]
     validate_code(lib_root, validate_ids)
 
     wall_entries = [data for _, data in placeable if data["interface"]["role"] == "wall"]
-    manifest = vcs12_manifest(wall_entries)
+    manifest = system_manifest(system_id, wall_entries)
     write_json(MANIFEST_PATH, manifest)
     print(f"wrote {MANIFEST_PATH.relative_to(REPO_ROOT)} ({len(wall_entries)} wall modules)")
 
@@ -95,31 +129,24 @@ def validate_code(root: Path, ids: list[str]) -> None:
         print("[validate] " + " ".join(cmd))
         res = subprocess.run(cmd, cwd=REPO_ROOT)
     if res.returncode != 0:
-        fail("validate-code failed; refusing to bake VCS assets")
+        fail("validate-code failed; refusing to bake library assets")
 
 
-def vcs12_manifest(wall_entries: list[dict]) -> dict:
+def system_manifest(system_id: str, wall_entries: list[dict]) -> dict:
     palette = []
     for data in sorted(wall_entries, key=lambda d: d["id"]):
         iface = data["interface"]
         palette.append({
             "id": data["id"],
             "label": data.get("title") or data["id"],
-            "thumb": f"assets/lib/vcs12/{data['id']}.svg",
-            "brep_base": f"assets/lib/vcs12/{data['id']}",
+            "thumb": f"assets/lib/{system_id}/{data['id']}.svg",
+            "brep_base": f"assets/lib/{system_id}/{data['id']}",
             "width_in": float(iface["width_in"]),
             "height_in": float(iface["height_in"]),
             "depth_in": float(iface["depth_in"]),
             "exterior_face": iface["exterior_face"],
         })
-    return {
-        "id": "vcs12",
-        "label": "VCS 12-ft Demonstrator",
-        "module_grid_in": 12,
-        "stud_spacing_in": 24,
-        "wall_depth_in": 6,
-        "palette": palette,
-    }
+    return {"id": system_id, **SYSTEMS[system_id], "palette": palette}
 
 
 def write_json(path: Path, data: dict) -> None:
@@ -147,6 +174,7 @@ def bake_geometry(freecadcmd: str, lib_root: Path, ids: list[str]) -> None:
         root = Path(os.environ["VCS_LIBRARY_ROOT"]).resolve()
         out_dir = Path(os.environ["ICONIC_VCS_OUT"]).resolve()
         ids = os.environ["ICONIC_VCS_IDS"].split(",")
+        sys.path.insert(0, os.environ["ICONIC_LIBTOOLS_PARENT"])
         sys.path.insert(0, str(root))
 
         import FreeCAD as App
@@ -207,6 +235,8 @@ def bake_geometry(freecadcmd: str, lib_root: Path, ids: list[str]) -> None:
     env["VCS_LIBRARY_ROOT"] = str(lib_root)
     env["ICONIC_VCS_OUT"] = str(OUT_DIR)
     env["ICONIC_VCS_IDS"] = ",".join(ids)
+    import libtools
+    env["ICONIC_LIBTOOLS_PARENT"] = str(Path(libtools.__file__).resolve().parent.parent)
     cmd = [freecadcmd, driver_path]
     print("[geometry] " + " ".join(cmd))
     try:
