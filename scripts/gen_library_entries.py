@@ -233,9 +233,13 @@ def aperture_role_counts(inst: dict) -> list[dict]:
     # docs/aperture_framing_reference.md: exterior aperture panels use a
     # double top plate; the measured non-bearing interior door uses one.
     # Full-height vertical members stop at the underside of that authored stack.
+    # docs/aperture_framing_reference.md "Interior 2x4 door": the non-bearing
+    # interior door has no jacks; full-height inner studs frame the opening and
+    # a single flat header (1.5 in vertical) sits at the RO top.
+    interior = p["osb_thickness_in"] == 0
     top_plate_z = height_in - p["top_plate_count"] * st
     ro_top = sill_top + ro_h
-    header_top = ro_top + hdr_depth
+    header_top = ro_top + (st if interior else hdr_depth)
     cripple_count = len(
         cripple_x_positions(width_in, st, p["stud_spacing_oc_in"], (width_in - ro_w) / 2.0, (width_in + ro_w) / 2.0)
     )
@@ -245,7 +249,7 @@ def aperture_role_counts(inst: dict) -> list[dict]:
         {"pattern": "bottom_plate*", "count": 1 if is_window else 2},
         {"pattern": "top_plate*", "count": p["top_plate_count"]},
         {"pattern": "king_stud_*", "count": 2},
-        {"pattern": "jack_stud_*", "count": 2},
+        {"pattern": "stud_*" if interior else "jack_stud_*", "count": 2},
         {"pattern": "header", "count": 1},
     ]
     if top_cripple_count:
@@ -327,7 +331,7 @@ def known_issues(inst: dict) -> list[str]:
         )
     if inst["id"] == "idoor_4x8_2x4_38x83":
         issues.append(
-            "CAD-AUD-010: current interior door uses shared jack/header aperture framing; expect.yaml records current behavior."
+            "CAD-AUD-010: interior door follows the measured docs/aperture_framing_reference.md layout (no jacks, full-height inner studs, flat 2x4 header) except stud/cripple lengths (theoretical 96 in panel vs measured precut 95.62 in) and cripple x (16 in OC vs measured 15.50/31.00); both conflict with other written rules and are pinned in tests/aperture_reference.mjs."
         )
     return issues
 

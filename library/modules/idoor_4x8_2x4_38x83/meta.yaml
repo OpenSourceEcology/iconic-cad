@@ -15,5 +15,8 @@ slots:
   bom: null
   cheatsheet: null
 known_issues:
-- 'CAD-AUD-010: current interior door uses shared jack/header aperture framing; expect.yaml
-  records current behavior.'
+- 'CAD-AUD-010: interior door follows the measured docs/aperture_framing_reference.md
+  layout (no jacks, full-height inner studs, flat 2x4 header) except stud/cripple
+  lengths (theoretical 96 in panel vs measured precut 95.62 in) and cripple x (16
+  in OC vs measured 15.50/31.00); both conflict with other written rules and are pinned
+  in tests/aperture_reference.mjs.'

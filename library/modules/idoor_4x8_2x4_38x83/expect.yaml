@@ -19,7 +19,7 @@ solids:
     count: 1
   - pattern: king_stud_*
     count: 2
-  - pattern: jack_stud_*
+  - pattern: stud_*
     count: 2
   - pattern: header
     count: 1

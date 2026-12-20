@@ -139,18 +139,30 @@ function enumerateAperture(mod) {
   else { emit('bottom_plate', studNom, 0, roX0, 0, PT); emit('bottom_plate', studNom, roX1, W - roX1, 0, PT); }
   emitTopPlates(out, studNom, W, H, PT, topPlateCount);
 
-  // King studs (full height each side), jack studs (carry the header).
+  // King studs (full height each side).
   emit('king', studNom, 0, ST, zStudBot, zStudTop - zStudBot);
   emit('king', studNom, W - ST, ST, zStudBot, zStudTop - zStudBot);
-  emit('jack', studNom, roX0 - ST, ST, zStudBot, roZ1 - zStudBot);
-  emit('jack', studNom, roX1, ST, zStudBot, roZ1 - zStudBot);
 
-  // NOTE: render3d draws the header as ONE solid box of full nominal depth, not
-  // header_plies separate plies. Keep it one member; carry plies as metadata so a
-  // later cut list / fab label can expand it. Faithful port — do not split here.
-  emit('header', hdrNom, roX0 - ST, roW + 2 * ST, roZ1, hdrDep, a.header_plies || 1);
-
-  const zAbove = roZ1 + hdrDep;
+  // Interior (non-bearing) door, measured in docs/aperture_framing_reference.md
+  // "Interior 2x4 door": no jack studs — full-height inner studs frame the
+  // opening and a single flat 2x4 header (1.5" vertical) is nailed between
+  // them at the RO top (CAD-AUD-010). Exterior apertures keep jacks under a
+  // header of full nominal depth that spans jack to jack.
+  let zAbove;
+  if (isInt) {
+    emit('stud', studNom, roX0 - ST, ST, zStudBot, zStudTop - zStudBot);
+    emit('stud', studNom, roX1, ST, zStudBot, zStudTop - zStudBot);
+    emit('header', hdrNom, roX0, roW, roZ1, PT, a.header_plies || 1);
+    zAbove = roZ1 + PT;
+  } else {
+    emit('jack', studNom, roX0 - ST, ST, zStudBot, roZ1 - zStudBot);
+    emit('jack', studNom, roX1, ST, zStudBot, roZ1 - zStudBot);
+    // NOTE: render3d draws the header as ONE solid box of full nominal depth, not
+    // header_plies separate plies. Keep it one member; carry plies as metadata so a
+    // later cut list / fab label can expand it. Faithful port — do not split here.
+    emit('header', hdrNom, roX0 - ST, roW + 2 * ST, roZ1, hdrDep, a.header_plies || 1);
+    zAbove = roZ1 + hdrDep;
+  }
   for (const cx of cripX) emit('top_cripple', studNom, cx, ST, zAbove, zStudTop - zAbove);
 
   if (isWin) {
