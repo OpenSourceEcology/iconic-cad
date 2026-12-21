@@ -153,36 +153,44 @@ assets remain listed in `web/assets/lib/vcs12/ASSETS_PENDING.txt`. Until those
 assets are baked, the editor preview uses manifest dimensions for VCS wall
 boxes rather than parsed BREP geometry.
 
-### Manifest systems: VCS-12 and OBI greenhouse
+### Manifest systems: VCS-12 and OBI modules
 
 A manifest system is a construction system whose palette comes from a baked
 library manifest rather than from the editor's own module list.
 `web/js/systems.js` lists them (`isManifestSystem`); today they are `vcs12`
-and `obi_greenhouse`. Every manifest system gets the same demonstrator
+and `obi`. Every manifest system gets the same demonstrator
 behavior: exterior wall placement with corner snapping, wall boxes in 3D at
 each module's manifest size, save/load, and visible notices for the disabled
 tools (interior walls, apertures, BOM pricing, foundation trade, fab drawings,
 FreeCAD and IFC export).
 
-`obi_greenhouse` carries the wall panels of the
+`obi` ("OBI modules") carries the modules of the
 [Open Building Institute](https://www.openbuildinginstitute.org/library-modules/)
-aquaponic greenhouse, from
-[obi-library](https://github.com/OpenSourceEcology/obi-library): glazed walls
-48 in and 39 in wide, a plywood wall, a glazed wall with vent, a wall with a
-chicken door, and a door frame with its glazed door. The library's glazed roof
-panel (`role: roof`) is baked to BREP with the walls but is not in the
-palette, because the editor does not place roofs.
+from [obi-library](https://github.com/OpenSourceEcology/obi-library). Every
+entry of the library is baked to BREP, but the palette takes only what
+exterior wall placement handles: walls 96 in tall and at least 6 in deep
+(`PALETTE_RULES` in the bake script). That is the 6.5 in insulated walls in
+all four widths (12 to 48 in, each a multiple of the 3 in module grid), the
+greenhouse glazed, vent, door, window, plywood and chicken door walls, and the
+two 2015 glazed edge walls. The 4.5 in insulated walls are OBI's interior
+walls, and manifest systems place exterior walls only; stem walls are 12 to
+48 in tall and sit under a wall rather than forming one. Roofs, decks, lofts
+and furniture are baked for later use and are not placeable.
+
+Projects saved while the system was called `obi_greenhouse` still open:
+`canonicalSystemId` in `systems.js` maps the old id to `obi` when a file is
+loaded, so the next save writes `obi`.
 
 Bake a system's manifest and assets with `--system` (default `vcs12`):
 
 ```bash
 python3 scripts/bake_external_library.py <vcs-library checkout>
-python3 scripts/bake_external_library.py --system obi_greenhouse <obi-library checkout>
+python3 scripts/bake_external_library.py --system obi <obi-library checkout>
 ```
 
 This writes `web/data/systems/<system>.json` and, with `freecadcmd`
 available, `web/assets/lib/<system>/<id>__{north,south,east,west}.brp`,
-`volumes.json` and one SVG thumbnail per wall. `systems.js` keeps an inline
+`volumes.json` and one SVG thumbnail per palette wall. `systems.js` keeps an inline
 copy of each manifest for Node tests; `tests/systems_manifest.mjs` fails if
 the copy and the JSON file differ.
 
