@@ -33,9 +33,52 @@ def test_default_paths_are_vcs12():
 
 def test_set_system_moves_output_paths():
     bake = _load_script()
-    bake.set_system("obi_greenhouse")
-    assert bake.OUT_DIR == ROOT / "web" / "assets" / "lib" / "obi_greenhouse"
-    assert bake.MANIFEST_PATH == ROOT / "web" / "data" / "systems" / "obi_greenhouse.json"
+    bake.set_system("obi")
+    assert bake.OUT_DIR == ROOT / "web" / "assets" / "lib" / "obi"
+    assert bake.MANIFEST_PATH == ROOT / "web" / "data" / "systems" / "obi.json"
+
+
+def test_obi_greenhouse_is_no_longer_a_bake_system():
+    bake = _load_script()
+    assert "obi" in bake.SYSTEMS
+    assert "obi_greenhouse" not in bake.SYSTEMS
+    assert bake.SYSTEMS["obi"]["label"] == "OBI modules"
+
+
+def test_every_role_is_baked():
+    bake = _load_script()
+    assert bake.BAKED_ROLES == {"wall", "ceiling", "roof", "floor", "assembly"}
+
+
+def _entry(entry_id, role, height_in=96.0, depth_in=6.5):
+    data = _wall(entry_id)
+    data["interface"].update({"role": role, "height_in": height_in, "depth_in": depth_in})
+    return data
+
+
+def test_obi_palette_takes_full_height_exterior_walls_only():
+    bake = _load_script()
+    entries = [
+        _entry("insulated_wall_4x8x6_5", "wall"),
+        _entry("insulated_wall_1x8x6_5", "wall"),
+        _entry("plywood_wall_48", "wall", depth_in=6.0),
+        _entry("insulated_wall_4x8x4_5", "wall", depth_in=4.5),
+        _entry("insulated_stem_wall_2x4x6_5", "wall", height_in=24.0),
+        _entry("insulated_roof_4x8x6_5", "roof"),
+        _entry("multipurpose_deck_4x8_boards", "floor"),
+        _entry("wood_table_30x50", "assembly"),
+    ]
+    ids = [d["id"] for d in bake.palette_entries("obi", entries)]
+    assert ids == ["insulated_wall_4x8x6_5", "insulated_wall_1x8x6_5", "plywood_wall_48"]
+
+
+def test_vcs12_palette_keeps_every_wall():
+    bake = _load_script()
+    entries = [_entry("extwall_front_rake", "wall", height_in=60.0, depth_in=6.0),
+               _entry("extwall_standard", "wall", depth_in=6.0),
+               _entry("ceiling_attic_storage", "ceiling")]
+    ids = [d["id"] for d in bake.palette_entries("vcs12", entries)]
+    assert ids == ["extwall_front_rake", "extwall_standard"]
 
 
 def test_vcs12_manifest_header_unchanged():
@@ -55,10 +98,11 @@ def test_vcs12_manifest_header_unchanged():
 
 def test_committed_obi_manifest_matches_bake_header():
     bake = _load_script()
-    committed = json.loads((ROOT / "web" / "data" / "systems" / "obi_greenhouse.json").read_text())
+    committed = json.loads((ROOT / "web" / "data" / "systems" / "obi.json").read_text())
     header = {k: v for k, v in committed.items() if k != "palette"}
-    assert header == {"id": "obi_greenhouse", **bake.SYSTEMS["obi_greenhouse"]}
+    assert header == {"id": "obi", **bake.SYSTEMS["obi"]}
     for item in committed["palette"]:
-        assert item["thumb"] == f"assets/lib/obi_greenhouse/{item['id']}.svg"
-        assert item["brep_base"] == f"assets/lib/obi_greenhouse/{item['id']}"
-
+        assert item["thumb"] == f"assets/lib/obi/{item['id']}.svg"
+        assert item["brep_base"] == f"assets/lib/obi/{item['id']}"
+        assert item["height_in"] >= bake.PALETTE_RULES["obi"]["min_height_in"]
+        assert item["depth_in"] >= bake.PALETTE_RULES["obi"]["min_depth_in"]

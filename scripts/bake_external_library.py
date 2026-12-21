@@ -4,18 +4,20 @@ Bake placeable part-library entries into Iconic CAD editor assets.
 
 Usage:
     scripts/bake_external_library.py <path-to-vcs-library-checkout>
-    scripts/bake_external_library.py --system obi_greenhouse <path-to-obi-library-checkout>
+    scripts/bake_external_library.py --system obi <path-to-obi-library-checkout>
 
 --system picks the construction system (default vcs12). The script uses the
 checkout's installed/importable libtools package to discover entries whose
 interface metadata names that system, validates them with validate-code, and
-writes web/data/systems/<system>.json with the wall entries as the palette.
-When freecadcmd is available it also compiles the wall, ceiling and roof
-entries and bakes per-direction BREP assets into web/assets/lib/<system>/.
-Ceiling and roof entries are baked but stay out of the palette.
+writes web/data/systems/<system>.json with the placeable wall entries as the
+palette. When freecadcmd is available it also compiles every entry of the
+system (walls, ceilings, roofs, floors and assemblies) and bakes per-direction
+BREP assets into web/assets/lib/<system>/, with each entry's volume in
+volumes.json. Only walls that pass the system's palette rule are placeable;
+everything else is baked but stays out of the palette.
 
 Libraries: vcs12 from https://github.com/OpenSourceEcology/vcs-library,
-obi_greenhouse from https://github.com/OpenSourceEcology/obi-library.
+obi from https://github.com/OpenSourceEcology/obi-library.
 """
 from __future__ import annotations
 
@@ -41,14 +43,22 @@ SYSTEMS = {
         "stud_spacing_in": 24,
         "wall_depth_in": 6,
     },
-    "obi_greenhouse": {
-        "label": "OBI greenhouse",
+    "obi": {
+        "label": "OBI modules",
         "module_grid_in": 3,
         "stud_spacing_in": 24,
         "wall_depth_in": 6.5,
     },
 }
-BAKED_ROLES = {"wall", "ceiling", "roof"}
+BAKED_ROLES = {"wall", "ceiling", "roof", "floor", "assembly"}
+
+# Which wall entries join the palette. Manifest systems place exterior walls
+# only, and placement assumes a full-storey wall. OBI's library also has 4.5 in
+# interior walls and short stem walls; those stay out of the palette. Systems
+# without a rule take every wall entry.
+PALETTE_RULES = {
+    "obi": {"min_height_in": 96.0, "min_depth_in": 6.0},
+}
 
 OUT_DIR = REPO_ROOT / "web" / "assets" / "lib" / "vcs12"
 MANIFEST_PATH = REPO_ROOT / "web" / "data" / "systems" / "vcs12.json"
@@ -91,10 +101,11 @@ def main() -> int:
     validate_ids = [data["id"] for _, data in placeable]
     validate_code(lib_root, validate_ids)
 
-    wall_entries = [data for _, data in placeable if data["interface"]["role"] == "wall"]
+    wall_entries = palette_entries(system_id, [data for _, data in placeable])
     manifest = system_manifest(system_id, wall_entries)
     write_json(MANIFEST_PATH, manifest)
-    print(f"wrote {MANIFEST_PATH.relative_to(REPO_ROOT)} ({len(wall_entries)} wall modules)")
+    print(f"wrote {MANIFEST_PATH.relative_to(REPO_ROOT)} ({len(wall_entries)} wall modules, "
+          f"{len(validate_ids)} entries baked)")
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     freecadcmd = shutil.which(os.environ.get("FREECADCMD", "freecadcmd"))
@@ -130,6 +141,22 @@ def validate_code(root: Path, ids: list[str]) -> None:
         res = subprocess.run(cmd, cwd=REPO_ROOT)
     if res.returncode != 0:
         fail("validate-code failed; refusing to bake library assets")
+
+
+def palette_entries(system_id: str, entries: list[dict]) -> list[dict]:
+    """The wall entries a system places, by its PALETTE_RULES row."""
+    rule = PALETTE_RULES.get(system_id, {})
+    walls = []
+    for data in entries:
+        iface = data["interface"]
+        if iface["role"] != "wall":
+            continue
+        if float(iface["height_in"]) < rule.get("min_height_in", 0.0):
+            continue
+        if float(iface["depth_in"]) < rule.get("min_depth_in", 0.0):
+            continue
+        walls.append(data)
+    return walls
 
 
 def system_manifest(system_id: str, wall_entries: list[dict]) -> dict:
