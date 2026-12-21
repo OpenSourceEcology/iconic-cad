@@ -4,7 +4,7 @@ import { addMachineInstance, bomCsv, bomRows, createMachineHistory, fallbackCata
 import { buildMachineFcstd } from './machine-fcstd.js';
 
 const $ = id => document.getElementById(id);
-const ui = Object.fromEntries(['viewport', 'preview-loading', 'catalog-list', 'catalog-filter', 'demo-list', 'catalog-status', 'empty-state', 'component-list', 'instance-list', 'selected-name', 'selected-detail', 'transform-form', 'position-x', 'position-y', 'position-z', 'rotation-x', 'rotation-y', 'rotation-z', 'apply-transform', 'duplicate-instance', 'delete-instance', 'new-workspace', 'undo-workspace', 'redo-workspace', 'fit-view', 'save-workspace', 'load-workspace', 'load-file', 'export-bom', 'export-fcstd', 'message'].map(id => [id, $(id)]));
+const ui = Object.fromEntries(['viewport', 'preview-loading', 'catalog-list', 'catalog-filter', 'demo-list', 'catalog-status', 'empty-state', 'component-list', 'instance-list', 'selected-name', 'selected-detail', 'selected-notes', 'transform-form', 'position-x', 'position-y', 'position-z', 'rotation-x', 'rotation-y', 'rotation-z', 'apply-transform', 'duplicate-instance', 'delete-instance', 'new-workspace', 'undo-workspace', 'redo-workspace', 'fit-view', 'save-workspace', 'load-workspace', 'load-file', 'export-bom', 'export-fcstd', 'message'].map(id => [id, $(id)]));
 let catalog = null;
 let workspace = newMachineWorkspace();
 let workspaceHistory = createMachineHistory(workspace, null);
@@ -165,16 +165,24 @@ function renderCatalog() {
     button.innerHTML = `<span class="card-title"></span><span class="card-detail"></span><span class="badge">Geometry ${entry.validation.geometry}</span>`;
     button.querySelector('.card-title').textContent = `Place ${entry.title}`;
     button.querySelector('.card-detail').textContent = `${entry.family} · ${entry.variant} · ${formatBounds(entry.bounds_mm)} mm`;
+    if (sourceNotesFor(entry)) { const note = document.createElement('span'); note.className = 'badge review'; note.textContent = 'Has source notes'; button.append(note); }
     if (entry.validation.assembly === 'failed') { const warning = document.createElement('span'); warning.className = 'badge review'; warning.textContent = 'Source intersections need review'; button.append(warning); }
     button.addEventListener('click', () => { changeWorkspace(addMachineInstance(workspace, entry.id)); selectedId = workspace.instances.at(-1).id; refresh({ fit: true }); message(`${entry.title} placed at the origin.`, 'success'); }); ui['catalog-list'].append(button);
   }
 }
 
+// The licence sentence has its own line in the inspector; the rest is what a reviewer wrote about the source file.
+function sourceNotesFor(entry) { return (entry?.review_notes || '').replace(/Embedded license says “[^”]*”\.?\s*/g, '').trim(); }
 function renderInspector() {
   const selected = instanceFor(selectedId); const entry = selected && entryFor(selected.entry_id); const hasSelection = Boolean(selected);
   ui['selected-name'].textContent = entry ? `${entry.title} · ${selected.id}` : 'Nothing selected';
   const licenseStatus = entry?.license_review === 'cleared' ? `License review cleared${entry.license ? ` (${entry.license})` : ''}.` : 'License review pending.';
   ui['selected-detail'].textContent = entry ? `Catalog bounds: ${formatBounds(entry.bounds_mm)} mm. Geometry ${entry.validation.geometry}.${entry.validation.assembly === 'failed' ? ' Source intersections need review.' : ''} Engineering review pending. ${licenseStatus}` : 'Select a placed machine to inspect its catalog bounds.';
+  // Reviewer notes and licence fields come from the source library as plain text.
+  const sourceNotes = [];
+  if (sourceNotesFor(entry)) sourceNotes.push(`Source notes: ${sourceNotesFor(entry)}`);
+  if (entry?.embedded_license || entry?.site_license) sourceNotes.push(`Licence: wiki notice ${entry.site_license || 'not recorded'}; the CAD file's own field says “${entry.embedded_license || 'nothing'}”.`);
+  ui['selected-notes'].textContent = sourceNotes.join('\n'); ui['selected-notes'].hidden = !sourceNotes.length;
   ui['undo-workspace'].disabled = !workspaceHistory.past.length; ui['redo-workspace'].disabled = !workspaceHistory.future.length;
   for (const element of [ui['position-x'], ui['position-y'], ui['position-z'], ui['rotation-x'], ui['rotation-y'], ui['rotation-z'], ui['apply-transform'], ui['duplicate-instance'], ui['delete-instance']]) element.disabled = !hasSelection;
   if (selected) { ui['position-x'].value = selected.position_mm[0]; ui['position-y'].value = selected.position_mm[1]; ui['position-z'].value = selected.position_mm[2]; ui['rotation-x'].value = selected.rotation_x_deg ?? 0; ui['rotation-y'].value = selected.rotation_y_deg ?? 0; ui['rotation-z'].value = selected.rotation_deg; }
