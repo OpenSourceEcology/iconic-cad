@@ -5,7 +5,7 @@
 // =====================================================
 import { doc, ui, ensureLevel2, resetDoc } from './state.js';
 import { ALL_MODULES } from './constants.js';
-import { findSystemModule, setActiveSystem, systemIds } from './systems.js';
+import { canonicalSystemId, findSystemModule, setActiveSystem, systemIds } from './systems.js';
 
 // Validate the whole file into a detached candidate, then reset stale session
 // state and apply it. The reset-before-apply order is the one and only place
@@ -39,7 +39,7 @@ export function applyLoadedData(input) {
   // Defaults mirror state.js (single story, Zone 5 / Missouri).
   const dp = data.project == null ? {} : record(data.project, 'project');
   const dc = dp.climate == null ? {} : record(dp.climate, 'climate');
-  const system = dp.system || 'seh';
+  const system = canonicalSystemId(dp.system || 'seh');
   if (!systemIds().includes(system)) {
     throw new Error(`Unknown construction system: ${system}`);
   }
@@ -90,7 +90,7 @@ export function applyLoadedData(input) {
       } });
       return;
     }
-    const entitySystem = m.system || system;
+    const entitySystem = canonicalSystemId(m.system || system);
     if (entitySystem !== system) {
       errors.push(`Mixed construction systems are not supported: project ${system}, entity ${entitySystem}`);
       return;

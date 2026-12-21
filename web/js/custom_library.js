@@ -1,6 +1,6 @@
 import { explodeAssembly } from './assembly_translate.js';
 import { parseEntryJson } from './entry_files.js';
-import { activeSystem } from './systems.js';
+import { activeSystem, canonicalSystemId } from './systems.js';
 import { showNotice } from './notices.js';
 import { entityPlanRect, planBounds } from './plan_rects.js';
 
@@ -42,6 +42,8 @@ export function missingEntryModuleRefs(entry, manifest = activeSystem()) {
 }
 
 export function acceptCustomEntry(entry, manifest = activeSystem()) {
+  const system = canonicalSystemId(entry.interface.system);
+  if (system !== entry.interface.system) entry = { ...entry, interface: { ...entry.interface, system } };
   if (entry.interface.system !== manifest.id) {
     throw new Error(`${entry.id} is for ${entry.interface.system}, not ${manifest.id}`);
   }

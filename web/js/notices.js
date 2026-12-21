@@ -14,7 +14,7 @@ export function showNotice(message) {
   _noticeTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
-// Notice for a tool a manifest system (VCS-12, OBI greenhouse) leaves disabled.
+// Notice for a tool a manifest system (VCS-12, OBI modules) leaves disabled.
 export function showSystemDisabled(feature) {
   showNotice(`${feature} is disabled for ${manifestSystemNames().notice}.`);
 }
