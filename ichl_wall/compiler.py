@@ -14,10 +14,11 @@ from .contract import (
     configured_instance,
     obj,
 )
-from .documents import csv_text, drawing, field_sheet, icon, page, text_pdf, write_fcstd
+from .documents import csv_text, field_sheet, icon, page, text_pdf, write_fcstd
 from .model import (
     compile_geometry,
     connections,
+    drawing,
     features,
     interface_records,
     plan_cuts,
@@ -97,7 +98,7 @@ def compile_package(raw, out, selected=None):
         "bom.csv": csv_text(rows),
         "cuts.csv": csv_text(cuts),
         "cheatsheet.svg": field_sheet(cfg, cuts, joints, steps, qc),
-        "drawing.svg": drawing(members, dims, cfg["drawing_dimensions"]),
+        "drawing.svg": drawing(spacing, cfg["drawing_dimensions"]),
         "icon.svg": icon(spacing),
     }
     json_files = {

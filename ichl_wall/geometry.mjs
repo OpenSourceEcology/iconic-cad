@@ -1,24 +1,13 @@
 // Share the SEH member enumerator and the browser exporter's FreeCAD primitives.
 import {readFileSync} from 'node:fs';
-import {MODULES, IN_TO_MM, LUMBER_DEPTH} from '../web/js/constants.js';
-import {enumerateMembers} from '../web/js/members.js';
+import {IN_TO_MM, LUMBER_DEPTH} from '../web/js/constants.js';
+import {inches, namedFraming} from './framing.mjs';
 import {boxBrep, documentXml, guiDocumentXml} from '../web/js/fcstd.js';
 
-const mod = MODULES.find(m => m.id === 'wall_4x8_2x6_' + process.argv[2] + 'oc');
-if (!mod) throw new Error('Unsupported wall configuration.');
-const inches = mm => Number((mm / IN_TO_MM).toFixed(6));
+const {framing, names} = namedFraming(process.argv[2]);
 const template = readFileSync(new URL('../web/assets/box_template.brp', import.meta.url), 'utf8');
-const framing = enumerateMembers(mod).filter(m => m.role !== 'sheathing');
-let top = 0;
-const members = framing.map(m => {
-  const x = inches(m.x_mm);
-  let id;
-  if (m.role === 'bottom_plate') id = 'plate.bottom';
-  else if (m.role === 'top_plate') id = 'plate.top' + (++top);
-  else if (m.role === 'stud') {
-    id = x === 0 ? 'stud.left' : inches(m.x_mm + m.w_mm) === 48 ? 'stud.right' : 'stud.at' + x;
-  } else throw new Error('Unrecognized framing member: ' + m.role);
-  return {id, role:m.role, nominal:m.nominal, x_in:x, y_in:0, z_in:inches(m.z_mm),
+const members = framing.map((m, i) => {
+  return {id:names[i], role:m.role, nominal:m.nominal, x_in:inches(m.x_mm), y_in:0, z_in:inches(m.z_mm),
     width_in:inches(m.w_mm), depth_in:inches(LUMBER_DEPTH[m.nominal]), height_in:inches(m.h_mm), length_in:inches(m.length_mm)};
 });
 const parts = members.map(m => {

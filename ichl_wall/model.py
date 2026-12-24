@@ -9,20 +9,30 @@ from decimal import ROUND_HALF_UP, Decimal
 from .contract import CARD, FACES, FRAMING, HERE, QC_IDS, WIKI, WORKFLOW
 
 
-def compile_geometry(spacing):
+def run_node(script, *args):
+    """Run one of this package's Node scripts against Iconic CAD's own modules."""
     try:
-        result = subprocess.run(
-            ["node", str(HERE / "geometry.mjs"), str(spacing)],
+        return subprocess.run(
+            ["node", str(HERE / script), *args],
             capture_output=True,
             text=True,
+            encoding="utf-8",
             timeout=30,
             check=True,
-        )
+        ).stdout
     except FileNotFoundError as exc:
         raise ValueError("Node.js 20.19+ is required for Iconic CAD's framing generator") from exc
     except subprocess.CalledProcessError as exc:
-        raise ValueError("Iconic CAD geometry generator failed: " + exc.stderr.strip()) from exc
-    return json.loads(result.stdout)
+        raise ValueError(f"Iconic CAD {script} failed: " + exc.stderr.strip()) from exc
+
+
+def compile_geometry(spacing):
+    return json.loads(run_node("geometry.mjs", str(spacing)))
+
+
+def drawing(spacing, selected):
+    """The framing sheet, drawn by the app's own fab-card renderer."""
+    return run_node("sheet.mjs", str(spacing), json.dumps(selected))
 
 
 def features(members):

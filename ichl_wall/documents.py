@@ -68,69 +68,6 @@ def label(parent, x, y, s, size=13):
     ).text = str(s)
 
 
-def drawing(members, features, selected):
-    height = max(590, 160 + len(selected) * 45)
-    svg = root(860, height, "Wall framing fabrication drawing")
-    label(svg, 24, 32, "ICHL-015 | Frame elevation and side view", 20)
-    scale, base, left = 4.7, 530, 48
-    for m in members:
-        dim = {
-            "x": left + m["x_in"] * scale,
-            "y": base - (m["z_in"] + m["height_in"]) * scale,
-            "width": m["width_in"] * scale,
-            "height": m["height_in"] * scale,
-        }
-        elem(svg, "rect", **dim, stroke="#193435", fill="#d8b78c", **{"data-member": m["id"]})
-        elem(
-            svg,
-            "rect",
-            x=347 + m["y_in"] * scale,
-            y=dim["y"],
-            width=m["depth_in"] * scale,
-            height=dim["height"],
-            stroke="#193435",
-            fill="#d8b78c",
-        )
-    label(svg, left, 555, "Front • X/Z")
-    label(svg, 328, 555, "Side • Y/Z")
-    label(svg, 410, 64, "Selected dimensions · inches", 16)
-    by_id = {f["id"]: f for f in features}
-    for i, k in enumerate(selected):
-        g = elem(svg, "g", **{"data-feature": k})
-        if k not in by_id:
-            label(g, 410, 96 + i * 45, k + " — missing feature")
-            continue
-        f = by_id[k]
-        g.set("data-value-in", str(f["value_in"]))
-        label(g, 410, 96 + i * 45, f["label"] + f" = {f['value_in']:g} in")
-        # Associate a selected dimension visually with its named feature.
-        if k.startswith("wall."):
-            x1, z1, x2, z2 = (0, -2, 48, -2) if k.endswith("width") else (-2, 0, -2, 96)
-        else:
-            member_id, axis = k.rsplit(".", 1)
-            m = next(m for m in members if m["id"] == member_id)
-            x, z = m["x_in"], m["z_in"]
-            if axis == "offset":
-                x1, z1, x2, z2 = 0, z + 6, x, z + 6
-            elif m["role"] == "stud":
-                x1, z1, x2, z2 = x + 0.75, z, x + 0.75, z + m["height_in"]
-            else:
-                x1, z1, x2, z2 = x, z + 0.75, x + m["width_in"], z + 0.75
-        for x, z in [(x1, z1), (x2, z2)]:
-            elem(g, "circle", cx=left + x * scale, cy=base - z * scale, r=2.5, fill="#b64c22")
-        elem(
-            g,
-            "line",
-            x1=left + x1 * scale,
-            y1=base - z1 * scale,
-            x2=left + x2 * scale,
-            y2=base - z2 * scale,
-            stroke="#b64c22",
-            **{"stroke-width": 1.4},
-        )
-    return ET.tostring(svg, encoding="unicode")
-
-
 def icon(spacing):
     svg = root(128, 128, "ICHL-015 wall framing")
     svg.set("data-module-id", "ICHL-015")

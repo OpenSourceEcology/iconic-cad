@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -166,6 +167,51 @@ class WallPackage(unittest.TestCase):
         cfg["drawing_dimensions"] = ["stud.at24.offset"]
         c, _ = self.build("fixed", cfg, "drawings")
         self.assertEqual(c["workstreams"][0]["status"], "ready_for_review")
+
+    def test_drawing_draws_each_chosen_dimension_on_the_frame(self):
+        for oc in (16, 24):
+            with self.subTest(oc=oc):
+                cfg = default(oc)
+                chosen = {
+                    "wall.width": (48, "48″ (4′-0″)"),
+                    "wall.height": (96, "96″ (8′-0″)"),
+                    "stud.right.length": (91.5, "91½″"),
+                    "stud.right.offset": (46.5, "46½″"),
+                    f"stud.at{oc}.offset": (oc, f"{oc}″"),
+                    "plate.top2.length": (48, "48″"),
+                }
+                cfg["drawing_dimensions"] = [*chosen, "stud.at99.offset"]
+                built, folder = self.build(f"draw{oc}", cfg, "drawings")
+                self.assertEqual(built["workstreams"][0]["status"], "invalid")
+                self.assertEqual(len(built["workstreams"][0]["gaps"]), 1)
+                svg = ET.parse(folder / "drawing.svg").getroot()
+                rects = {r.get("data-member"): r for r in svg.findall(".//{*}rect") if r.get("data-member")}
+                self.assertEqual(set(rects), {m["id"] for m in built["members"]})
+                # Drawn scale, taken from a plate; each line must be that long.
+                scale = float(rects["plate.bottom"].get("width")) / 48
+                groups = {g.get("data-feature"): g for g in svg.findall(".//{*}g")}
+                self.assertEqual(set(groups), {*chosen, "stud.at99.offset"})
+                for key, (value, printed) in chosen.items():
+                    g = groups[key]
+                    self.assertEqual(float(g.get("data-value-in")), value)
+                    self.assertEqual([t.text for t in g.findall("{*}text")], [printed])
+                    main = [n for n in g.findall("{*}line") if n.get("stroke-width") == "0.8"]
+                    self.assertEqual(len(main), 1)
+                    ends = [float(main[0].get(k)) for k in ("x1", "y1", "x2", "y2")]
+                    length = abs(ends[2] - ends[0]) + abs(ends[3] - ends[1])
+                    self.assertAlmostEqual(length, value * scale, delta=0.05)
+                self.assertIsNone(groups["stud.at99.offset"].get("data-value-in"))
+                self.assertIn("not on this wall", groups["stud.at99.offset"].find("{*}text").text)
+
+    def test_drawing_shows_framing_only_and_no_fastener(self):
+        cfg = default(16)
+        cfg.update(fastening=resolve("fixture-stud"), plate_fastening=resolve("fixture-cap"))
+        for name, config in [("open", default(16)), ("chosen", cfg)]:
+            _, folder = self.build(name, config, "drawings")
+            svg = (folder / "drawing.svg").read_text(encoding="utf-8")
+            self.assertNotRegex(
+                svg.lower(), r"sheath|osb|wrap|insulat|r-19|gasket|screw|nail|t25|bolt|staple|fixture|fasten"
+            )
 
     def test_reproducibility_and_corruption(self):
         _, a = self.build("one", default(16))
