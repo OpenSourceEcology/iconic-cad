@@ -56,17 +56,19 @@ export const inOf = mm => Math.round(mm / IN_TO_MM);            // whole inches
 // inches -> fraction string to the nearest 1/8 (14.5 -> "14½", 60.75 -> "60¾")
 const FRAC = { 0: '', 1: '⅛', 2: '¼', 3: '⅜', 4: '½', 5: '⅝', 6: '¾', 7: '⅞' };
 export function inFrac(inches) {
-  const whole = Math.floor(inches + 1e-6);
-  const eighths = Math.round((inches - whole) * 8);
+  const total = Math.round(inches * 8); // round first, then split
+  const whole = Math.floor(total / 8), eighths = total - whole * 8;
   if (eighths === 0) return `${whole}`;
-  if (eighths === 8) return `${whole + 1}`;
   return `${whole === 0 ? '' : whole}${FRAC[eighths]}`;
 }
 
-// feet-inches label "96″ (8′-0″)"
+// feet-inches label `96″ (8′-0″)`. Rounds to the printed eighth BEFORE taking
+// out the feet: 96 in is held as 95.99999999999999 after the mm round trip, and
+// flooring that printed 7′-12″.
 export function ftInLabel(inches) {
-  const ft = Math.floor(inches / 12), rem = inches - ft * 12;
-  return `${inFrac(inches)}″ (${ft}′-${inFrac(rem)}″)`;
+  const total = Math.round(inches * 8) / 8;
+  const ft = Math.floor(total / 12);
+  return `${inFrac(total)}″ (${ft}′-${inFrac(total - ft * 12)}″)`;
 }
 
 // lumber fill/stroke by nominal (§1, §9)
@@ -124,6 +126,24 @@ export function bayGapsMM(members) {
 // Stud left-edge layout positions (inches) for the procedure "mark layout" line.
 export function studLayoutIn(members) {
   return bayStuds(members).map(m => inFrac(m.x_mm / IN_TO_MM));
+}
+
+// The rough opening (mm, panel-local), measured from the framing around it:
+// clear width between the members at its sides, top at the header underside,
+// bottom at the sill (or the floor, for a door). null on a plain wall.
+export function openingOf(members) {
+  const header = members.find(m => m.role === 'header');
+  if (!header) return null;
+  const jacks = members.filter(m => m.role === 'jack');
+  const sides = (jacks.length ? jacks : members.filter(m => m.role === 'stud'))
+    .slice().sort((a, b) => a.x_mm - b.x_mm);
+  const sill = members.find(m => m.role === 'sill');
+  const left = sides[0], right = sides[sides.length - 1];
+  return {
+    x0: left.x_mm + left.w_mm, x1: right.x_mm,
+    z0: sill ? sill.z_mm + sill.h_mm : 0, z1: header.z_mm,
+    hasSill: !!sill,
+  };
 }
 
 // ---- glyph: member-rect elevation scaled into a box (§4 tiles, legend) -----

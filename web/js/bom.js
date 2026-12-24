@@ -153,6 +153,9 @@ const PART_LABEL = {
   sill: 'Sill', subheader: 'Subheader', sill_block: 'Sill block',
   header: 'Header', sheathing: 'OSB sheathing',
 };
+// Upright pieces are cut to their height. member.length_mm is the longer side,
+// which is the 1½″ thickness when a cripple is shorter than that.
+const UPRIGHT = new Set(['stud', 'king', 'jack', 'top_cripple', 'lower_cripple']);
 const inRound = mm => Math.round(mm / IN_TO_MM);
 
 // Framing cut list grouped by {part, nominal, length}. Framing-aware DISPLAY
@@ -169,7 +172,7 @@ export function cutListGrouped(entities) {
       // Cut length via the shared fractional formatter (nearest 1/8") — never
       // whole-inch rounding (an 81.5" jack must print 81½", not 82). Group by the
       // normalized fractional label so equal cut lengths stack into one row.
-      else { const Lin = m.length_mm / IN_TO_MM; lengthLabel = `${inFrac(Lin)}″`; sortLen = Lin; }
+      else { const Lin = (UPRIGHT.has(m.role) ? m.h_mm : m.length_mm) / IN_TO_MM; lengthLabel = `${inFrac(Lin)}″`; sortLen = Lin; }
       const key = `${part}|${m.nominal}|${lengthLabel}`;
       const cur = map.get(key) || { part, nominal: m.nominal, lengthLabel, qty: 0, sortLen };
       cur.qty += (m.plies || 1);
