@@ -1,46 +1,49 @@
 {
   "_license": "Authored card content for the OSE standard wall panel. CC BY-SA 4.0 · Iconic CAD / Open Source Ecology.",
-  "_note": "Authored half of the fab card. {tokens} are filled per-instance from numbers(mod); geometry/counts come from the model, never from this file.",
+  "_note": "Authored half of the fab card. {tokens} are filled per panel from numbers(mod) in render_fab.js; geometry and counts come from the model, never from this file. \"if\" lists conditions a panel must meet for the line to print (exterior, interior, jacks, sill, top_cripples, double_top_plate).",
   "archetype": "standard",
-  "title": "STANDARD WALL PANEL",
+  "title": "WALL PANEL",
   "materials_nonlumber": [
-    { "qty": "1", "text": "house wrap, 9′ × {wrap_width}″" },
-    { "qty": "{bay_count}", "text": "R-19 insulation batt, {oc}″ O.C. × {stud_len}″" },
-    { "qty": "1", "text": "sill gasket, 5½″ × ~{gasket_len}″" },
-    { "qty": "—", "text": "3-⅛″ & 2½″ T25 screws · housewrap staples" }
+    { "qty": "—", "text": "3-⅛″ T25 screws" },
+    { "qty": "—", "text": "2½″ T25 screws", "if": ["exterior"] },
+    { "qty": "1", "text": "house wrap, {wrap_size}", "if": ["exterior"] },
+    { "qty": "—", "text": "house wrap staples", "if": ["exterior"] },
+    { "qty": "{batt_count}", "text": "R-19 insulation batt, {oc}″ O.C. × {stud_len}″", "if": ["exterior"] },
+    { "qty": "1", "text": "sill gasket, 5½″ × ~{gasket_len}″", "if": ["exterior"] }
   ],
   "tools": [
-    "Cordless drill", "T25 Torx bit", "¾″ paddle bit", "framing square",
-    "tape", "hammer stapler", "housewrap scissors", "insulation knife"
+    "saw", "cordless drill", "T25 Torx bit", "½″, ¼″ and 1″ drill bits", "framing square", "tape",
+    { "text": "¾″ paddle bit", "if": ["exterior"] },
+    { "text": "hammer stapler", "if": ["exterior"] },
+    { "text": "house wrap scissors", "if": ["exterior"] },
+    { "text": "insulation knife", "if": ["exterior"] }
   ],
   "procedure": [
-    { "text": "Cut {stud_count} studs to {stud_len}″ (= {height}″ − {plate_count}×1½ plates)." },
-    { "text": "Mark stud layout on the bottom and top plates: {layout}″." },
-    { "text": "Screw studs through the bottom and first top plate (3-⅛″ T25) → frame." },
-    { "text": "Drill interconnect holes in side studs —", "note": "[OSE] 24″ from each end + ctr; L Ø½″, R Ø¼″; 1″ ctr pin." },
-    { "text": "Staple house wrap; 18″ bottom / 6″ top overhang." },
-    { "text": "Fasten OSB, ¾″ down from panel top." },
-    { "text": "Flip; install R-19 batts between studs." },
-    { "text": "Apply sill gasket to bottom plate." }
+    { "text": "Cut {stud_count} studs to {stud_len}″ (= {height}″ − {plate_count} plates × 1½″). Cut the plates to {width}″." },
+    { "text": "Mark the left edge of each stud on the {stud_plates}: {layout}″ from the left end." },
+    { "text": "Screw through the {stud_plates} into each stud (3-⅛″ T25)." },
+    { "text": "Fasten the second top plate on top of the first.", "if": ["double_top_plate"] },
+    { "text": "Drill the bolt holes in both side studs: 24″ from each end and at the center. Left stud ½″, right stud ¼″. Drill the 1″ centering-pin hole 3″ above center." },
+    { "text": "Staple house wrap; 18″ bottom / 6″ top overhang.", "if": ["exterior"] },
+    { "text": "Fasten OSB, ¾″ down from panel top.", "if": ["exterior"] },
+    { "text": "Flip the panel. Fit R-19 batts between the studs.", "if": ["exterior"] },
+    { "text": "Apply sill gasket to the bottom plate.", "if": ["exterior"] }
   ],
   "hole_pattern": {
-    "label": "SIDE-STUD INTERCONNECT DRILL",
-    "fence": "OSE TEMPLATE — not in model geometry",
+    "label": "BOLT HOLES IN SIDE STUDS",
     "ends_in": 24,
-    "center_pin_in": 1,
     "notes": [
-      "Left stud Ø½″ (bolt slips) · Right stud Ø¼″ (bolt bites)",
-      "1″ centering-pin hole, 3″ above center · 3× ½″ lag bolts at seam"
+      "Left stud ½″ hole (bolt slips). Right stud ¼″ hole (bolt bites).",
+      "1″ centering-pin hole, 3″ above center. Join panels with 3 lag bolts, ½″."
     ]
   },
   "qc": [
-    "square (diagonals)",
-    "{width}″×{height}″",
-    "studs @ {oc}″ O.C."
+    "Square: both diagonals measure the same",
+    "Size: {width}″ × {height}″",
+    "Studs at {oc}″ O.C."
   ],
   "salient": [
-    "Clear bays {first_bay}″; last bay {last_bay}″ — end stud sits flush at the {width}″ edge.",
-    "Authored top-plate stack: {top_plate_count} plate(s); exterior panels use two and interior panels use one.",
-    "Plain panel has no edge blocking; adjacent panels meet at a doubled stud, lag-bolted (see interconnect)."
+    "The last bay is {last_bay}″ because the end stud sits flush with the panel edge.",
+    "Side by side, two panels meet at a doubled stud. Bolt them together there."
   ]
 }

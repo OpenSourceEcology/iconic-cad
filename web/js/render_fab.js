@@ -12,46 +12,68 @@
 // by the build-summary packet (render_summary.js).
 // =====================================================
 import { enumerateMembers } from './members.js';
-import { IN_TO_MM, STUD_THICK } from './constants.js';
+import { IN_TO_MM, STUD_THICK, LUMBER_DEPTH } from './constants.js';
 import { doc } from './state.js';
 import { cutListGrouped } from './bom.js';
 import { shellEnclosed } from './export_gate.js';
 import {
-  esc, f2, inFrac, ftInLabel, lumberStyle, SHEATH_DEFS, SHEET_CSS,
-  panelHeightMM, bayFaces, studLayoutIn, designIdFor, archetypeOf,
+  esc, f2, inFrac, ftInLabel, lumberStyle, SHEATH_DEFS,
+  panelHeightMM, bayFaces, studLayoutIn, openingOf, designIdFor, archetypeOf,
 } from './designs.js';
+import { textWidth, wrapText } from './text_metrics.js';
 
 const G = '#0f8a57'; // dimension green (§9)
+const INK = '#14110c', SUB = '#4d483f', HEAD = '#5f594d', ACCENT = '#9a4f0f', RULE = '#cfc8ba';
 
 // ---- instance numbers feeding the authored template tokens ----------------
-function ocOf(mod) {
-  return mod.stud_spacing_mm / IN_TO_MM;
-}
+const toIn = mm => mm / IN_TO_MM;
+const fr = mm => inFrac(toIn(mm));
+const byX = (a, b) => a.x_mm - b.x_mm;
+const andList = xs => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs.join(''));
+const xList = ms => andList(ms.slice().sort(byX).map(m => fr(m.x_mm)));
 
-function numbers(mod) {
-  const members = enumerateMembers(mod);
+function numbers(mod, members = enumerateMembers(mod)) {
+  const role = r => members.filter(m => m.role === r);
   const W = mod.width_mm, H = panelHeightMM(members);
-  const widthIn = W / IN_TO_MM, heightIn = H / IN_TO_MM;
-  const fullHeight = members.find(m => m.role === 'stud') || members.find(m => m.role === 'king');
-  const studLenIn = fullHeight ? fullHeight.h_mm / IN_TO_MM : 0;
-  const studCount = members.filter(m => m.role === 'stud').length;
-  const gaps = bayFaces(members).map(b => b.gap / IN_TO_MM);
-  const oc = ocOf(mod);
-  return {
+  const widthIn = toIn(W), heightIn = toIn(H);
+  const fullHeight = role('king')[0] || role('stud')[0];
+  const gaps = bayFaces(members).map(b => b.gap);
+  const wrapWidth = inFrac(widthIn + 12.75);
+  const nums = {
     width: inFrac(widthIn),
     height: inFrac(heightIn),
-    stud_len: inFrac(studLenIn),
-    stud_count: String(studCount),
+    stud_len: fullHeight ? fr(fullHeight.h_mm) : '0',
+    stud_count: String(role('stud').length),
     plate_count: String(1 + mod.top_plate_count),
-    top_plate_count: String(mod.top_plate_count),
-    bay_count: String(gaps.length),
-    oc: oc ? String(oc) : 'single',
-    layout: studLayoutIn(members).join(', '),
-    first_bay: gaps.length ? inFrac(gaps[0]) : '—',
-    last_bay: gaps.length ? inFrac(gaps[gaps.length - 1]) : '—',
-    wrap_width: inFrac(widthIn + 12.75),
+    // which plates the studs are fastened to while the frame lies flat
+    stud_plates: mod.top_plate_count > 1 ? 'bottom plate and first top plate' : 'bottom plate and top plate',
+    // a gap no wider than a stud between two studs takes no batt
+    batt_count: String(gaps.filter(g => g > STUD_THICK).length),
+    oc: inFrac(toIn(mod.stud_spacing_mm)),
+    layout: andList(studLayoutIn(members)),
+    last_bay: gaps.length ? fr(gaps[gaps.length - 1]) : '—',
+    // The 9′ roll length in the OSE template is for the 8′ panel.
+    wrap_size: Math.round(heightIn) === 96 ? `9′ × ${wrapWidth}″` : `${wrapWidth}″ wide`,
     gasket_len: String(Math.round(widthIn * 2 + 9)),
   };
+  const ro = openingOf(members);
+  if (ro) {
+    const header = role('header')[0], sideStuds = role('jack').length ? role('jack') : role('stud');
+    const topCripples = role('top_cripple'), lowCripples = role('lower_cripple');
+    const plate = role('bottom_plate')[0];
+    Object.assign(nums, {
+      ro_w: fr(ro.x1 - ro.x0), ro_h: fr(ro.z1 - ro.z0), ro_x: fr(ro.x0),
+      header_bottom: fr(ro.z1), sill_h: fr(ro.z0),
+      header_plies: String(header.plies), header_nominal: header.nominal, header_len: fr(header.w_mm),
+      king_layout: xList(role('king')), side_layout: xList(sideStuds), side_len: fr(sideStuds[0].h_mm),
+      cripple_layout: xList(topCripples), cripple_count: String(topCripples.length),
+      cripple_len: topCripples.length ? fr(topCripples[0].h_mm) : '0',
+      low_cripple_count: String(lowCripples.length),
+      low_cripple_len: lowCripples.length ? fr(lowCripples[0].h_mm) : '0',
+      plate_piece: fr(plate.w_mm),
+    });
+  }
+  return nums;
 }
 
 const fill = (str, nums) => String(str).replace(/\{(\w+)\}/g, (_, k) => (k in nums ? nums[k] : `{${k}}`));
@@ -74,273 +96,392 @@ function templateFor(templates, mod) {
   return t || (templates && templates.standard) || {};
 }
 
+// A template line is a string or an object; `if` lists conditions that must all
+// hold for this panel. They are read off the member list, so a card never asks
+// for a part the panel does not have.
+function conditions(members) {
+  const has = r => members.some(m => m.role === r);
+  const exterior = has('sheathing');
+  return {
+    exterior, interior: !exterior,
+    jacks: has('jack'), sill: has('sill'),
+    top_cripples: has('top_cripple'),
+    double_top_plate: members.filter(m => m.role === 'top_plate').length > 1,
+  };
+}
+function linesFor(list, members, nums) {
+  const c = conditions(members);
+  return (list || [])
+    .map(it => (typeof it === 'string' ? { text: it } : it))
+    .filter(it => (it.if || []).every(k => c[k]))
+    .map(it => ({ ...it, text: fill(it.text, nums), ...(it.qty === undefined ? {} : { qty: fill(it.qty, nums) }) }));
+}
+
 // Authored non-lumber materials for one instance, tokens filled. Used by the
 // build-summary pick list to tally non-lumber across all placed instances.
 export function instanceMaterials(templates, mod) {
-  const tpl = templateFor(templates, mod);
-  const nums = numbers(mod);
-  return (tpl.materials_nonlumber || []).map(it => ({ qty: fill(it.qty, nums), text: fill(it.text, nums) }));
+  const members = enumerateMembers(mod);
+  return linesFor(templateFor(templates, mod).materials_nonlumber, members, numbers(mod, members))
+    .map(({ qty, text }) => ({ qty, text }));
+}
+
+// Whole sheets for the exterior face, 48″ wide plus the remainder (OSE Wall
+// Module Specification, width policy). The opening is cut out of the sheets on
+// install (docs/aperture_framing_reference.md), so the strips the 3D model
+// draws around an opening are not pieces to cut.
+function sheathingRows(members) {
+  const osb = members.filter(m => m.role === 'sheathing');
+  if (!osb.length) return [];
+  const w = toIn(Math.max(...osb.map(m => m.x_mm + m.w_mm)) - Math.min(...osb.map(m => m.x_mm)));
+  const h = inFrac(toIn(panelHeightMM(osb)));
+  const full = Math.floor(w / 48 + 1e-6), rest = w - full * 48;
+  const row = (qty, width) => ({ qty, part: 'OSB sheathing', nominal: '7/16″', lengthLabel: `${inFrac(width)}×${h}″` });
+  return [...(full ? [row(full, 48)] : []), ...(rest > 0.01 ? [row(1, rest)] : [])];
+}
+
+// Things a builder must know before cutting: a header that does not fit under
+// the top plate, or cripples too short to be a real piece.
+function fitWarnings(members) {
+  const header = members.find(m => m.role === 'header');
+  if (!header) return [];
+  const space = Math.min(...members.filter(m => m.role === 'top_plate').map(m => m.z_mm)) - header.z_mm;
+  const over = header.h_mm - space;
+  if (over > 0.1) {
+    return [`Do not cut this panel. The header is ${fr(header.h_mm)}″ tall and the space for it is ${fr(space)}″.`];
+  }
+  const cripple = members.find(m => m.role === 'top_cripple');
+  if (cripple && cripple.h_mm < STUD_THICK) {
+    return [`Ask the crew lead before you cut. The cripples above the header are only ${fr(cripple.h_mm)}″ long.`];
+  }
+  return [];
 }
 
 // =====================================================
-// DIMENSION PRIMITIVES — green, tick-slash, witness lines (all OUTSIDE panel)
+// DRAWING PRIMITIVES
 // =====================================================
-function slash(p, x, y) {
-  p.push(`<line x1="${f2(x - 3)}" y1="${f2(y + 3)}" x2="${f2(x + 3)}" y2="${f2(y - 3)}" stroke="${G}" stroke-width=".9"/>`);
+// Every text carries its own size, colour and font, so nothing depends on a
+// stylesheet and the layout can be measured from the SVG alone.
+function text(p, x, y, str, o = {}) {
+  const a = [`x="${f2(x)}" y="${f2(y)}"`, `font-size="${o.size || 12}"`, `fill="${o.fill || INK}"`];
+  if (o.anchor) a.push(`text-anchor="${o.anchor}"`);
+  if (o.bold) a.push('font-weight="700"');
+  if (o.spacing) a.push(`letter-spacing="${o.spacing}"`);
+  if (o.rotate) a.push(`transform="rotate(${o.rotate} ${f2(x)} ${f2(y)})"`);
+  p.push(`<text ${a.join(' ')}>${esc(str)}</text>`);
 }
+function line(p, x1, y1, x2, y2, stroke, width) {
+  p.push(`<line x1="${f2(x1)}" y1="${f2(y1)}" x2="${f2(x2)}" y2="${f2(y2)}" stroke="${stroke}" stroke-width="${width}"/>`);
+}
+// Dimensions: green, tick-slash, witness lines.
+const DIM = { size: 12, fill: G };
+const slash = (p, x, y) => line(p, x - 3, y + 3, x + 3, y - 3, G, 0.9);
 function dimV(p, x, ya, yb, label) {
-  p.push(`<line x1="${f2(x)}" y1="${f2(ya)}" x2="${f2(x)}" y2="${f2(yb)}" stroke="${G}" stroke-width=".8"/>`);
+  line(p, x, ya, x, yb, G, 0.8);
   slash(p, x, ya); slash(p, x, yb);
-  const my = (ya + yb) / 2;
-  p.push(`<text x="${f2(x - 5)}" y="${f2(my)}" transform="rotate(-90 ${f2(x - 5)} ${f2(my)})" fill="${G}" font-size="9.5" text-anchor="middle" class="bsmono">${esc(label)}</text>`);
+  if (label) text(p, x - 5, (ya + yb) / 2, label, { ...DIM, anchor: 'middle', rotate: -90 });
 }
 function dimH(p, y, xa, xb, label) {
-  p.push(`<line x1="${f2(xa)}" y1="${f2(y)}" x2="${f2(xb)}" y2="${f2(y)}" stroke="${G}" stroke-width=".8"/>`);
+  line(p, xa, y, xb, y, G, 0.8);
   slash(p, xa, y); slash(p, xb, y);
-  p.push(`<text x="${f2((xa + xb) / 2)}" y="${f2(y - 4)}" fill="${G}" font-size="9.5" text-anchor="middle" class="bsmono">${esc(label)}</text>`);
+  // Over the line, or under it when the span is too short to hold the number.
+  const fits = textWidth(label, DIM.size) < xb - xa;
+  text(p, (xa + xb) / 2, y + (fits ? -5 : 14), label, { ...DIM, anchor: 'middle' });
 }
-function witnessV(p, x, y1, y2) { p.push(`<line x1="${f2(x)}" y1="${f2(y1)}" x2="${f2(x)}" y2="${f2(y2)}" stroke="${G}" stroke-width=".5"/>`); }
-function witnessH(p, y, x1, x2) { p.push(`<line x1="${f2(x1)}" y1="${f2(y)}" x2="${f2(x2)}" y2="${f2(y)}" stroke="${G}" stroke-width=".5"/>`); }
+const witness = (p, x1, y1, x2, y2) => line(p, x1, y1, x2, y2, G, 0.5);
 
-// naive word-wrap to ~maxChars per line
-function wrap(str, maxChars) {
-  const words = String(str).split(/\s+/), lines = []; let cur = '';
-  for (const w of words) {
-    if (cur && (cur + ' ' + w).length > maxChars) { lines.push(cur); cur = w; }
-    else cur = cur ? cur + ' ' + w : w;
-  }
-  if (cur) lines.push(cur);
-  return lines;
+const TYPE_TITLE = { double_door: 'DOUBLE DOOR WALL PANEL', sliding: 'SLIDING DOOR WALL PANEL', garage: 'GARAGE DOOR WALL PANEL' };
+
+// ---- framing-sheet dimensions, chosen by name ------------------------------
+// `<member id>.length`, `<stud id>.offset`, `wall.width`, `wall.height`. The
+// value is measured from the member that gets drawn. null: no such feature.
+function namedDimension(key, members, names, W, H) {
+  if (key === 'wall.width') return { side: 'below', a: 0, b: W, value: W, wall: true };
+  if (key === 'wall.height') return { side: 'left', a: 0, b: H, value: H, wall: true };
+  const cut = key.lastIndexOf('.');
+  const m = members[names.indexOf(key.slice(0, cut))], what = key.slice(cut + 1);
+  if (!m) return null;
+  if (what === 'offset' && m.role === 'stud') return { side: 'below', a: 0, b: m.x_mm, value: m.x_mm };
+  if (what !== 'length') return null;
+  if (m.role === 'stud') return { side: 'stud', m, a: m.z_mm, b: m.z_mm + m.h_mm, value: m.h_mm };
+  return { side: m.role === 'top_plate' ? 'above' : 'below', a: m.x_mm, b: m.x_mm + m.w_mm, value: m.w_mm };
 }
 
 // =====================================================
 // THE CARD
 // =====================================================
-// opts: { label (instance tag e.g. "A-1"), templates (loaded map), owner }
+// opts: { label (instance tag e.g. "A-1"), templates (loaded map), framing }
+//
+// framing: draw the lumber frame alone, for a package that covers nothing else
+// (ichl_wall/sheet.mjs). { id, title, template, names, dimensions } — names[i]
+// is the id of framing member i, dimensions the named features to draw. No
+// sheathing and no print date, so the same input always gives the same sheet.
 export function cardSVG(entity, opts = {}) {
   const mod = entity.mod;
-  const members = enumerateMembers(mod);
+  const framing = opts.framing || null;
+  const members = enumerateMembers(mod).filter(m => !(framing && m.role === 'sheathing'));
+  const lumber = members.filter(m => m.role !== 'sheathing');
+  const skinned = lumber.length < members.length;
   const isInt = !!mod.interior;
   const studNom = isInt ? '2x4' : '2x6';
-  const nums = numbers(mod);
-  const tpl = templateFor(opts.templates, mod);
+  const nums = numbers(mod, members);
+  const tpl = framing ? framing.template : templateFor(opts.templates, mod);
+  const ro = openingOf(members);
+  const steps = linesFor(tpl.procedure, members, nums);
+  const materials = linesFor(tpl.materials_nonlumber, members, nums);
+  const tools = linesFor(tpl.tools, members, nums).map(t => t.text);
+  const checks = linesFor(tpl.qc, members, nums);
+  const notes = linesFor(tpl.salient, members, nums);
 
   const W = mod.width_mm, H = panelHeightMM(members);
   const PT = STUD_THICK;
-  const topPlates = members.filter(m => m.role === 'top_plate');
-  const topPlateBottom = Math.min(...topPlates.map(m => m.z_mm));
-  const topPlateStackH = H - topPlateBottom;
+  const topPlateBottom = Math.min(...members.filter(m => m.role === 'top_plate').map(m => m.z_mm));
 
   const SVW = 850, SVH = 1040;
   const p = [];
   p.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SVW} ${SVH}" font-family="'Helvetica Neue',Arial,sans-serif">`);
-  p.push(`<defs>${SHEATH_DEFS}<style>${SHEET_CSS}` +
-    `.dl{stroke:${G};stroke-width:.8}.wl{stroke:${G};stroke-width:.6}.dim{fill:${G}}</style></defs>`);
+  if (skinned) p.push(`<defs>${SHEATH_DEFS}</defs>`);
   p.push(`<rect x="0" y="0" width="${SVW}" height="${SVH}" fill="#ffffff"/>`);
-  p.push(`<rect x="12" y="12" width="826" height="1016" fill="none" stroke="#d8d2c6" stroke-width="1"/>`);
+  p.push(`<rect x="12" y="12" width="826" height="1016" fill="none" stroke="${RULE}" stroke-width="1"/>`);
 
   // ---- HEADER ----
-  p.push(`<rect x="12" y="12" width="826" height="60" fill="#faf8f4"/>`);
-  p.push(`<line x1="12" y1="72" x2="838" y2="72" stroke="#1a1a1a" stroke-width="2"/>`);
-  const title = tpl.title || (isInt ? 'INTERIOR WALL PANEL' : 'WALL PANEL');
-  p.push(`<text x="40" y="46" class="ink" font-size="18" font-weight="700" letter-spacing=".5">${esc(title)}</text>`);
-  p.push(`<text x="40" y="62" class="sub bsmono" font-size="11">${esc(nums.width)}″ × ${esc(nums.height)}″ · ${studNom} @ ${esc(nums.oc)}${nums.oc === 'single' ? '' : '″ O.C.'}</text>`);
-  const did = designIdFor(mod);
-  p.push(`<text x="810" y="40" class="ink" font-size="14" font-weight="700" text-anchor="end">${esc(did)}${opts.label ? ` · ${esc(opts.label)}` : ''}</text>`);
-  p.push(`<text x="810" y="60" class="faint bsmono" font-size="9" text-anchor="end">FreeCAD / video: links TBD</text>`);
+  p.push('<rect x="12" y="12" width="826" height="60" fill="#faf8f4"/>');
+  line(p, 12, 72, 838, 72, '#1a1a1a', 2);
+  const typeTitle = (ro && TYPE_TITLE[mod.aperture.type]) || tpl.title || 'WALL PANEL';
+  text(p, 40, 42, framing ? framing.title : (isInt ? `INTERIOR ${typeTitle}` : typeTitle), { size: 18, bold: true, spacing: 0.5 });
+  const swing = mod.aperture && mod.aperture.swing ? ` · opens ${mod.aperture.swing}` : '';
+  text(p, 40, 61, `${nums.width}″ × ${nums.height}″ · ${studNom} @ ${nums.oc}″ O.C.${swing}`, { size: 12, fill: SUB });
+  text(p, 815, 48, framing ? framing.id : `${designIdFor(mod)}${opts.label && opts.label !== designIdFor(mod) ? ` · ${opts.label}` : ''}`, { size: 15, bold: true, anchor: 'end' });
+
+  const LX = 40, LXE = 465, RX = 500, RXE = 815;
+  const section = (x, xe, y, label) => {
+    text(p, x, y, label, { size: 12, fill: HEAD, bold: true, spacing: 1.2 });
+    line(p, x, y + 8, xe, y + 8, RULE, 0.8);
+  };
 
   // ===================== LEFT — ELEVATION =====================
-  p.push(`<text x="40" y="96" class="sec">ELEVATION · INTERIOR FACE <tspan class="faint" font-size="8" letter-spacing="0"> — derived from model</tspan></text>`);
-  p.push(`<line x1="40" y1="104" x2="465" y2="104" stroke="#d8d2c6" stroke-width=".8"/>`);
+  section(LX, LXE, 96, skinned ? 'ELEVATION · INTERIOR FACE' : 'ELEVATION');
 
-  const ELEV_TOP = 122, ELEV_H = 430, PANEL_X = 178;
-  const scale = ELEV_H / H;
-  const dW = W * scale, dH = ELEV_H;
-  const px = x => PANEL_X + x * scale;
-  const py = z => ELEV_TOP + (H - z) * scale;
-  const drawBot = ELEV_TOP + dH;
+  // Named dimensions, sorted so a longer one sits outside a shorter one.
+  const chosen = (framing ? framing.dimensions : []).map(key => ({ key, dim: namedDimension(key, members, framing.names, W, H) }));
+  const on = side => chosen.filter(c => c.dim && c.dim.side === side).sort((a, b) => a.dim.value - b.dim.value);
+  const ROW = 26;
+  const elevTop = 130 + on('above').length * ROW;
 
-  // framing members (skip OSB; shown as ext strip)
-  for (const m of members) {
-    if (m.role === 'sheathing') continue;
-    p.push(`<rect x="${f2(px(m.x_mm))}" y="${f2(py(m.z_mm + m.h_mm))}" width="${f2(m.w_mm * scale)}" height="${f2(m.h_mm * scale)}" ${lumberStyle(m.nominal)}/>`);
+  // The panel fits a fixed box: 400 high, and never wider than the column
+  // leaves after the dimension lines on both sides.
+  const BOX_X = 116, BOX_W = 278;
+  const scale = Math.min(400 / H, BOX_W / W);
+  const panelX = BOX_X + (BOX_W - W * scale) / 2;
+  const px = x => panelX + x * scale;
+  const py = z => elevTop + (H - z) * scale;
+  const drawBot = py(0);
+
+  lumber.forEach((m, i) => {
+    const id = framing ? ` data-member="${esc(framing.names[i])}"` : '';
+    p.push(`<rect${id} data-role="${m.role}" x="${f2(px(m.x_mm))}" y="${f2(py(m.z_mm + m.h_mm))}" width="${f2(m.w_mm * scale)}" height="${f2(m.h_mm * scale)}" ${lumberStyle(m.nominal)}/>`);
+  });
+  if (skinned) {
+    p.push(`<rect data-role="sheathing" x="${f2(px(W) + 5)}" y="${f2(elevTop)}" width="8" height="${f2(H * scale)}" fill="url(#bs-sheath)" stroke="#c2b594" stroke-width=".6"/>`);
   }
-  // OSB exterior strip
-  if (!isInt) {
-    const sx = px(W) + 5, sw = 8;
-    p.push(`<rect x="${f2(sx)}" y="${f2(ELEV_TOP)}" width="${sw}" height="${f2(dH)}" fill="url(#bs-sheath)" stroke="#c2b594" stroke-width=".6"/>`);
-    p.push(`<text x="${f2(sx + sw + 2)}" y="${f2(ELEV_TOP + 8)}" class="sub bsmono" font-size="8">7/16″ OSB</text>`);
+
+  // ---- heights, left of the panel ----
+  const inner = px(0) - 26, outer = px(0) - 54;
+  if (!framing) {
+    for (const z of [PT, topPlateBottom]) witness(p, inner, py(z), px(0) - 2, py(z));
+    for (const z of [0, H]) witness(p, outer, py(z), px(0) - 2, py(z));
+    dimV(p, inner, py(0), py(PT));
+    dimV(p, inner, py(PT), py(topPlateBottom), `${nums.stud_len}″ ${ro ? 'king stud' : 'stud'}`);
+    dimV(p, inner, py(topPlateBottom), py(H));
+    // Plate thicknesses are too short to write along: outside the witness lines.
+    text(p, inner, py(H) - 6, `${fr(H - topPlateBottom)}″`, { ...DIM, anchor: 'middle' });
+    text(p, inner, py(0) + 14, `${fr(PT)}″`, { ...DIM, anchor: 'middle' });
+    dimV(p, outer, py(0), py(H), ftInLabel(toIn(H)));
   }
 
-  // ---- LEFT HEIGHT CHAIN (outside, left of panel) ----
-  const cx1 = PANEL_X - 24, cx2 = PANEL_X - 52;
-  for (const z of [0, PT, topPlateBottom, H]) witnessH(p, py(z), px(0), cx1);
-  dimV(p, cx1, py(0), py(PT), `${inFrac(PT / IN_TO_MM)}″`);
-  dimV(p, cx1, py(PT), py(topPlateBottom), `${nums.stud_len}″ stud`);
-  dimV(p, cx1, py(topPlateBottom), py(H), `${inFrac(topPlateStackH / IN_TO_MM)}″ top stack`);
-  witnessH(p, py(0), cx2, cx1); witnessH(p, py(H), cx2, cx1);
-  dimV(p, cx2, py(0), py(H), ftInLabel(H / IN_TO_MM));
-
-  // stud-length callout: short leader off the panel, text right-anchored to the
-  // column edge so it never crosses the divider into the right column.
-  const calloutEnd = 470, cy = (py(PT) + py(topPlateBottom)) / 2;
-  const lead0 = px(W) + (isInt ? 3 : 13);
-  p.push(`<line x1="${f2(lead0)}" y1="${f2(cy)}" x2="${f2(lead0 + 14)}" y2="${f2(cy)}" stroke="#b5651d" stroke-width=".7"/>`);
-  p.push(`<text x="${calloutEnd}" y="${f2(cy - 3)}" class="tpl bsmono" font-size="9" text-anchor="end">stud ${esc(nums.stud_len)}″</text>`);
-  p.push(`<text x="${calloutEnd}" y="${f2(cy + 9)}" class="tpl bsmono" font-size="8" text-anchor="end">= ${esc(nums.height)} − ${esc(nums.plate_count)}×${inFrac(PT / IN_TO_MM)} (plates)</text>`);
-
-  // ---- BOTTOM BAY DIMS (clear gap per bay, witness on stud faces) ----
-  const bays = bayFaces(members);
-  const bayY = drawBot + 30;
-  for (const b of bays) {
-    const xL = px(b.l), xR = px(b.r);
-    witnessV(p, xL, drawBot + 2, bayY + 3);
-    witnessV(p, xR, drawBot + 2, bayY + 3);
-    dimH(p, bayY, xL, xR, `${inFrac(b.gap / IN_TO_MM)}″`);
+  // ---- the opening: size inside it, heights on the right ----
+  if (ro) {
+    const cx = (px(ro.x0) + px(ro.x1)) / 2, cy = (py(ro.z0) + py(ro.z1)) / 2;
+    text(p, cx, cy - 12, 'ROUGH OPENING', { size: 11.5, fill: SUB, bold: true, anchor: 'middle' });
+    text(p, cx, cy + 6, `${nums.ro_w}″ × ${nums.ro_h}″`, { size: 14, bold: true, anchor: 'middle' });
+    text(p, cx, cy + 22, 'width × height', { size: 10.5, fill: SUB, anchor: 'middle' });
+    const right = px(W) + (skinned ? 14 : 2);
+    const near = right + 22, far = ro.hasSill ? near + 28 : near;
+    for (const z of [0, ro.z1]) witness(p, right, py(z), far, py(z));
+    if (ro.hasSill) {
+      witness(p, right, py(ro.z0), near, py(ro.z0));
+      dimV(p, near, py(0), py(ro.z0), `${nums.sill_h}″ sill`);
+      dimV(p, near, py(ro.z0), py(ro.z1), `${nums.ro_h}″ opening`);
+    }
+    dimV(p, far, py(0), py(ro.z1), `${nums.header_bottom}″ to bottom of header`);
   }
-  // overall width
-  const widthY = drawBot + 58;
-  witnessV(p, px(0), drawBot + 2, widthY + 3);
-  witnessV(p, px(W), drawBot + 2, widthY + 3);
-  dimH(p, widthY, px(0), px(W), ftInLabel(W / IN_TO_MM));
+
+  // ---- widths, below the panel: bays, or the opening and its offsets ----
+  let y = drawBot + 30;
+  const spans = ro ? [[0, ro.x0], [ro.x0, ro.x1], [ro.x1, W]] : bayFaces(members).map(b => [b.l, b.r]);
+  for (const x of new Set(spans.flat())) witness(p, px(x), drawBot + 2, px(x), y + 3);
+  for (const [a, b] of spans) dimH(p, y, px(a), px(b), `${fr(b - a)}″`);
+  if (!framing) {
+    y += 28;
+    for (const x of [0, W]) witness(p, px(x), drawBot + 2, px(x), y + 3);
+    dimH(p, y, px(0), px(W), ftInLabel(toIn(W)));
+  }
+
+  // ---- the named dimensions of a framing sheet ----
+  const feature = (key, dim, draw) => {
+    p.push(`<g data-feature="${esc(key)}"${dim ? ` data-value-in="${Number(toIn(dim.value).toFixed(6))}"` : ''}>`);
+    draw(dim && (dim.wall ? ftInLabel(toIn(dim.value)) : `${fr(dim.value)}″`));
+    p.push('</g>');
+  };
+  const across = (dim, yy, label, panelEdge) => {
+    for (const x of new Set([dim.a, dim.b])) witness(p, px(x), panelEdge, px(x), yy);
+    // Too narrow to write over (a stud at 0″): the value goes to its right.
+    const narrow = textWidth(label, DIM.size, DIM) > (dim.b - dim.a) * scale;
+    if (!narrow) return dimH(p, yy, px(dim.a), px(dim.b), label);
+    slash(p, px(dim.a), yy); slash(p, px(dim.b), yy);
+    line(p, px(dim.a), yy, px(dim.b), yy, G, 0.8);
+    text(p, px(dim.b) + 6, yy + 4, label, DIM);
+  };
+  on('above').forEach(({ key, dim }, i) => feature(key, dim, t => across(dim, elevTop - 12 - i * ROW, t, elevTop - 2)));
+  on('left').forEach(({ key, dim }) => feature(key, dim, t => {
+    for (const z of [dim.a, dim.b]) witness(p, inner, py(z), px(0) - 2, py(z));
+    dimV(p, inner, py(dim.a), py(dim.b), t);
+  }));
+  on('stud').forEach(({ key, dim }) => feature(key, dim, t => {
+    // In the clear bay beside the stud; the last stud uses the bay on its left.
+    const last = dim.m.x_mm + dim.m.w_mm > W - 1;
+    const x = last ? px(dim.m.x_mm) - 7 : px(dim.m.x_mm + dim.m.w_mm) + 21;
+    dimV(p, x, py(dim.a), py(dim.b), t);
+  }));
+  for (const { key, dim } of on('below')) {
+    y += ROW;
+    feature(key, dim, t => across(dim, y, t, drawBot + 2));
+  }
+  y += 6;
+  for (const { key } of chosen.filter(c => !c.dim)) {
+    y += 20;
+    feature(key, null, () => text(p, LX, y, `${key}: not on this wall`, { size: 12, fill: ACCENT, bold: true }));
+  }
 
   // legend
-  p.push(`<rect x="40" y="${f2(widthY + 24)}" width="14" height="9" ${lumberStyle(studNom)}/>`);
-  p.push(`<text x="60" y="${f2(widthY + 32)}" class="sub" font-size="9.5">${studNom} framing (studs + plates)</text>`);
-  if (!isInt) {
-    p.push(`<rect x="250" y="${f2(widthY + 24)}" width="14" height="9" fill="url(#bs-sheath)" stroke="#c2b594" stroke-width=".6"/>`);
-    p.push(`<text x="270" y="${f2(widthY + 32)}" class="sub" font-size="9.5">7/16″ OSB sheathing (ext face)</text>`);
-  }
+  y += 16;
+  let lx = LX;
+  const key = (swatch, label) => {
+    p.push(`<rect x="${f2(lx)}" y="${f2(y)}" width="14" height="10" ${swatch}/>`);
+    text(p, lx + 20, y + 9, label, { size: 11, fill: SUB });
+    lx += 20 + textWidth(label, 11) + 20;
+  };
+  key(lumberStyle(studNom), framing ? `${studNom} framing, ${fr(LUMBER_DEPTH[studNom])}″ deep` : `${studNom} framing`);
+  const header = members.find(m => m.role === 'header');
+  if (header && header.nominal !== studNom) key(lumberStyle(header.nominal), `${header.nominal} header`);
+  if (skinned) key('fill="url(#bs-sheath)" stroke="#c2b594" stroke-width=".6"', '7/16″ OSB, exterior face');
+  let ly = y + 32;
 
-  // ---- INTERCONNECT DRILL DETAIL (authored, fenced) ----
-  let ly = widthY + 54;
+  // ---- INTERCONNECT DRILL DETAIL (authored) ----
   if (tpl.hole_pattern) {
     const hp = tpl.hole_pattern;
-    const boxY = ly, boxH = 150;
-    p.push(`<rect x="40" y="${f2(boxY)}" width="425" height="${boxH}" fill="#fcf8f2" stroke="#e3c9a6" stroke-width="1"/>`);
-    p.push(`<text x="52" y="${f2(boxY + 20)}" class="sec" fill="#b5651d">${esc(hp.label || 'INTERCONNECT DRILL')}</text>`);
-    if (hp.fence) {
-      p.push(`<rect x="300" y="${f2(boxY + 9)}" width="158" height="15" fill="#f1e2cd"/>`);
-      p.push(`<text x="379" y="${f2(boxY + 20)}" class="tpl bsmono" font-size="8" text-anchor="middle">${esc(hp.fence)}</text>`);
-    }
-    // a height-independent stud strip with end + center holes (callouts not to scale)
-    const stripX = 60, stripW = 375, stripY = boxY + 68;
-    p.push(`<rect x="${stripX}" y="${f2(stripY)}" width="${stripW}" height="22" ${lumberStyle(studNom)}/>`);
-    p.push(`<text x="${stripX}" y="${f2(stripY - 6)}" class="sub bsmono" font-size="8">TOP END</text>`);
-    p.push(`<text x="${stripX + stripW}" y="${f2(stripY - 6)}" class="sub bsmono" font-size="8" text-anchor="end">BOTTOM END</text>`);
-    const hy = stripY + 11;
-    const holes = [
-      { x: stripX + 56, label: `${hp.ends_in || 24}″` },
-      { x: stripX + stripW / 2, label: 'CTR', pin: true },
-      { x: stripX + stripW - 56, label: `${hp.ends_in || 24}″` },
-    ];
-    for (const h of holes) {
+    const hpNotes = (hp.notes || []).flatMap(n => wrapText(n, 400, 11));
+    const boxH = 92 + hpNotes.length * 15;
+    p.push(`<rect x="${LX}" y="${f2(ly)}" width="${LXE - LX}" height="${boxH}" fill="#fcf8f2" stroke="#e3c9a6" stroke-width="1"/>`);
+    text(p, 52, ly + 19, hp.label, { size: 12, fill: ACCENT, bold: true, spacing: 1.2 });
+    // a stud strip with end + center holes (not to scale)
+    const sx = 60, sw = 385, sy = ly + 54, hy = sy + 10;
+    p.push(`<rect x="${sx}" y="${f2(sy)}" width="${sw}" height="20" ${lumberStyle(studNom)}/>`);
+    text(p, sx, sy - 6, 'TOP', { size: 10.5, fill: SUB });
+    text(p, sx + sw, sy - 6, 'BOTTOM', { size: 10.5, fill: SUB, anchor: 'end' });
+    for (const h of [
+      { x: sx + 66, label: `${hp.ends_in}″ from end` },
+      { x: sx + sw / 2, label: 'center', pin: true },
+      { x: sx + sw - 90, label: `${hp.ends_in}″ from end` },
+    ]) {
       p.push(`<circle cx="${f2(h.x)}" cy="${f2(hy)}" r="4" fill="#fff" stroke="#14110c" stroke-width="1.3"/>`);
-      p.push(`<line x1="${f2(h.x)}" y1="${f2(stripY - 2)}" x2="${f2(h.x)}" y2="${f2(stripY - 22)}" class="dl"/>`);
-      p.push(`<text x="${f2(h.x)}" y="${f2(stripY - 26)}" class="dim bsmono" font-size="8" text-anchor="middle">${esc(h.label)}</text>`);
-      if (h.pin) p.push(`<circle cx="${f2(h.x - 12)}" cy="${f2(hy)}" r="2.3" fill="#b5651d"/>`);
+      line(p, h.x, sy - 2, h.x, sy - 10, G, 0.8);
+      text(p, h.x, sy - 13, h.label, { ...DIM, size: 10.5, anchor: 'middle' });
+      if (h.pin) p.push(`<circle cx="${f2(h.x - 13)}" cy="${f2(hy)}" r="2.6" fill="${ACCENT}"/>`);
     }
-    let ny = stripY + 44;
-    for (const note of (hp.notes || [])) {
-      p.push(`<text x="52" y="${f2(ny)}" class="sub bsmono" font-size="9">${esc(note)}</text>`); ny += 16;
-    }
-    ly = boxY + boxH + 26;
+    hpNotes.forEach((n, i) => text(p, 52, sy + 38 + i * 15, n, { size: 11, fill: SUB }));
+    ly += boxH + 26;
   }
 
-  // ---- NOTES (salient) ----
-  if (tpl.salient && tpl.salient.length) {
-    p.push(`<text x="40" y="${f2(ly)}" class="sec">NOTES</text>`);
-    p.push(`<line x1="40" y1="${f2(ly + 8)}" x2="465" y2="${f2(ly + 8)}" stroke="#d8d2c6" stroke-width=".8"/>`);
-    let ny = ly + 28;
-    for (const s of tpl.salient) {
-      const lines = wrap(fill(s, nums), 64);
-      lines.forEach((ln, i) => {
-        p.push(`<text x="${i ? 52 : 40}" y="${f2(ny)}" class="${i ? 'sub' : 'ink'}" font-size="10.5">${i ? '' : '• '}${esc(ln)}</text>`);
-        ny += 16;
-      });
-      ny += 4;
+  // ---- CHECKS + NOTES (authored) ----
+  if (!tpl.hole_pattern) ly += 16;
+  if (checks.length) {
+    section(LX, LXE, ly, 'CHECK'); ly += 27;
+    for (const c of checks) {
+      p.push(`<rect x="${LX}" y="${f2(ly - 9.5)}" width="10" height="10" fill="none" stroke="${INK}" stroke-width="1"/>`);
+      for (const ln of wrapText(c.text, LXE - LX - 18, 12)) { text(p, LX + 18, ly, ln); ly += 15; }
+      ly += 4;
+    }
+    ly += 14;
+  }
+  if (notes.length) {
+    section(LX, LXE, ly, 'NOTES'); ly += 27;
+    for (const n of notes) {
+      text(p, LX, ly, '•');
+      for (const ln of wrapText(n.text, LXE - LX - 12, 12)) { text(p, LX + 12, ly, ln); ly += 15; }
+      ly += 4;
     }
   }
 
   // divider
-  p.push(`<line x1="478" y1="88" x2="478" y2="1000" stroke="#e6e0d4" stroke-width="1"/>`);
+  line(p, 482, 88, 482, 1000, '#e6e0d4', 1);
 
   // ===================== RIGHT COLUMN =====================
-  const RX = 500, RXE = 810;
-  const secHead = (y, label, derived) => {
-    p.push(`<text x="${RX}" y="${f2(y)}" class="sec">${esc(label)}${derived ? ` <tspan class="faint" font-size="8" letter-spacing="0"> — derived from model</tspan>` : ''}</text>`);
-    p.push(`<line x1="${RX}" y1="${f2(y + 8)}" x2="${RXE}" y2="${f2(y + 8)}" stroke="#d8d2c6" stroke-width=".8"/>`);
-  };
   let ry = 96;
-
-  // CUT LIST (derived)
-  secHead(ry, 'CUT LIST', true); ry += 28;
-  p.push(`<text x="${RX}" y="${f2(ry)}" class="faint bsmono" font-size="9">QTY</text>`);
-  p.push(`<text x="${RX + 40}" y="${f2(ry)}" class="faint bsmono" font-size="9">PART</text>`);
-  p.push(`<text x="730" y="${f2(ry)}" class="faint bsmono" font-size="9">MAT</text>`);
-  p.push(`<text x="${RXE}" y="${f2(ry)}" class="faint bsmono" font-size="9" text-anchor="end">LENGTH</text>`);
-  ry += 6;
-  p.push(`<line x1="${RX}" y1="${f2(ry)}" x2="${RXE}" y2="${f2(ry)}" stroke="#ece7db" stroke-width="1"/>`);
-  ry += 18;
-  for (const row of cutListGrouped([entity])) {
-    p.push(`<text x="${RX}" y="${f2(ry)}" class="ink bsmono" font-size="11">${row.qty}</text>`);
-    p.push(`<text x="${RX + 40}" y="${f2(ry)}" class="ink" font-size="11">${esc(row.part)}</text>`);
-    p.push(`<text x="730" y="${f2(ry)}" class="sub bsmono" font-size="11">${esc(row.nominal === 'OSB' ? '7/16' : row.nominal)}</text>`);
-    p.push(`<text x="${RXE}" y="${f2(ry)}" class="ink bsmono" font-size="11" text-anchor="end">${esc(row.lengthLabel)}</text>`);
-    ry += 22;
+  for (const w of fitWarnings(members)) {
+    const lines = wrapText(w, RXE - RX - 24, 12.5, { bold: true });
+    const h = 16 + lines.length * 16;
+    p.push(`<rect x="${RX}" y="${f2(ry - 12)}" width="${RXE - RX}" height="${h}" fill="#fff3ec" stroke="#b3261e" stroke-width="1.6"/>`);
+    lines.forEach((ln, i) => text(p, RX + 12, ry + 7 + i * 16, ln, { size: 12.5, fill: '#8c1d18', bold: true }));
+    ry += h + 14;
   }
-  ry += 14;
 
-  // MATERIALS · PICK LIST (authored, non-lumber)
-  if (tpl.materials_nonlumber && tpl.materials_nonlumber.length) {
-    secHead(ry, 'MATERIALS · PICK LIST', false); ry += 24;
-    for (const it of tpl.materials_nonlumber) {
-      p.push(`<text x="${RX}" y="${f2(ry)}" class="ink bsmono" font-size="11">${esc(fill(it.qty, nums))}</text>`);
-      p.push(`<text x="${RX + 24}" y="${f2(ry)}" class="ink" font-size="11">${esc(fill(it.text, nums))}</text>`);
-      ry += 20;
+  // CUT LIST (from the member list)
+  section(RX, RXE, ry, 'CUT LIST'); ry += 24;
+  const small = { size: 10.5, fill: SUB };
+  text(p, RX, ry, 'Qty', small);
+  text(p, RX + 40, ry, 'Part', small);
+  text(p, 690, ry, 'Size', small);
+  text(p, RXE, ry, 'Cut to', { ...small, anchor: 'end' });
+  ry += 5;
+  line(p, RX, ry, RXE, ry, RULE, 0.8);
+  ry += 15;
+  for (const row of [...cutListGrouped([entity]).filter(r => r.nominal !== 'OSB'), ...sheathingRows(members)]) {
+    text(p, RX, ry, String(row.qty));
+    text(p, RX + 40, ry, row.part);
+    text(p, 690, ry, row.nominal, { fill: SUB });
+    text(p, RXE, ry, row.lengthLabel, { anchor: 'end' });
+    ry += 17;
+  }
+  ry += 15;
+
+  if (materials.length) {
+    section(RX, RXE, ry, 'OTHER MATERIALS'); ry += 24;
+    for (const it of materials) {
+      text(p, RX, ry, it.qty);
+      for (const ln of wrapText(it.text, RXE - RX - 24, 12)) { text(p, RX + 24, ry, ln); ry += 15; }
+      ry += 2;
     }
-    p.push(`<text x="${RX}" y="${f2(ry)}" class="faint" font-size="9">Non-lumber items from the OSE ${esc(archetypeOf(mod))} panel template.</text>`);
-    ry += 28;
+    ry += 14;
   }
 
-  // TOOLS (authored)
-  if (tpl.tools && tpl.tools.length) {
-    secHead(ry, 'TOOLS', false); ry += 22;
-    for (const ln of wrap(tpl.tools.join(' · '), 56)) {
-      p.push(`<text x="${RX}" y="${f2(ry)}" class="ink" font-size="11">${esc(ln)}</text>`); ry += 18;
-    }
-    p.push(`<text x="${RX}" y="${f2(ry)}" class="faint" font-size="9">(pending: icons from OSE Master Tool / Fastener Lists)</text>`);
-    ry += 26;
+  if (tools.length) {
+    section(RX, RXE, ry, 'TOOLS'); ry += 24;
+    for (const ln of wrapText(tools.join(', '), RXE - RX, 12)) { text(p, RX, ry, ln); ry += 15; }
+    ry += 15;
   }
 
-  // BUILD PROCEDURE (authored, numbered)
-  if (tpl.procedure && tpl.procedure.length) {
-    secHead(ry, 'BUILD PROCEDURE', false); ry += 22;
-    tpl.procedure.forEach((step, i) => {
-      const text = fill(step.text || step, nums);
-      p.push(`<text x="${RX}" y="${f2(ry)}" class="dim bsmono">${i + 1}.</text>`);
-      p.push(`<text x="${RX + 24}" y="${f2(ry)}" class="ink" font-size="11">${esc(text)}</text>`);
-      ry += 16;
-      if (step.note) {
-        p.push(`<text x="${RX + 24}" y="${f2(ry)}" class="tpl bsmono" font-size="8">${esc(fill(step.note, nums))}</text>`);
-        ry += 16;
-      }
-      ry += 6;
+  if (steps.length) {
+    section(RX, RXE, ry, 'STEPS'); ry += 24;
+    steps.forEach((step, i) => {
+      text(p, RX, ry, `${i + 1}.`, { fill: G, bold: true });
+      for (const ln of wrapText(step.text, RXE - RX - 24, 12)) { text(p, RX + 24, ry, ln); ry += 14.5; }
+      ry += 4.5;
     });
-    ry += 6;
-  }
-
-  // QC strip (authored)
-  if (tpl.qc && tpl.qc.length) {
-    const boxY = ry, boxH = 44;
-    p.push(`<rect x="${RX}" y="${f2(boxY)}" width="310" height="${boxH}" fill="#faf8f4" stroke="#e6e0d4" stroke-width="1"/>`);
-    p.push(`<text x="${RX + 12}" y="${f2(boxY + 18)}" class="sec" font-size="9">QC CHECK</text>`);
-    p.push(`<text x="${RX + 12}" y="${f2(boxY + 36)}" class="sub" font-size="10">${tpl.qc.map(q => '□ ' + esc(fill(q, nums))).join('  ')}</text>`);
-    ry = boxY + boxH + 12;
   }
 
   // ---- footer ----
-  p.push(`<text x="${SVW / 2}" y="${SVH - 14}" font-size="9" fill="#a59f93" text-anchor="middle">Iconic CAD / Open Source Ecology · CC BY-SA 4.0 · generated ${new Date().toISOString().slice(0, 10)}</text>`);
+  const printed = framing ? '' : ` · Printed ${new Date().toISOString().slice(0, 10)}`;
+  text(p, SVW / 2, SVH - 18, `Iconic CAD / Open Source Ecology · CC BY-SA 4.0${printed}`, { size: 10, fill: SUB, anchor: 'middle' });
 
   p.push('</svg>');
   return p.join('\n');
