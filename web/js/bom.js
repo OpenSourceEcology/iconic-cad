@@ -25,14 +25,14 @@ export async function loadPricing() {
 }
 
 // Member roles that are cut from stud stock vs plate stock (display + stocking).
-const STUD_ROLES = new Set(['stud', 'king', 'jack', 'top_cripple', 'lower_cripple']);
-const PLATE_ROLES = new Set(['bottom_plate', 'top_plate', 'sill', 'subheader', 'sill_block']);
+const STUD_ROLES = new Set(['stud', 'king', 'jack', 'top_cripple', 'lower_cripple', 'short_stud', 'upper_stud', 'flat_stud']);
+const PLATE_ROLES = new Set(['bottom_plate', 'top_plate', 'sill', 'subheader', 'sill_block', 'opening_plate', 'upper_plate']);
 
 // Stock board lengths (ft) carried per nominal, ascending. Stud and header
 // stock is bought in the smallest board that covers the cut length.
 const STOCK_LENGTHS = {
   '2x4': [8, 10], '2x6': [8, 10, 12],
-  '2x8': [10, 12, 16], '2x10': [10, 12, 16], '2x12': [10, 12, 16],
+  '2x8': [10, 12, 16], '2x10': [10, 12, 16], '2x12': [10, 12, 16, 20],
 };
 
 // Pick the smallest stock board (by nominal) that covers a cut of lengthIn.
@@ -73,7 +73,7 @@ export function stockKeyFor(m, is2x4, plateLenFt) { // eslint-disable-line no-un
   if (PLATE_ROLES.has(m.role)) return pickStock(is2x4 ? '2x4' : '2x6', m.length_mm / IN_TO_MM);
   // Headers: buy 2x8/2x10/2x12 stock by actual span (was returning a bare nominal
   // key that the catalog lacked, pricing every header at $0).
-  if (m.role === 'header') return pickStock(m.nominal, m.length_mm / IN_TO_MM);
+  if (m.role === 'header' || m.role === 'flat_stud') return pickStock(m.nominal, m.length_mm / IN_TO_MM);
   // Stud-like: select by actual cut length, not a flat 8ft (a 117" king stud is
   // 9.75ft and must buy 10ft stock, not be miscounted as an 8ft 2x6).
   return pickStock(is2x4 ? '2x4' : '2x6', m.length_mm / IN_TO_MM);
@@ -88,7 +88,7 @@ export function lineItemsForEntity(entity) {
   const mod = entity.mod;
   const is2x4 = !!mod.interior;
   const s = pricingData && pricingData.module_specs[mod.id];
-  const plateCuts = [];
+  const plateCuts = [], blockCuts = {};
 
   for (const m of enumerateMembers(mod)) {
     if (m.role === 'sheathing') continue; // OSB sourced as sheets via the shim below
@@ -96,10 +96,15 @@ export function lineItemsForEntity(entity) {
       for (let i = 0; i < (m.plies || 1); i++) plateCuts.push(m.length_mm / IN_TO_MM);
       continue;
     }
+    if (m.role === 'block') { (blockCuts[m.nominal] ||= []).push(m.length_mm / IN_TO_MM); continue; }
     items.push({ material_key: stockKeyFor(m, is2x4), qty: m.plies || 1, unit: 'each' });
   }
   for (const [key, qty] of Object.entries(packCuts(is2x4 ? '2x4' : '2x6', plateCuts))) {
     items.push({ material_key: key, qty, unit: 'each' });
+  }
+
+  for (const [nominal, cuts] of Object.entries(blockCuts)) {
+    for (const [key, qty] of Object.entries(packCuts(nominal, cuts))) items.push({ material_key: key, qty, unit: 'each' });
   }
 
   // Framing-specific shim: quantities the enumerator does not model yet (OSB
@@ -151,11 +156,13 @@ const PART_LABEL = {
   top_cripple: 'Cripple', lower_cripple: 'Cripple',
   bottom_plate: 'Plate', top_plate: 'Plate',
   sill: 'Sill', subheader: 'Subheader', sill_block: 'Sill block',
+  short_stud: 'Short stud', upper_stud: 'Upper stud', flat_stud: 'Flat corner stud', block: 'Flat block',
+  opening_plate: 'Board over opening', upper_plate: 'Plate',
   header: 'Header', sheathing: 'OSB sheathing',
 };
 // Upright pieces are cut to their height. member.length_mm is the longer side,
 // which is the 1½″ thickness when a cripple is shorter than that.
-const UPRIGHT = new Set(['stud', 'king', 'jack', 'top_cripple', 'lower_cripple']);
+const UPRIGHT = new Set(['stud', 'king', 'jack', 'top_cripple', 'lower_cripple', 'short_stud', 'upper_stud', 'flat_stud']);
 const inRound = mm => Math.round(mm / IN_TO_MM);
 
 // Framing cut list grouped by {part, nominal, length}. Framing-aware DISPLAY
@@ -251,6 +258,7 @@ export function updateBOM() {
   const agg = aggregateLineItems(placed);
   const totalCost = computeTotalCost(placed, catalog);
 
+  const unpriced = Object.keys(agg).filter(k => !catalog[k]).map(k => k.replace(/_(\d+)ft$/, ' × $1′'));
   const b = framingBreakdown(placed);
   const totalOSB = agg['osb_7_16_4x8'] || 0;
   const totalNails = agg['nail_16d_sinker'] || 0;
@@ -275,6 +283,7 @@ export function updateBOM() {
       <tr><td>EPS skirt</td><td style="text-align:right">${fe.eps_sf.toFixed(0)} sf</td></tr>` : ''}
       <tr><td colspan="2" style="border-top:1px solid #333; padding-top:6px; color:#4fc3f7; font-weight:bold;">Est. cost</td></tr>
       <tr><td colspan="2" style="text-align:right; font-size:14px; color:#4fc3f7; font-weight:bold;">$${totalCost.toFixed(2)}</td></tr>
+      ${unpriced.length ? `<tr><td colspan="2">Not in the total, no price yet: ${unpriced.join(', ')}</td></tr>` : ''}
     </table>
   `;
 }

@@ -136,12 +136,15 @@ export function openingOf(members) {
   if (!header) return null;
   const jacks = members.filter(m => m.role === 'jack');
   const sides = (jacks.length ? jacks : members.filter(m => m.role === 'stud'))
-    .slice().sort((a, b) => a.x_mm - b.x_mm);
+    .slice();
   const sill = members.find(m => m.role === 'sill');
-  const left = sides[0], right = sides[sides.length - 1];
+  // The innermost stud on each side of the middle of the header.
+  const mid = header.x_mm + header.w_mm / 2;
+  const board = members.find(m => m.role === 'opening_plate'); // a flat board below a high header
   return {
-    x0: left.x_mm + left.w_mm, x1: right.x_mm,
-    z0: sill ? sill.z_mm + sill.h_mm : 0, z1: header.z_mm,
+    x0: Math.max(...sides.filter(m => m.x_mm < mid).map(m => m.x_mm + m.w_mm)),
+    x1: Math.min(...sides.filter(m => m.x_mm > mid).map(m => m.x_mm)),
+    z0: sill ? sill.z_mm + sill.h_mm : 0, z1: (board || header).z_mm,
     hasSill: !!sill,
   };
 }

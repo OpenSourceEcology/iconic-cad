@@ -66,6 +66,8 @@ def module_sort_key(module_id: str) -> tuple[int, str]:
         "sliding_8x8_2x6_72x80": 12,
         "garage_9x8_2x6_96x84": 13,
         "idoor_4x8_2x4_38x83": 14,
+        "double_door_8x9_2x6_72x78": 15,
+        "garage_20x13_2x6_194x85": 16,
     }
     if module_id in preferred:
         return (preferred[module_id], module_id)

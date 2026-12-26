@@ -19,6 +19,10 @@ for (const mod of ALL_MODULES) {
   if (catalogMatches) ok(`${mod.id}: runtime and authored schema fields agree`);
   else fail(`${mod.id}: runtime fields disagree with generated schema specs`);
 
+  // The garage wall's plates lie end to end, and its end studs stop at the header:
+  // tests/house_walls.mjs checks it against the house model.
+  if (mod.frame === 'seh4_garage') continue;
+
   const members = enumerateMembers(mod);
   const plates = members.filter(m => m.role === 'top_plate').sort((a, b) => a.z_mm - b.z_mm);
   if (plates.length === mod.top_plate_count) ok(`${mod.id}: authored top-plate count`);

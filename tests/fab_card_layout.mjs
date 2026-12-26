@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { ALL_MODULES, IN_TO_MM } from '../web/js/constants.js';
 import { enumerateMembers } from '../web/js/members.js';
-import { cardSVG, instanceMaterials } from '../web/js/render_fab.js';
+import { cardSVG, instanceMaterials, CARD_TEMPLATES } from '../web/js/render_fab.js';
 import { ftInLabel, inFrac, openingOf, designIdFor } from '../web/js/designs.js';
 import { cutListGrouped } from '../web/js/bom.js';
 import { textWidth, wrapText } from '../web/js/text_metrics.js';
@@ -22,7 +22,7 @@ let passed = 0, failed = 0;
 const check = (cond, label) => { if (cond) passed++; else { failed++; console.error(`  FAIL ${label}`); } };
 const eq = (a, b, label) => check(a === b, `${label}: got ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`);
 
-const templates = Object.fromEntries(['standard', 'window', 'door'].map(n =>
+const templates = Object.fromEntries(CARD_TEMPLATES.map(n =>
   [n, JSON.parse(readFileSync(new URL(`../web/data/card_templates/${n}.json`, import.meta.url), 'utf8'))]));
 const mod = id => ALL_MODULES.find(m => m.id === id);
 const card = (m, t = templates) => cardSVG({ kind: m.interior ? 'iwall' : 'wall', mod: m }, { label: 'P-01', templates: t });
@@ -106,9 +106,18 @@ for (const m of ALL_MODULES) {
   const members = enumerateMembers(m), lumber = members.filter(x => x.role !== 'sheathing');
   const drawn = wood(card(m)).filter(r => r.role !== 'sheathing');
   eq(drawn.length, lumber.length, `${m.id}: lumber drawn`);
-  const topPlate = drawn.find(r => r.role === 'top_plate'), scale = (topPlate.x1 - topPlate.x0) / m.width_mm;
+  const topPlate = drawn.findIndex(r => r.role === 'top_plate'), scale = (drawn[topPlate].x1 - drawn[topPlate].x0) / lumber[topPlate].w_mm;
   check(drawn.every((r, i) => Math.abs((r.x1 - r.x0) - lumber[i].w_mm * scale) < 0.02 && Math.abs((r.y1 - r.y0) - lumber[i].h_mm * scale) < 0.02),
     `${m.id}: members drawn to one scale`);
+
+  // OSE's answers on the sheets (December 2026): wrap goes on at house level except at windows, interior
+  // panels are nailed together, and the header, jacks, cripples and second top plate are nailed.
+  const job = all.join(' '), isWindow = m.aperture?.type === 'window';
+  check(/staple house wrap/i.test(job) === isWindow && instanceMaterials(templates, m).some(it => /house wrap/i.test(it.text)) === isWindow, `${m.id}: only window panels are wrapped`);
+  check(!/9′ ×|18″ bottom/.test(job), `${m.id}: no fixed wrap length or overhang`);
+  // The garage wall is framed in place, so it has no panel joints to bolt.
+  check(/BOLT HOLES/.test(job) === (!m.interior && m.frame !== 'seh4_garage') && !(m.interior && /\bbolt|drill bits/i.test(job)), `${m.id}: bolts only on exterior panels`);
+  check(!/Fasten (a jack|the jack|the \d+ header|the header|the \d+ cripples|the second top)/.test(job), `${m.id}: nailed joints say so`);
 
   // An interior panel has no exterior layers, so its card must not ask for them.
   if (m.interior) {
@@ -128,7 +137,8 @@ for (const m of [...ALL_MODULES.filter(x => x.aperture), custom]) {
   check(near(ro.x1 - ro.x0, a.ro_w_in) && near(ro.z1 - ro.z0, a.ro_h_in) && near(ro.z0, a.sill_in), `${m.id}: opening measured from members`);
   const svg = card(m), T = texts(svg), all = T.map(x => x.t), name = `${m.id} ${a.ro_w_in}×${a.ro_h_in}`;
   check(all.includes(`${inFrac(a.ro_w_in)}″ × ${inFrac(a.ro_h_in)}″`), `${name}: opening size printed`);
-  check(all.includes(`${inFrac(a.sill_in + a.ro_h_in)}″ to bottom of header`), `${name}: header height printed`);
+  const topOf = { seh4_double_door: 'top of opening', seh4_garage: 'header' }[m.frame] || 'bottom of header';
+  check(all.includes(`${inFrac(a.sill_in + a.ro_h_in)}″ to ${topOf}`), `${name}: header height printed`);
   eq(all.includes(`${inFrac(a.sill_in)}″ sill`), a.type === 'window', `${name}: sill height printed on windows only`);
   const offset = `${inFrac((m.width_mm / IN_TO_MM - a.ro_w_in) / 2)}″`;
   check(all.filter(s => s === offset).length >= 2, `${name}: offset ${offset} printed at both edges`);
@@ -140,16 +150,24 @@ check(openingOf(enumerateMembers(mod('wall_4x8_2x6_16oc'))) === null, 'plain wal
 
 // ---- 5. pieces that cannot be built as drawn are flagged -------------------
 const warned = ALL_MODULES.filter(m => texts(card(m)).some(a => /^(Do not cut|Ask the crew)/.test(a.t))).map(m => m.id);
-eq(warned.join(), 'double_door_8x8_2x6_72x83,garage_9x8_2x6_96x84', 'only the panels that do not fit carry a warning');
-eq(cutListGrouped([{ kind: 'wall', mod: mod('double_door_8x8_2x6_72x83') }]).find(r => r.part === 'Cripple').lengthLabel, '¼″',
-  'a short cripple is listed at its height, not at the lumber thickness');
+eq(warned.join(), 'garage_9x8_2x6_96x84', 'only the panels that do not fit carry a warning');
+check(!cutListGrouped([{ kind: 'wall', mod: mod('double_door_8x8_2x6_72x83') }]).some(r => r.part === 'Cripple'),
+  'no cripples in a gap thinner than a stud');
 
 // ---- 6. steps name only the plate screw that standard.json names -----------
 const fastener = /\b(screws?|nails?|bolts?|T25|O\.C\.|spac\w+)\b/i;
 for (const n of ['window', 'door']) {
   const named = templates[n].procedure.map(s => s.text).filter(s => fastener.test(s));
-  check(named.length > 0 && named.every(s => /^Screw through the \{stud_plates\} into each .*\(3-⅛″ T25\)\.$/.test(s) || /^Drill the bolt holes/.test(s)),
+  check(named.length > 0 && named.every(s => /^Screw through the \{stud_plates\} into each .*\(3-⅛″ T25\)\.$/.test(s) || /^Drill the bolt holes/.test(s)
+    // Nails for these four joints: Marcin Jakubowski, December 2026. He gave no size or spacing, so a step may not either.
+    || (/^Nail (a jack|the jack|the \{header_plies\} header|the header|the \{cripple_count\} cripples|the second top plate)/.test(s) && !/\d+d\b|\d″|o\.c\.|every \d/i.test(s))),
     `${n}: fastener with no OSE source: ${named.join(' | ')}`);
+}
+
+// ---- the garage wall: cut sizes and the side it is seen from ---------------
+{
+  const garage = texts(card(mod('garage_20x13_2x6_194x85'))).map(a => a.t);
+  for (const t of ['6¾″', '24×96″', '96×11¼″', '48×55½″', 'ELEVATION · FROM OUTSIDE']) check(garage.includes(t), `garage wall sheet shows ${t}`);
 }
 
 // ---- 7. feet and inches -----------------------------------------------------

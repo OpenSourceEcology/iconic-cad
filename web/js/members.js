@@ -28,7 +28,8 @@
 //
 // Member = {
 //   role:     'bottom_plate'|'top_plate'|'stud'|'king'|'jack'|'header'|
-//             'top_cripple'|'lower_cripple'|'sill'|'subheader'|'sill_block'|'sheathing',
+//             'top_cripple'|'lower_cripple'|'sill'|'subheader'|'sill_block'|'sheathing'|
+//             house walls: 'opening_plate'|'short_stud'|'upper_plate'|'upper_stud'|'flat_stud'|'block',
 //   nominal:  '2x4'|'2x6'|'2x8'|'2x12'|'OSB',
 //   x_mm, z_mm, w_mm, h_mm,   // panel-local interior-face elevation:
 //                             //   x_mm = distance from panel's left edge (across width)
@@ -36,6 +37,9 @@
 //                             //   w_mm = horizontal extent, h_mm = vertical extent
 //   length_mm,                // the cut length: long axis of the piece
 //   plies,                    // 1 by default; header carries its spec header_plies
+//   y_mm, d_mm,               // only when the piece is not the full depth of the wall:
+//                             //   y_mm = distance in from the outside face, d_mm = depth
+//   ply_y_mm,                 // house-wall headers: where each 1.5 in board stands in the wall
 // }
 //
 // dir is NOT a parameter: the member list is the panel "as built flat".
@@ -52,7 +56,15 @@ function member(role, nominal, x_mm, z_mm, w_mm, h_mm, plies = 1) {
   };
 }
 
+// [y, depth] of each board of a member, in from the outside face. Most pieces
+// fill the wall depth D.
+export function memberDepths(m, D) {
+  if (m.ply_y_mm) return m.ply_y_mm.map(y => [y, STUD_THICK]);
+  return [m.d_mm === undefined ? [0, D] : [m.y_mm, m.d_mm]];
+}
+
 export function enumerateMembers(mod) {
+  if (mod.frame) return enumerateHouseWall(mod);
   return mod.aperture ? enumerateAperture(mod) : enumerateWall(mod);
 }
 
@@ -163,7 +175,9 @@ function enumerateAperture(mod) {
     emit('header', hdrNom, roX0 - ST, roW + 2 * ST, roZ1, hdrDep, a.header_plies || 1);
     zAbove = roZ1 + hdrDep;
   }
-  for (const cx of cripX) emit('top_cripple', studNom, cx, ST, zAbove, zStudTop - zAbove);
+  // A gap thinner than a stud gets no cripples (Marcin Jakubowski, December 2026:
+  // the 1/4 in pieces over the 8 ft double door are dropped).
+  if (zStudTop - zAbove >= ST) for (const cx of cripX) emit('top_cripple', studNom, cx, ST, zAbove, zStudTop - zAbove);
 
   if (isWin) {
     const zSillBot = roZ0 - PT;
@@ -193,4 +207,72 @@ function enumerateAperture(mod) {
   }
 
   return out;
+}
+
+// ---- House walls: the double door and garage walls of the Seed Eco-Home 4 ---
+// Here the header sits at the top of the frame, between the king studs, and the
+// opening is topped by a flat board or by the header itself. Dimensions are in
+// inches from the house model; tests/house_walls.mjs compares every piece with it.
+// Two header boards together at the outside face and one flush with the inside.
+const HEADER_BOARDS = [0, 1.5, 4];
+
+function enumerateHouseWall(mod) {
+  const out = [];
+  const T = 1.5, W = mod.width_mm / IN_TO_MM, H = mod.height_mm / IN_TO_MM, a = mod.aperture;
+  const left = (W - a.ro_w_in) / 2, right = left + a.ro_w_in;
+  const add = (role, nominal, x, z, w, h, extra = {}) => {
+    const { plies = 1, y, d, boards } = extra;
+    const m = member(role, nominal, x * IN_TO_MM, z * IN_TO_MM, w * IN_TO_MM, h * IN_TO_MM, plies);
+    if (d !== undefined) Object.assign(m, { y_mm: y * IN_TO_MM, d_mm: d * IN_TO_MM });
+    if (role === 'block') m.length_mm = m.w_mm; // a short block can be taller than it is long
+    if (boards) m.ply_y_mm = boards.map(v => v * IN_TO_MM);
+    out.push(m);
+  };
+  if (mod.frame === 'seh4_double_door') doubleDoor(); else garageWall();
+
+  for (const [x, z, w, h] of [[0, 0, left, H], [right, 0, W - right, H], [left, a.ro_h_in, a.ro_w_in, H - a.ro_h_in]]) add('sheathing', 'OSB', x, z, w, h);
+  return out;
+
+  function doubleDoor() {
+    const top = H - T, header = top - 11.25, under = header - T;
+    for (const x of [0, right]) add('bottom_plate', '2x6', x, 0, left, T);
+    add('top_plate', '2x6', 0, top, W, T);
+    for (const x of [0, W - T]) add('king', '2x6', x, T, T, top - T);
+    for (const x of [left - 2 * T, left - T, right, right + T]) add('jack', '2x6', x, T, T, under - T);
+    add('header', '2x12', T, header, W - 2 * T, 11.25, { plies: a.header_plies, boards: HEADER_BOARDS });
+    add('upper_plate', '2x6', T, under, W - 2 * T, T);
+    add('opening_plate', '2x6', left, a.ro_h_in, a.ro_w_in, T);
+    for (let x = 15.25; x + T < right; x += 16) add('short_stud', '2x6', x, a.ro_h_in + T, T, under - a.ro_h_in - T);
+    for (const x of [T, right + 2 * T]) add('block', '2x4', x, 9.75, left - 3 * T, 3.5, { y: 4, d: T });
+  }
+
+  function garageWall() {
+    const header = a.ro_h_in, base = header + 11.25, top = H - T, end = W - T;
+    // Up to the top of the header.
+    for (const x of [T, right]) {
+      add('bottom_plate', '2x6', x, 0, left - T, T);
+      add('upper_plate', '2x6', x, header - T, left - T, T);
+    }
+    for (const x of [0, end]) add('king', '2x6', x, 0, T, base);
+    const hangers = [left - 3 * T, left - 2 * T, left - T, right, right + T, right + 2 * T];
+    for (const x of [T, ...hangers, W - 8, W - 3]) add('jack', '2x6', x, T, T, header - 2 * T);
+    add('flat_stud', '2x4', W - 6.5, T, 3.5, header - 2 * T, { y: 4, d: T });
+    add('header', '2x12', T, header, W - 2 * T, 11.25, { plies: a.header_plies, boards: HEADER_BOARDS });
+    // Five 4 ft frames on top of the header, with three studs over each side of the door.
+    const corner = W - 8.5, fixed = [...hangers, corner], studs = [...fixed];
+    for (let g = 0; g < W; g += 48) {
+      add('upper_plate', '2x6', g, base, 48, T);
+      add('top_plate', '2x6', g, top, 48, T);
+      for (const x of [g, g + 15.25, g + 31.25, g + 46.5]) if (fixed.every(s => Math.abs(x - s) >= T)) studs.push(x);
+    }
+    studs.sort((p, q) => p - q);
+    for (const x of studs) add('upper_stud', '2x6', x, base + T, T, top - base - T);
+    add('flat_stud', '2x6', W - 7, base + T, 5.5, top - base - T, { y: 4, d: T });
+    // One flat 2x8 block, flush with the inside face, in every space between studs wider than 2 in.
+    const faces = [...studs.map(x => [x, x + T]), [W - 7, W - 1.5]].sort((p, q) => p[0] - q[0]);
+    for (let i = 1; i < faces.length; i++) {
+      const gap = faces[i][0] - faces[i - 1][1];
+      if (gap > 2 + 1e-6) add('block', '2x8', faces[i - 1][1], 110, gap, 7.25, { y: 4, d: T });
+    }
+  }
 }

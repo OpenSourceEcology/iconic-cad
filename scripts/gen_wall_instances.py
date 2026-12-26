@@ -85,6 +85,8 @@ def render(instances: list[dict[str, Any]]) -> str:
         "sliding_8x8_2x6_72x80",
         "garage_9x8_2x6_96x84",
         "idoor_4x8_2x4_38x83",
+        "double_door_8x9_2x6_72x78",
+        "garage_20x13_2x6_194x85",
     ]
 
     for module_id in plain_ids:
@@ -148,6 +150,13 @@ def render(instances: list[dict[str, Any]]) -> str:
                     "  # Interior door — 2x4, 38\"x83\" rough opening (matches Seh2 8ft interior door).",
                 ]
             )
+        elif module_id == "double_door_8x9_2x6_72x78":
+            lines.extend(
+                [
+                    "  # The double door and garage walls as the Seed Eco-Home 4 is framed. `frame` picks",
+                    "  # the layout in web/js/members.js; sizes are the house model's, not nominal.",
+                ]
+            )
         append_instance(lines, by_id.pop(module_id))
 
     for inst in by_id.values():
@@ -176,6 +185,8 @@ def append_instance(lines: list[str], inst: dict[str, Any]) -> None:
             f"      reference_house_orientation: {p['reference_house_orientation']}",
         ]
     )
+    if "frame" in p:
+        lines.append(f"      frame: {p['frame']}")
     aperture = p.get("aperture")
     if aperture:
         lines.extend(

@@ -5,7 +5,7 @@
 // =====================================================
 import { doc, ui, view, history, future, ensureLevel2 } from './state.js';
 import {
-  MODULES, INTERIOR_MODULES, APERTURE_MODULES, INT_APERTURE_MODULES,
+  MODULES, INTERIOR_MODULES, APERTURE_MODULES, INT_APERTURE_MODULES, HOUSE_DOOR_MODULES,
   DIRECTIONS, ROTATE_CW, DIR_COLORS, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP,
 } from './constants.js';
 import { getModuleBBox, isHorizontal } from './geometry.js';
@@ -92,7 +92,7 @@ function categoryMods(cat) {
   }
   switch (cat) {
     case 'windows':  return APERTURE_MODULES.filter(m => m.aperture.type === 'window');
-    case 'doors':    return APERTURE_MODULES.filter(m => m.aperture.type !== 'window');
+    case 'doors':    return APERTURE_MODULES.filter(m => m.aperture.type !== 'window' && !m.retired).concat(HOUSE_DOOR_MODULES);
     case 'interior': return [...INTERIOR_MODULES, ...INT_APERTURE_MODULES];
     case 'walls':
     default:         return MODULES;

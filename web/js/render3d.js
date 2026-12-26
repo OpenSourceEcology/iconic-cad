@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { doc } from './state.js';
 import { IN_TO_MM, STUD_DEPTH, OSB_THICK } from './constants.js';
-import { enumerateMembers } from './members.js';
+import { enumerateMembers, memberDepths } from './members.js';
 import { panelHeightMM } from './designs.js';
 import { regionForLevel } from './region.js';
 import { foundationSolids } from './foundation_geom.js';
@@ -206,8 +206,12 @@ export function buildWall3D(mod, dir, xPos, yPos, zPos = 0) {
       if (horiz) addBoxTo(group, m.w_mm, O, m.h_mm, cx, osbAt, cz, osbMat);
       else       addBoxTo(group, O, m.w_mm, m.h_mm, osbAt, -cx, cz, osbMat);
     } else {
-      if (horiz) addBoxTo(group, m.w_mm, D, m.h_mm, cx, D / 2, cz, wallMat);
-      else       addBoxTo(group, D, m.w_mm, m.h_mm, D / 2, -cx, cz, wallMat);
+      for (const [y, d] of memberDepths(m, D)) {
+        // y is measured in from the outside (OSB) face.
+        const cy = (dir === 'south' || dir === 'west') ? y + d / 2 : D - y - d / 2;
+        if (horiz) addBoxTo(group, m.w_mm, d, m.h_mm, cx, cy, cz, wallMat);
+        else       addBoxTo(group, d, m.w_mm, m.h_mm, cy, -cx, cz, wallMat);
+      }
     }
   }
 

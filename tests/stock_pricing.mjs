@@ -39,7 +39,8 @@ for (const mod of [...APERTURE_MODULES, ...INT_APERTURE_MODULES]) {
 // 3. Every authored top plate becomes one priced stock item. This is the BOM
 // quantity regression for the exterior double-stack/interior single-stack rule.
 for (const mod of ALL_MODULES) {
-  const plates = enumerateMembers(mod).filter(m => m.role === 'top_plate');
+  // Count layers: the garage wall's one layer is five 4 ft plates end to end.
+  const plates = [...new Set(enumerateMembers(mod).filter(m => m.role === 'top_plate').map(m => m.z_mm))];
   if (plates.length === mod.top_plate_count) ok(`${mod.id} BOM sees ${plates.length} top plate(s)`);
   else fail(`${mod.id} BOM sees ${plates.length} top plates, policy requires ${mod.top_plate_count}`);
   const plateLenFt = mod.width_mm / IN_TO_MM / 12;

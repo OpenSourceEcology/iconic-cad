@@ -1,0 +1,79 @@
+{
+  "_license": "Authored card content for the Seed Eco-Home 4 garage door wall. CC BY-SA 4.0 · Iconic CAD / Open Source Ecology.",
+  "_note": "Tokens and \"if\" work as in standard.json. Framing and sizes: the Seed Eco-Home 4 model (tests/fixtures/seh4_door_walls.json). Nailed joints and house wrap at house level: Marcin Jakubowski, December 2026. Nail size and spacing depend on the location, so no step gives one.",
+  "archetype": "door",
+  "title": "GARAGE DOOR WALL",
+  "materials_nonlumber": [
+    {
+      "qty": "—",
+      "text": "3-⅛″ and 2½″ T25 screws"
+    },
+    {
+      "qty": "—",
+      "text": "nails; the build sets size and spacing"
+    },
+    {
+      "qty": "—",
+      "text": "R-19 insulation, cut to fit"
+    },
+    {
+      "qty": "—",
+      "text": "sill gasket, 5½″ wide"
+    }
+  ],
+  "tools": [
+    "saw",
+    "cordless drill",
+    "T25 Torx bit",
+    "framing square",
+    "tape",
+    "hammer or nail gun",
+    "insulation knife"
+  ],
+  "procedure": [
+    {
+      "text": "Cut every piece in the cut list."
+    },
+    {
+      "text": "Frame each side of the door: bottom plate, jack studs and the short plate on top of them."
+    },
+    {
+      "text": "Put three jack studs together at each side of the opening, {ro_w}″ clear between them."
+    },
+    {
+      "text": "Nail a full-height stud at each end of the wall."
+    },
+    {
+      "text": "Set the {header_plies} header boards ({header_len}″) on the short plates, between the end studs: two together at the outside face, one flush with the inside face. Nail them."
+    },
+    {
+      "text": "Frame the five 4 ft sections that stand on the header: a plate at the bottom and top, studs between."
+    },
+    {
+      "text": "Put three upper studs together over each side of the opening."
+    },
+    {
+      "text": "Nail the flat 2x8 blocks between the upper studs, {block_up}″ above the wall bottom, flush with the inside face."
+    },
+    {
+      "text": "Fasten the OSB: a 24″ sheet at each end, trimmed to the opening, 11¼″ strips over the header, then the upper row."
+    },
+    {
+      "text": "Fit R-19 insulation between the studs."
+    },
+    {
+      "text": "Apply sill gasket to the bottom plates."
+    }
+  ],
+  "qc": [
+    "Opening: {ro_w}″ wide × {ro_h}″ high, both diagonals the same",
+    "Header level, {header_bottom}″ above the wall bottom",
+    "Wall: {width}″ × {height}″"
+  ],
+  "salient": [
+    "The flat corner studs are at the right end, seen from outside, where the side wall meets this one.",
+    "The header boards are 19′-9″ long. Order 20′ 2x12s.",
+    "The second top plate goes on last and ties this wall to the side walls.",
+    "House wrap goes on after the walls are up."
+  ]
+}

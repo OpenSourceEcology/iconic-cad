@@ -66,6 +66,10 @@ def _member_object_name(role, index, total):
     """
     if role == "king":
         return "king_stud_left" if index == 0 else "king_stud_right"
+    if role == "jack" and total > 2:
+        return f"jack_stud_{index + 1}"
+    if role in ("short_stud", "upper_stud", "flat_stud", "upper_plate", "block"):
+        return f"{role}_{index + 1}"
     if role == "jack":
         return "jack_stud_left" if index == 0 else "jack_stud_right"
     if role == "bottom_plate":
@@ -111,7 +115,14 @@ def boxes_from_members(members, depth_mm):
         total = len(group)
         for index, m in enumerate(group):
             name = _member_object_name(role, index, total)
-            boxes.append((name, m["w_mm"], depth_mm, m["h_mm"], m["x_mm"], 0.0, m["z_mm"]))
+            # Most members fill the wall depth. House walls also carry flat pieces
+            # (y_mm, d_mm) and headers with separate boards (ply_y_mm), measured in
+            # from the outside face, which is y = 0 in this pose.
+            if "ply_y_mm" in m:
+                for ply, y in enumerate(m["ply_y_mm"]):
+                    boxes.append((f"{name}_{ply + 1}", m["w_mm"], 1.5 * IN_TO_MM, m["h_mm"], m["x_mm"], y, m["z_mm"]))
+                continue
+            boxes.append((name, m["w_mm"], m.get("d_mm", depth_mm), m["h_mm"], m["x_mm"], m.get("y_mm", 0.0), m["z_mm"]))
     return boxes
 
 

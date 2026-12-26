@@ -31,12 +31,21 @@ export const APERTURE_MODULES = [
     aperture: { type: 'door', ro_w_in: 38, ro_h_in: 83, sill_in: 0, header_nominal: '2x8', header_plies: 2, swing: 'in' } },
   { id: 'door_out_4x8_2x6_38x83', label: 'Door (out)', width_mm: 4 * 12 * IN_TO_MM, height_mm: 8 * 12 * IN_TO_MM, depth_mm: WALL_DEPTH, stud_spacing_mm: 16 * IN_TO_MM, top_plate_count: 2,
     aperture: { type: 'door', ro_w_in: 38, ro_h_in: 83, sill_in: 0, header_nominal: '2x8', header_plies: 2, swing: 'out' } },
-  { id: 'double_door_8x8_2x6_72x83', label: 'Double Door', width_mm: 8 * 12 * IN_TO_MM, height_mm: 8 * 12 * IN_TO_MM, depth_mm: WALL_DEPTH, stud_spacing_mm: 16 * IN_TO_MM, top_plate_count: 1,
+  { id: 'double_door_8x8_2x6_72x83', retired: true, label: 'Double Door', width_mm: 8 * 12 * IN_TO_MM, height_mm: 8 * 12 * IN_TO_MM, depth_mm: WALL_DEPTH, stud_spacing_mm: 16 * IN_TO_MM, top_plate_count: 1,
     aperture: { type: 'double_door', ro_w_in: 72, ro_h_in: 83, sill_in: 0, header_nominal: '2x12', header_plies: 2, swing: 'in' } },
   { id: 'sliding_8x8_2x6_72x80', label: 'Sliding Door', width_mm: 8 * 12 * IN_TO_MM, height_mm: 8 * 12 * IN_TO_MM, depth_mm: WALL_DEPTH, stud_spacing_mm: 16 * IN_TO_MM, top_plate_count: 2,
     aperture: { type: 'sliding', ro_w_in: 72, ro_h_in: 80, sill_in: 0, header_nominal: '2x12', header_plies: 2 } },
-  { id: 'garage_9x8_2x6_96x84', label: 'Garage Door', width_mm: 9 * 12 * IN_TO_MM, height_mm: 8 * 12 * IN_TO_MM, depth_mm: WALL_DEPTH, stud_spacing_mm: 16 * IN_TO_MM, top_plate_count: 1,
+  { id: 'garage_9x8_2x6_96x84', retired: true, label: 'Garage Door', width_mm: 9 * 12 * IN_TO_MM, height_mm: 8 * 12 * IN_TO_MM, depth_mm: WALL_DEPTH, stud_spacing_mm: 16 * IN_TO_MM, top_plate_count: 1,
     aperture: { type: 'garage', ro_w_in: 96, ro_h_in: 84, sill_in: 0, header_nominal: '2x12', header_plies: 2 } },
+];
+
+// The two big door walls as the Seed Eco-Home 4 is framed (members.js, "house walls").
+// They replace the two `retired` panels above, which stay so that saved designs still open.
+export const HOUSE_DOOR_MODULES = [
+  { id: 'double_door_8x9_2x6_72x78', label: 'Double Door (SEH4)', width_mm: 96 * IN_TO_MM, height_mm: 107.625 * IN_TO_MM, depth_mm: WALL_DEPTH, stud_spacing_mm: 16 * IN_TO_MM, top_plate_count: 1, frame: 'seh4_double_door',
+    aperture: { type: 'double_door', ro_w_in: 72.25, ro_h_in: 78.5, sill_in: 0, header_nominal: '2x12', header_plies: 3 } },
+  { id: 'garage_20x13_2x6_194x85', label: 'Garage Wall (SEH4)', width_mm: 240 * IN_TO_MM, height_mm: 151.5 * IN_TO_MM, depth_mm: WALL_DEPTH, stud_spacing_mm: 16 * IN_TO_MM, top_plate_count: 1, frame: 'seh4_garage',
+    aperture: { type: 'garage', ro_w_in: 193.5, ro_h_in: 84.75, sill_in: 0, header_nominal: '2x12', header_plies: 3 } },
 ];
 
 export const INT_APERTURE_MODULES = [
@@ -44,7 +53,7 @@ export const INT_APERTURE_MODULES = [
     aperture: { type: 'door', ro_w_in: 38, ro_h_in: 83, sill_in: 0, header_nominal: '2x4', header_plies: 1 } },
 ];
 
-export const ALL_MODULES = [...MODULES, ...INTERIOR_MODULES, ...APERTURE_MODULES, ...INT_APERTURE_MODULES];
+export const ALL_MODULES = [...MODULES, ...INTERIOR_MODULES, ...APERTURE_MODULES, ...INT_APERTURE_MODULES, ...HOUSE_DOOR_MODULES];
 
 export const DIRECTIONS = ['north', 'south', 'east', 'west'];
 export const ROTATE_CW = { north: 'east', east: 'south', south: 'west', west: 'north' };

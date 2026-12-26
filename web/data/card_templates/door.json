@@ -1,20 +1,18 @@
 {
   "_license": "Authored card content for the OSE door wall panel. CC BY-SA 4.0 · Iconic CAD / Open Source Ecology.",
-  "_note": "Tokens and \"if\" work as in standard.json. Sources are the same as window.json. Interior doors (no jack studs, flat header nailed between full-height studs) follow the measured interior door in docs/aperture_framing_reference.md. No source gives fasteners for the header, jacks or cripples, so no step names one.",
+  "_note": "Tokens and \"if\" work as in standard.json. Sources are the same as window.json. Interior doors (no jack studs, flat header nailed between full-height studs) follow the measured interior door in docs/aperture_framing_reference.md. Header, jacks, cripples and second top plate are nailed, interior panels are nailed together, and house wrap goes on at house level (Marcin Jakubowski, December 2026). Nail size and spacing depend on the location, so no step gives one.",
   "archetype": "door",
   "title": "DOOR WALL PANEL",
   "materials_nonlumber": [
     { "qty": "—", "text": "3-⅛″ T25 screws" },
+    { "qty": "—", "text": "nails; the build sets size and spacing" },
     { "qty": "—", "text": "2½″ T25 screws", "if": ["exterior"] },
-    { "qty": "1", "text": "house wrap, {wrap_size}", "if": ["exterior"] },
-    { "qty": "—", "text": "house wrap staples", "if": ["exterior"] },
     { "qty": "—", "text": "R-19 insulation, cut to fit", "if": ["exterior"] },
     { "qty": "—", "text": "sill gasket, 5½″ wide", "if": ["exterior"] }
   ],
   "tools": [
-    "saw", "cordless drill", "T25 Torx bit", "½″, ¼″ and 1″ drill bits", "framing square", "tape",
-    { "text": "hammer stapler", "if": ["exterior"] },
-    { "text": "house wrap scissors", "if": ["exterior"] },
+    "saw", "cordless drill", "T25 Torx bit", "framing square", "tape", "hammer or nail gun",
+    { "text": "½″, ¼″ and 1″ drill bits", "if": ["exterior"] },
     { "text": "insulation knife", "if": ["exterior"] }
   ],
   "procedure": [
@@ -25,19 +23,19 @@
     { "text": "Lay a {plate_piece}″ bottom plate at each end, with {ro_w}″ clear between them." },
     { "text": "Screw through the {stud_plates} into each king stud (3-⅛″ T25).", "if": ["exterior"] },
     { "text": "Screw through the {stud_plates} into each king stud and inner stud (3-⅛″ T25).", "if": ["interior"] },
-    { "text": "Fasten a jack stud at the inside end of each bottom plate.", "if": ["jacks"] },
-    { "text": "Fasten the {header_plies} header pieces together. Set the header on both jack studs, flush with the exterior face, and fasten it.", "if": ["jacks"] },
-    { "text": "Fasten the header flat between the inner studs, its underside {header_bottom}″ above the panel bottom.", "if": ["interior"] },
-    { "text": "Fasten the {cripple_count} cripples ({cripple_len}″) between the header and the top plate.", "if": ["top_cripples"] },
-    { "text": "Fasten the second top plate on top of the first.", "if": ["double_top_plate"] },
-    { "text": "Drill the bolt holes in both king studs. See the drawing." },
-    { "text": "Staple house wrap; 18″ bottom / 6″ top overhang.", "if": ["exterior"] },
+    { "text": "Nail a jack stud at the inside end of each bottom plate.", "if": ["jacks"] },
+    { "text": "Nail the {header_plies} header pieces together. Set the header on both jack studs, flush with the exterior face, and nail it.", "if": ["jacks"] },
+    { "text": "Nail the header flat between the inner studs, its underside {header_bottom}″ above the panel bottom.", "if": ["interior"] },
+    { "text": "Nail the {cripple_count} cripples ({cripple_len}″) between the header and the top plate.", "if": ["top_cripples"] },
+    { "text": "Nail the second top plate on top of the first.", "if": ["double_top_plate"] },
+    { "text": "Drill the bolt holes in both king studs. See the drawing.", "if": ["exterior"] },
     { "text": "Fasten OSB over the whole face, ¾″ down from panel top. Leave the opening covered.", "if": ["exterior"] },
     { "text": "Flip the panel. Fit R-19 insulation around the opening.", "if": ["exterior"] },
     { "text": "Apply sill gasket to the bottom plates.", "if": ["exterior"] }
   ],
   "hole_pattern": {
     "label": "BOLT HOLES IN KING STUDS",
+    "if": ["exterior"],
     "ends_in": 24,
     "notes": [
       "Left stud ½″ hole (bolt slips). Right stud ¼″ hole (bolt bites).",
@@ -50,6 +48,7 @@
     "Panel: {width}″ × {height}″, both diagonals the same"
   ],
   "salient": [
-    { "text": "Cut the opening out of the OSB and house wrap when the door goes in.", "if": ["exterior"] }
+    { "text": "House wrap goes on after the walls are up. Cut the opening out of the OSB and wrap when the door goes in.", "if": ["exterior"] },
+    { "text": "Side by side, nail two panels together at the doubled stud.", "if": ["interior"] }
   ]
 }

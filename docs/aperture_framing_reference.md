@@ -108,7 +108,17 @@ rough opening, sill, bottom cripples, sole plate):
 Envelope constraint: RO top (sill + RO height) + nominal header depth + top-plate
 stack must not exceed panel height. Exterior checks use the required two 1.5"
 plates. `double_door_8x8_2x6_72x83` and `garage_9x8_2x6_96x84` are the only
-current exceptions, pending an OSE envelope/header decision.
+current exceptions. OSE's answer (Marcin Jakubowski, December 2026) is a taller
+panel, so both are out of the module list and stay only for saved designs.
+
+## House walls: double door and garage
+
+`double_door_8x9_2x6_72x78` and `garage_20x13_2x6_194x85` are framed as in the
+Seed Eco-Home 4 model. They differ from the pattern above: the header is three
+2x12s at the top of the frame, between the king studs, and the wall has one top
+plate because the second goes on in the field across the panel joints. The garage
+opening is 16'-1½" wide. `tests/house_walls.mjs` compares every piece with the
+model (`tests/fixtures/seh4_door_walls.json`).
 
 ## Parametric model the generator encodes
 

@@ -52,8 +52,7 @@ function numbers(mod, members = enumerateMembers(mod)) {
     oc: inFrac(toIn(mod.stud_spacing_mm)),
     layout: andList(studLayoutIn(members)),
     last_bay: gaps.length ? fr(gaps[gaps.length - 1]) : '—',
-    // The 9′ roll length in the OSE template is for the 8′ panel.
-    wrap_size: Math.round(heightIn) === 96 ? `9′ × ${wrapWidth}″` : `${wrapWidth}″ wide`,
+    wrap_size: `${wrapWidth}″ wide`,
     gasket_len: String(Math.round(widthIn * 2 + 9)),
   };
   const ro = openingOf(members);
@@ -71,6 +70,8 @@ function numbers(mod, members = enumerateMembers(mod)) {
       low_cripple_count: String(lowCripples.length),
       low_cripple_len: lowCripples.length ? fr(lowCripples[0].h_mm) : '0',
       plate_piece: fr(plate.w_mm),
+      ...(role('short_stud').length ? { short_count: String(role('short_stud').length), short_len: fr(role('short_stud')[0].h_mm), short_layout: xList(role('short_stud')) } : {}),
+      ...(role('block').length ? { block_up: fr(role('block')[0].z_mm) } : {}),
     });
   }
   return nums;
@@ -79,11 +80,12 @@ function numbers(mod, members = enumerateMembers(mod)) {
 const fill = (str, nums) => String(str).replace(/\{(\w+)\}/g, (_, k) => (k in nums ? nums[k] : `{${k}}`));
 
 // ---- template loading (cached) --------------------------------------------
+export const CARD_TEMPLATES = ['standard', 'window', 'door', 'seh4_double_door', 'seh4_garage'];
 let _templates = null;
 export async function loadCardTemplates() {
   if (_templates) return _templates;
   const out = {};
-  for (const n of ['standard', 'window', 'door']) {
+  for (const n of CARD_TEMPLATES) {
     try { out[n] = await (await fetch(`data/card_templates/${n}.json`)).json(); }
     catch (e) { console.warn(`card template ${n}.json unavailable`, e); out[n] = null; }
   }
@@ -92,7 +94,7 @@ export async function loadCardTemplates() {
 }
 
 function templateFor(templates, mod) {
-  const t = templates && templates[archetypeOf(mod)];
+  const t = templates && (templates[mod.frame] || templates[archetypeOf(mod)]);
   return t || (templates && templates.standard) || {};
 }
 
@@ -106,7 +108,8 @@ function conditions(members) {
     exterior, interior: !exterior,
     jacks: has('jack'), sill: has('sill'),
     top_cripples: has('top_cripple'),
-    double_top_plate: members.filter(m => m.role === 'top_plate').length > 1,
+    // plates one above the other, not end to end
+    double_top_plate: new Set(members.filter(m => m.role === 'top_plate').map(m => m.z_mm)).size > 1,
   };
 }
 function linesFor(list, members, nums) {
@@ -129,14 +132,16 @@ export function instanceMaterials(templates, mod) {
 // Module Specification, width policy). The opening is cut out of the sheets on
 // install (docs/aperture_framing_reference.md), so the strips the 3D model
 // draws around an opening are not pieces to cut.
-function sheathingRows(members) {
+function sheathingRows(members, mod) {
   const osb = members.filter(m => m.role === 'sheathing');
   if (!osb.length) return [];
   const w = toIn(Math.max(...osb.map(m => m.x_mm + m.w_mm)) - Math.min(...osb.map(m => m.x_mm)));
-  const h = inFrac(toIn(panelHeightMM(osb)));
+  const h = toIn(panelHeightMM(osb));
   const full = Math.floor(w / 48 + 1e-6), rest = w - full * 48;
-  const row = (qty, width) => ({ qty, part: 'OSB sheathing', nominal: '7/16″', lengthLabel: `${inFrac(width)}×${h}″` });
-  return [...(full ? [row(full, 48)] : []), ...(rest > 0.01 ? [row(1, rest)] : [])];
+  const row = (qty, width, h) => ({ qty, part: 'OSB sheathing', nominal: '7/16″', lengthLabel: `${inFrac(width)}×${inFrac(h)}″` });
+  // Nobody covers a 16 ft opening: a sheet each side, strips over the header, then the upper row.
+  if (mod.frame === 'seh4_garage') return [row(2, 24, 96), row(2, 96, 96 - mod.aperture.ro_h_in), row(5, 48, h - 96)];
+  return [...(full ? [row(full, 48, h)] : []), ...(rest > 0.01 ? [row(1, rest, h)] : [])];
 }
 
 // Things a builder must know before cutting: a header that does not fit under
@@ -259,7 +264,7 @@ export function cardSVG(entity, opts = {}) {
   };
 
   // ===================== LEFT — ELEVATION =====================
-  section(LX, LXE, 96, skinned ? 'ELEVATION · INTERIOR FACE' : 'ELEVATION');
+  section(LX, LXE, 96, mod.frame === 'seh4_garage' ? 'ELEVATION · FROM OUTSIDE' : skinned ? 'ELEVATION · INTERIOR FACE' : 'ELEVATION');
 
   // Named dimensions, sorted so a longer one sits outside a shorter one.
   const chosen = (framing ? framing.dimensions : []).map(key => ({ key, dim: namedDimension(key, members, framing.names, W, H) }));
@@ -287,14 +292,17 @@ export function cardSVG(entity, opts = {}) {
   // ---- heights, left of the panel ----
   const inner = px(0) - 26, outer = px(0) - 54;
   if (!framing) {
-    for (const z of [PT, topPlateBottom]) witness(p, inner, py(z), px(0) - 2, py(z));
+    // The full-height studs, which in the garage wall stop at the top of the header.
+    const post = members.find(m => m.role === 'king') || members.find(m => m.role === 'stud');
+    const foot = post ? post.z_mm : PT, head = post ? post.z_mm + post.h_mm : topPlateBottom;
+    for (const z of [foot, head]) witness(p, inner, py(z), px(0) - 2, py(z));
     for (const z of [0, H]) witness(p, outer, py(z), px(0) - 2, py(z));
-    dimV(p, inner, py(0), py(PT));
-    dimV(p, inner, py(PT), py(topPlateBottom), `${nums.stud_len}″ ${ro ? 'king stud' : 'stud'}`);
-    dimV(p, inner, py(topPlateBottom), py(H));
+    if (foot > 0) dimV(p, inner, py(0), py(foot));
+    dimV(p, inner, py(foot), py(head), `${nums.stud_len}″ ${ro ? 'king stud' : 'stud'}`);
+    dimV(p, inner, py(head), py(H));
     // Plate thicknesses are too short to write along: outside the witness lines.
-    text(p, inner, py(H) - 6, `${fr(H - topPlateBottom)}″`, { ...DIM, anchor: 'middle' });
-    text(p, inner, py(0) + 14, `${fr(PT)}″`, { ...DIM, anchor: 'middle' });
+    text(p, inner, py(H) - 6, `${fr(H - head)}″`, { ...DIM, anchor: 'middle' });
+    if (foot > 0) text(p, inner, py(0) + 14, `${fr(foot)}″`, { ...DIM, anchor: 'middle' });
     dimV(p, outer, py(0), py(H), ftInLabel(toIn(H)));
   }
 
@@ -312,7 +320,8 @@ export function cardSVG(entity, opts = {}) {
       dimV(p, near, py(0), py(ro.z0), `${nums.sill_h}″ sill`);
       dimV(p, near, py(ro.z0), py(ro.z1), `${nums.ro_h}″ opening`);
     }
-    dimV(p, far, py(0), py(ro.z1), `${nums.header_bottom}″ to bottom of header`);
+    const topLabel = `${nums.header_bottom}″ to ${members.some(m => m.role === 'opening_plate') ? 'top of opening' : 'bottom of header'}`;
+    dimV(p, far, py(0), py(ro.z1), textWidth(topLabel, DIM.size) < py(0) - py(ro.z1) ? topLabel : `${nums.header_bottom}″ to header`);
   }
 
   // ---- widths, below the panel: bays, or the opening and its offsets ----
@@ -377,7 +386,8 @@ export function cardSVG(entity, opts = {}) {
   let ly = y + 32;
 
   // ---- INTERCONNECT DRILL DETAIL (authored) ----
-  if (tpl.hole_pattern) {
+  const drilled = tpl.hole_pattern && linesFor([{ text: '', if: tpl.hole_pattern.if }], members, nums).length > 0;
+  if (drilled) {
     const hp = tpl.hole_pattern;
     const hpNotes = (hp.notes || []).flatMap(n => wrapText(n, 400, 11));
     const boxH = 92 + hpNotes.length * 15;
@@ -403,7 +413,7 @@ export function cardSVG(entity, opts = {}) {
   }
 
   // ---- CHECKS + NOTES (authored) ----
-  if (!tpl.hole_pattern) ly += 16;
+  if (!drilled) ly += 16;
   if (checks.length) {
     section(LX, LXE, ly, 'CHECK'); ly += 27;
     for (const c of checks) {
@@ -445,7 +455,7 @@ export function cardSVG(entity, opts = {}) {
   ry += 5;
   line(p, RX, ry, RXE, ry, RULE, 0.8);
   ry += 15;
-  for (const row of [...cutListGrouped([entity]).filter(r => r.nominal !== 'OSB'), ...sheathingRows(members)]) {
+  for (const row of [...cutListGrouped([entity]).filter(r => r.nominal !== 'OSB'), ...sheathingRows(members, mod)]) {
     text(p, RX, ry, String(row.qty));
     text(p, RX + 40, ry, row.part);
     text(p, 690, ry, row.nominal, { fill: SUB });

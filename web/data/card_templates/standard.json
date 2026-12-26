@@ -5,32 +5,30 @@
   "title": "WALL PANEL",
   "materials_nonlumber": [
     { "qty": "—", "text": "3-⅛″ T25 screws" },
+    { "qty": "—", "text": "nails; the build sets size and spacing" },
     { "qty": "—", "text": "2½″ T25 screws", "if": ["exterior"] },
-    { "qty": "1", "text": "house wrap, {wrap_size}", "if": ["exterior"] },
-    { "qty": "—", "text": "house wrap staples", "if": ["exterior"] },
     { "qty": "{batt_count}", "text": "R-19 insulation batt, {oc}″ O.C. × {stud_len}″", "if": ["exterior"] },
     { "qty": "1", "text": "sill gasket, 5½″ × ~{gasket_len}″", "if": ["exterior"] }
   ],
   "tools": [
-    "saw", "cordless drill", "T25 Torx bit", "½″, ¼″ and 1″ drill bits", "framing square", "tape",
+    "saw", "cordless drill", "T25 Torx bit", "framing square", "tape", "hammer or nail gun",
+    { "text": "½″, ¼″ and 1″ drill bits", "if": ["exterior"] },
     { "text": "¾″ paddle bit", "if": ["exterior"] },
-    { "text": "hammer stapler", "if": ["exterior"] },
-    { "text": "house wrap scissors", "if": ["exterior"] },
     { "text": "insulation knife", "if": ["exterior"] }
   ],
   "procedure": [
     { "text": "Cut {stud_count} studs to {stud_len}″ (= {height}″ − {plate_count} plates × 1½″). Cut the plates to {width}″." },
     { "text": "Mark the left edge of each stud on the {stud_plates}: {layout}″ from the left end." },
     { "text": "Screw through the {stud_plates} into each stud (3-⅛″ T25)." },
-    { "text": "Fasten the second top plate on top of the first.", "if": ["double_top_plate"] },
-    { "text": "Drill the bolt holes in both side studs: 24″ from each end and at the center. Left stud ½″, right stud ¼″. Drill the 1″ centering-pin hole 3″ above center." },
-    { "text": "Staple house wrap; 18″ bottom / 6″ top overhang.", "if": ["exterior"] },
+    { "text": "Nail the second top plate on top of the first.", "if": ["double_top_plate"] },
+    { "text": "Drill the bolt holes in both side studs: 24″ from each end and at the center. Left stud ½″, right stud ¼″. Drill the 1″ centering-pin hole 3″ above center.", "if": ["exterior"] },
     { "text": "Fasten OSB, ¾″ down from panel top.", "if": ["exterior"] },
     { "text": "Flip the panel. Fit R-19 batts between the studs.", "if": ["exterior"] },
     { "text": "Apply sill gasket to the bottom plate.", "if": ["exterior"] }
   ],
   "hole_pattern": {
     "label": "BOLT HOLES IN SIDE STUDS",
+    "if": ["exterior"],
     "ends_in": 24,
     "notes": [
       "Left stud ½″ hole (bolt slips). Right stud ¼″ hole (bolt bites).",
@@ -44,6 +42,8 @@
   ],
   "salient": [
     "The last bay is {last_bay}″ because the end stud sits flush with the panel edge.",
-    "Side by side, two panels meet at a doubled stud. Bolt them together there."
+    { "text": "Side by side, two panels meet at a doubled stud. Bolt them together there.", "if": ["exterior"] },
+    { "text": "Side by side, two panels meet at a doubled stud. Nail them together there.", "if": ["interior"] },
+    { "text": "House wrap goes on after the walls are up, not on the panel.", "if": ["exterior"] }
   ]
 }

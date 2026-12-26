@@ -267,3 +267,45 @@ instances:
         sill_height_in: 0
         header_lumber_nominal: "2x4"
         header_plies: 1
+
+  # The double door and garage walls as the Seed Eco-Home 4 is framed. `frame` picks
+  # the layout in web/js/members.js; sizes are the house model's, not nominal.
+  - id: double_door_8x9_2x6_72x78
+    family: aperture_wall_panel
+    parameters:
+      nominal_width_ft: 8.0
+      nominal_height_ft: 8.96875
+      stud_lumber_nominal: "2x6"
+      stud_spacing_oc_in: 16
+      top_plate_count: 1
+      osb_thickness_in: 0.4375
+      exterior_face: south
+      reference_house_orientation: faces_south
+      frame: seh4_double_door
+      aperture:
+        type: double_door
+        rough_opening_width_in: 72.25
+        rough_opening_height_in: 78.5
+        sill_height_in: 0
+        header_lumber_nominal: "2x12"
+        header_plies: 3
+
+  - id: garage_20x13_2x6_194x85
+    family: aperture_wall_panel
+    parameters:
+      nominal_width_ft: 20.0
+      nominal_height_ft: 12.625
+      stud_lumber_nominal: "2x6"
+      stud_spacing_oc_in: 16
+      top_plate_count: 1
+      osb_thickness_in: 0.4375
+      exterior_face: south
+      reference_house_orientation: faces_south
+      frame: seh4_garage
+      aperture:
+        type: garage
+        rough_opening_width_in: 193.5
+        rough_opening_height_in: 84.75
+        sill_height_in: 0
+        header_lumber_nominal: "2x12"
+        header_plies: 3

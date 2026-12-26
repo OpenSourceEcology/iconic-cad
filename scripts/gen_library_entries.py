@@ -6,9 +6,11 @@ from __future__ import annotations
 import argparse
 import difflib
 import pprint
+import re
 import shutil
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 import yaml
@@ -17,6 +19,7 @@ from aperture_envelope import validate_aperture_envelopes
 
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 SOURCE_YAML = ROOT / "wall_instances.yaml"
 MODULE_DIR = ROOT / "library" / "modules"
 WIKI_SOURCE = "https://wiki.opensourceecology.org/wiki/Wall_instances.yaml"
@@ -218,8 +221,19 @@ def plain_wall_role_counts(inst: dict) -> list[dict]:
     return roles
 
 
+def house_role_counts(inst: dict) -> list[dict]:
+    """Role counts for a house wall, read from the member list it is built from."""
+    from seh_lib.wall_builder import boxes_from_members, members_for
+
+    counts = Counter(re.sub(r"_(left|right|\d+)$", "", box[0]) for box in boxes_from_members(members_for(inst["id"]), 1.0))
+    roles = [{"pattern": f"{name}*", "count": count} for name, count in counts.items()]
+    return [*roles, {"pattern": "osb_panel", "count": 1}, {"pattern": "port_*", "count": 2}]
+
+
 def aperture_role_counts(inst: dict) -> list[dict]:
     p = inst["parameters"]
+    if "frame" in p:
+        return house_role_counts(inst)
     a = p["aperture"]
     width_in = p["nominal_width_ft"] * 12.0
     height_in = p["nominal_height_ft"] * 12.0
@@ -243,7 +257,8 @@ def aperture_role_counts(inst: dict) -> list[dict]:
     cripple_count = len(
         cripple_x_positions(width_in, st, p["stud_spacing_oc_in"], (width_in - ro_w) / 2.0, (width_in + ro_w) / 2.0)
     )
-    top_cripple_count = cripple_count if top_plate_z - header_top > (1.0 / 25.4) else 0
+    # A gap thinner than a stud gets no cripples (OSE, December 2026).
+    top_cripple_count = cripple_count if top_plate_z - header_top >= st else 0
 
     roles = [
         {"pattern": "bottom_plate*", "count": 1 if is_window else 2},
@@ -321,6 +336,11 @@ def known_issues(inst: dict) -> list[str]:
             "CAD-AUD-005: current exterior aperture geometry cuts the OSB opening in CAD; expect.yaml records current behavior."
         )
     aperture = p.get("aperture") or {}
+    if "frame" in p:
+        issues.append(
+            "Framed as the Seed Eco-Home 4 model, with one top plate: the second goes on in the field, across the panel joints. OSB is one sheet with the opening cut out; the house model's sheet joints are not drawn."
+        )
+        return issues
     if aperture.get("type") == "double_door":
         issues.append(
             "SOL-01 follow-up: the exterior double door requires two top plates, but its 83 in rough opening plus 2x12 header does not fit below a double stack in the 96 in envelope. It remains single-plate pending an explicit envelope/header decision."

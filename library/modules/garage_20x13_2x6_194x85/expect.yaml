@@ -1,0 +1,70 @@
+envelope:
+  bbox_in:
+    x:
+    - 0.0
+    - 240.0
+    y:
+    - -0.4375
+    - 5.5
+    z:
+    - 0.0
+    - 151.5
+  tolerance_in: 0.05
+solids:
+  min_count: 75
+  roles:
+  - pattern: bottom_plate*
+    count: 2
+  - pattern: upper_plate*
+    count: 7
+  - pattern: king_stud*
+    count: 2
+  - pattern: jack_stud*
+    count: 9
+  - pattern: flat_stud*
+    count: 2
+  - pattern: header*
+    count: 3
+  - pattern: top_plate*
+    count: 5
+  - pattern: upper_stud*
+    count: 27
+  - pattern: block*
+    count: 15
+  - pattern: osb_panel
+    count: 1
+  - pattern: port_*
+    count: 2
+overlap:
+  tolerance_in3: 0.01
+  allowed_contact:
+  - - top_plate
+    - header
+params:
+- key: module_width_in
+  min: 240.0
+  max: 240.0
+- key: module_height_in
+  min: 151.5
+  max: 151.5
+- key: stud_spacing_in
+  min: 16
+  max: 16
+- key: top_plate_count
+  min: 1
+  max: 1
+- key: osb_thickness_in
+  min: 0.4375
+  max: 0.4375
+- key: rough_opening_width_in
+  min: 193.5
+  max: 193.5
+- key: rough_opening_height_in
+  min: 84.75
+  max: 84.75
+- key: sill_height_in
+  min: 0
+  max: 0
+- key: header_plies
+  min: 3
+  max: 3

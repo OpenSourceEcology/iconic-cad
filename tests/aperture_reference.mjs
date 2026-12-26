@@ -186,7 +186,9 @@ const INTERIOR_DOOR_TABLE = [
 //      "standard" row covers 4' modules).
 // ---------------------------------------------------------------------------
 const PT = 1.5;
-for (const mod of ALL_MODULES.filter(m => m.aperture && !m.interior)) {
+// House walls (mod.frame) follow the Seed Eco-Home 4 model, not this document:
+// tests/house_walls.mjs compares them with it piece by piece.
+for (const mod of ALL_MODULES.filter(m => m.aperture && !m.interior && !m.frame)) {
   const id = mod.id;
   const a = mod.aperture;
   const members = membersOf(mod);

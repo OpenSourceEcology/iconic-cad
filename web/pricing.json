@@ -153,6 +153,16 @@
       "nails_center": 16,
       "corner_screws": 4
     },
+    "double_door_8x9_2x6_72x78": {
+      "osb_sheets": 3,
+      "plate_length_ft": 8,
+      "stud_length_ft": 9
+    },
+    "garage_20x13_2x6_194x85": {
+      "osb_sheets": 7,
+      "plate_length_ft": 4,
+      "stud_length_ft": 8
+    },
     "idoor_4x8_2x4_38x83": {
       "osb_sheets": 0,
       "plate_length_ft": 4,

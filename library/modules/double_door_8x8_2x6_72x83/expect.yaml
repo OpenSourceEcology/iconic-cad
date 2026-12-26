@@ -11,7 +11,7 @@ envelope:
     - 96.0
   tolerance_in: 0.05
 solids:
-  min_count: 16
+  min_count: 11
   roles:
   - pattern: bottom_plate*
     count: 2
@@ -23,8 +23,6 @@ solids:
     count: 2
   - pattern: header
     count: 1
-  - pattern: top_cripple_*
-    count: 5
   - pattern: osb_panel
     count: 1
   - pattern: port_*

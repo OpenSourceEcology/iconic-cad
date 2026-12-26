@@ -22,7 +22,7 @@ const short = results
   .filter(result => result.headroomIn < 0)
   .map(result => ({ id: result.id, shortByIn: -result.headroomIn }));
 
-assert.equal(clear.length, 13, 'complete clear-module count');
+assert.equal(clear.length, 15, 'complete clear-module count');
 assert.deepEqual(clear.map(result => result.id), [
   'wall_4x8_2x6_16oc',
   'wall_4x8_2x6_24oc',
@@ -37,6 +37,8 @@ assert.deepEqual(clear.map(result => result.id), [
   'door_out_4x8_2x6_38x83',
   'sliding_8x8_2x6_72x80',
   'idoor_4x8_2x4_38x83',
+  'double_door_8x9_2x6_72x78',
+  'garage_20x13_2x6_194x85',
 ]);
 assert.deepEqual(short, [
   { id: 'double_door_8x8_2x6_72x83', shortByIn: 1.25 },
@@ -49,4 +51,4 @@ for (const mod of ALL_MODULES.filter(mod => mod.interior)) {
   assert.ok(results.find(result => result.id === mod.id).headroomIn >= 0, `${mod.id}: clears envelope`);
 }
 
-console.log('13 modules clear; SOL-03 exceptions are short by exactly 1.25 in and 2.25 in');
+console.log('15 modules clear; SOL-03 exceptions are short by exactly 1.25 in and 2.25 in');

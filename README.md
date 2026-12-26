@@ -251,9 +251,11 @@ Interior wall depth: 3.5" (stud only). Blocking at T-junctions:
 | window_4x10_2x6_36x48 | window | 4' × 10' | 36" × 48", sill 24" | 2x6 + OSB |
 | door_4x8_2x6_38x83 | door (in-swing) | 4' × 8' | 38" × 83" to floor | 2x6 + OSB |
 | door_out_4x8_2x6_38x83 | door (out-swing) | 4' × 8' | 38" × 83" to floor | 2x6 + OSB |
-| double_door_8x8_2x6_72x83 | double door | 8' × 8' | 72" × 83" to floor | 2x6 + OSB |
+| double_door_8x8_2x6_72x83 | double door (kept for saved designs) | 8' × 8' | 72" × 83" to floor | 2x6 + OSB |
 | sliding_8x8_2x6_72x80 | sliding patio | 8' × 8' | 72" × 80" to floor | 2x6 + OSB |
-| garage_9x8_2x6_96x84 | garage | 9' × 8' | 96" × 84" to floor | 2x6 + OSB |
+| garage_9x8_2x6_96x84 | garage (kept for saved designs) | 9' × 8' | 96" × 84" to floor | 2x6 + OSB |
+| double_door_8x9_2x6_72x78 | double door, as built in the Seed Eco-Home 4 | 8' × 8'-11⅝" | 72¼" × 78½" to floor | 2x6 + OSB |
+| garage_20x13_2x6_194x85 | garage wall, as built in the Seed Eco-Home 4 | 20' × 12'-7½" | 16'-1½" × 84¾" to floor | 2x6 + OSB |
 | idoor_4x8_2x4_38x83 | interior door | 4' × 8' | 38" × 83" to floor | 2x4 (no OSB) |
 
 A door is a window taken to the floor — one parametric `aperture_wall_panel`
@@ -321,7 +323,7 @@ generate_wall_library.py # Generate wall module .FCStd files from YAML
 build_lib.py             # One command: validate library entries, regenerate ALL derived artifacts from them
 scripts/bake_geometry.py # freecadcmd worker: bakes cad_library + per-direction .brp + volumes.json
 wall_instances.yaml      # GENERATED from library/modules/*/schema.py (scripts/gen_wall_instances.py) — do not edit
-library/modules/<id>/    # Authored module entries (schema.py, compiler.py, meta.yaml, expect.yaml), 15 modules
+library/modules/<id>/    # Authored module entries (schema.py, compiler.py, meta.yaml, expect.yaml), 17 modules
 seh_lib/                 # Shared FreeCAD wall-panel builders the library entries' compilers call
 ichl_wall/               # ICHL-015 framing compiler (`python3 -m ichl_wall`), instances and OC16/OC24 example packages
 foundation_lib.py        # Python port of the foundation derivation (web/js/region.js + foundation_geom.js) used by compile_from_json.py

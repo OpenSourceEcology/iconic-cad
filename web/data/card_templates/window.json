@@ -1,31 +1,32 @@
 {
   "_license": "Authored card content for the OSE window wall panel. CC BY-SA 4.0 · Iconic CAD / Open Source Ecology.",
-  "_note": "Tokens and \"if\" work as in standard.json. Panel work (screws through the plates, bolt holes, wrap, OSB, insulation, gasket) follows standard.json. Framing order and the opening left covered until install follow docs/aperture_framing_reference.md. Header plies together and flush to the sheathed face: OSE wiki, Wall Module Specification. No source gives fasteners for the header, jacks, cripples, sill or subheader, so no step names one.",
+  "_note": "Tokens and \"if\" work as in standard.json. Panel work (screws through the plates, bolt holes, wrap, OSB, insulation, gasket) follows standard.json. Framing order and the opening left covered until install follow docs/aperture_framing_reference.md. Header plies together and flush to the sheathed face: OSE wiki, Wall Module Specification. Header, jacks, cripples and second top plate are nailed (Marcin Jakubowski, December 2026); nail size and spacing depend on the location, so no step gives one. No source gives fasteners for the sill or subheader. Window panels are the only ones wrapped before they go up. The wrap length depends on the build.",
   "archetype": "window",
   "title": "WINDOW WALL PANEL",
   "materials_nonlumber": [
     { "qty": "—", "text": "3-⅛″ and 2½″ T25 screws" },
-    { "qty": "1", "text": "house wrap, {wrap_size}" },
+    { "qty": "—", "text": "nails; the build sets size and spacing" },
+    { "qty": "1", "text": "house wrap, {wrap_size}; the build sets the length" },
     { "qty": "—", "text": "house wrap staples" },
     { "qty": "—", "text": "R-19 insulation, cut to fit" },
     { "qty": "—", "text": "sill gasket, 5½″ wide" }
   ],
   "tools": [
-    "saw", "cordless drill", "T25 Torx bit", "½″, ¼″ and 1″ drill bits", "framing square", "tape",
+    "saw", "cordless drill", "T25 Torx bit", "½″, ¼″ and 1″ drill bits", "framing square", "tape", "hammer or nail gun",
     "hammer stapler", "house wrap scissors", "insulation knife"
   ],
   "procedure": [
     { "text": "Cut every piece in the cut list." },
     { "text": "Mark left edges on the {stud_plates}, from the left end: king studs {king_layout}″, jack studs {side_layout}″, cripples {cripple_layout}″." },
     { "text": "Screw through the {stud_plates} into each king stud (3-⅛″ T25)." },
-    { "text": "Fasten the jack studs to the bottom plate at their marks." },
-    { "text": "Fasten the {header_plies} header pieces together. Set the header on both jack studs, flush with the exterior face, and fasten it." },
-    { "text": "Fasten the {cripple_count} cripples ({cripple_len}″) between the header and the top plate." },
+    { "text": "Nail the jack studs to the bottom plate at their marks." },
+    { "text": "Nail the {header_plies} header pieces together. Set the header on both jack studs, flush with the exterior face, and nail it." },
+    { "text": "Nail the {cripple_count} cripples ({cripple_len}″) between the header and the top plate." },
     { "text": "Lay the subheader flat on the bottom plate between the jack studs. Stand the {low_cripple_count} cripples ({low_cripple_len}″) on it. Fasten them." },
     { "text": "Fasten the sill flat on those cripples. Its top is {sill_h}″ above the panel bottom." },
-    { "text": "Fasten the second top plate on top of the first.", "if": ["double_top_plate"] },
+    { "text": "Nail the second top plate on top of the first.", "if": ["double_top_plate"] },
     { "text": "Drill the bolt holes in both king studs. See the drawing." },
-    { "text": "Staple house wrap; 18″ bottom / 6″ top overhang." },
+    { "text": "Staple house wrap. Ask the crew lead how far it hangs past the top and bottom." },
     { "text": "Fasten OSB over the whole face, ¾″ down from panel top. Leave the opening covered." },
     { "text": "Flip the panel. Fit R-19 insulation around the opening." },
     { "text": "Apply sill gasket to the bottom plate." }

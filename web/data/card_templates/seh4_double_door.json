@@ -1,0 +1,98 @@
+{
+  "_license": "Authored card content for the Seed Eco-Home 4 double door wall. CC BY-SA 4.0 · Iconic CAD / Open Source Ecology.",
+  "_note": "Tokens and \"if\" work as in standard.json. Framing and sizes: the Seed Eco-Home 4 model (tests/fixtures/seh4_door_walls.json). Nailed joints and house wrap at house level: Marcin Jakubowski, December 2026. Nail size and spacing depend on the location, so no step gives one.",
+  "archetype": "door",
+  "title": "DOUBLE DOOR WALL PANEL",
+  "materials_nonlumber": [
+    {
+      "qty": "—",
+      "text": "3-⅛″ and 2½″ T25 screws"
+    },
+    {
+      "qty": "—",
+      "text": "nails; the build sets size and spacing"
+    },
+    {
+      "qty": "—",
+      "text": "R-19 insulation, cut to fit"
+    },
+    {
+      "qty": "—",
+      "text": "sill gasket, 5½″ wide"
+    }
+  ],
+  "tools": [
+    "saw",
+    "cordless drill",
+    "T25 Torx bit",
+    "½″, ¼″ and 1″ drill bits",
+    "framing square",
+    "tape",
+    "hammer or nail gun",
+    "insulation knife"
+  ],
+  "procedure": [
+    {
+      "text": "Cut every piece in the cut list."
+    },
+    {
+      "text": "Mark left edges on the top plate, from the left end: king studs {king_layout}″."
+    },
+    {
+      "text": "Lay a {plate_piece}″ bottom plate at each end, with {ro_w}″ clear between them."
+    },
+    {
+      "text": "Screw through the bottom plate and top plate into each king stud (3-⅛″ T25)."
+    },
+    {
+      "text": "Nail two jack studs side by side at the inside end of each bottom plate."
+    },
+    {
+      "text": "Nail a {header_len}″ plate flat on top of the jack studs, between the king studs."
+    },
+    {
+      "text": "Stand the {header_plies} header boards on that plate: two together at the outside face, one flush with the inside face. Nail them."
+    },
+    {
+      "text": "Nail the {ro_w}″ board flat across the opening, its underside {header_bottom}″ above the panel bottom."
+    },
+    {
+      "text": "Nail the {short_count} short studs ({short_len}″) between that board and the plate under the header. Left edges: {short_layout}″."
+    },
+    {
+      "text": "Nail a flat 2x4 block in each side bay, {block_up}″ above the panel bottom, flush with the inside face."
+    },
+    {
+      "text": "Drill the bolt holes in both king studs. See the drawing."
+    },
+    {
+      "text": "Fasten OSB over the whole face, ¾″ down from panel top. Leave the opening covered."
+    },
+    {
+      "text": "Flip the panel. Fit R-19 insulation around the opening."
+    },
+    {
+      "text": "Apply sill gasket to the bottom plates."
+    }
+  ],
+  "hole_pattern": {
+    "label": "BOLT HOLES IN KING STUDS",
+    "if": [
+      "exterior"
+    ],
+    "ends_in": 24,
+    "notes": [
+      "Left stud ½″ hole (bolt slips). Right stud ¼″ hole (bolt bites).",
+      "1″ centering-pin hole, 3″ above center. Join panels with 3 lag bolts, ½″."
+    ]
+  },
+  "qc": [
+    "Opening: {ro_w}″ wide × {ro_h}″ high, both diagonals the same",
+    "Top of header tight under the top plate",
+    "Panel: {width}″ × {height}″, both diagonals the same"
+  ],
+  "salient": [
+    "The second top plate goes on after the walls are up, across the joints between panels.",
+    "House wrap goes on after the walls are up. Cut the opening out of the OSB and wrap when the door goes in."
+  ]
+}
