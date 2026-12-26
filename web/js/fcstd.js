@@ -12,6 +12,7 @@
 // =====================================================
 import { doc } from './state.js';
 import { IN_TO_MM } from './constants.js';
+import { getModuleBBox } from './geometry.js';
 import { enumerateMembers } from './members.js';
 import { panelHeightMM } from './designs.js';
 import { regionForLevel } from './region.js';
@@ -321,11 +322,12 @@ export async function exportFcstd(filename = 'house.FCStd') {
   // by the foundation producer so the camera frames everything below grade too.
   const bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, minZ: 0, maxZ: 0 };
   for (const e of ents) {
-    const x0 = e.x_mm - minx, yb = e.y_mm - miny, dp = e.mod.depth_mm;
-    const ft = (e.mod.aperture && e.mod.aperture.height_ft) || (e.mod.id.includes('8.5') ? 8.5 : 8);
-    bounds.minX = Math.min(bounds.minX, x0); bounds.maxX = Math.max(bounds.maxX, x0 + e.mod.width_mm);
-    bounds.minY = Math.min(bounds.minY, -yb - dp); bounds.maxY = Math.max(bounds.maxY, -yb);
-    bounds.maxZ = Math.max(bounds.maxZ, ez(e) + ft * 12 * IN_TO_MM);
+    const x0 = e.x_mm - minx, yb = e.y_mm - miny;
+    const bb = getModuleBBox(e.mod, e.dir);
+    const h = panelHeightMM(enumerateMembers(e.mod)) || e.mod.height_mm;
+    bounds.minX = Math.min(bounds.minX, x0); bounds.maxX = Math.max(bounds.maxX, x0 + bb.w);
+    bounds.minY = Math.min(bounds.minY, -yb - bb.h); bounds.maxY = Math.max(bounds.maxY, -yb);
+    bounds.maxZ = Math.max(bounds.maxZ, ez(e) + h);
   }
 
   // ---- Trade-agnostic export registry (§2) --------------------------------

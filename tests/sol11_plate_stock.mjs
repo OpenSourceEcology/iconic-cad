@@ -12,7 +12,7 @@ import { ALL_MODULES, IN_TO_MM } from '../web/js/constants.js';
 
 let passed = 0, failed = 0;
 const check = (cond, msg) => { if (cond) passed++; else { failed++; console.error(`  FAIL ${msg}`); } };
-const PLATE = new Set(['bottom_plate', 'top_plate', 'sill', 'subheader', 'sill_block']);
+const PLATE = new Set(['bottom_plate', 'top_plate', 'sill', 'subheader', 'sill_block', 'opening_plate', 'upper_plate']);
 
 // 1. The audit repro: every plate maps to the smallest board covering ITS length.
 for (const id of ['double_door_8x8_2x6_72x83', 'garage_9x8_2x6_96x84']) {

@@ -120,13 +120,13 @@ export function lineItemsForEntity(entity) {
 
 // Framing-aware DISPLAY breakdown (studs vs plates per nominal). Only the cost
 // aggregator must stay generic; the rendered rows may name framing concepts.
-function framingBreakdown(placed) {
+export function framingBreakdown(placed) {
   const b = { studs2x6: 0, plates2x6: 0, studs2x4: 0, plates2x4: 0 };
   for (const p of placed) {
     if (p.kind !== 'wall' && p.kind !== 'iwall') continue;
-    const is2x4 = !!p.mod.interior;
     for (const m of enumerateMembers(p.mod)) {
       if (m.nominal !== '2x6' && m.nominal !== '2x4') continue;
+      const is2x4 = m.nominal === '2x4';
       if (STUD_ROLES.has(m.role)) b[is2x4 ? 'studs2x4' : 'studs2x6']++;
       else if (PLATE_ROLES.has(m.role)) b[is2x4 ? 'plates2x4' : 'plates2x6']++;
     }

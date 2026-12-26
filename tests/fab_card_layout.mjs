@@ -167,7 +167,7 @@ for (const n of ['window', 'door']) {
 // ---- the garage wall: cut sizes and the side it is seen from ---------------
 {
   const garage = texts(card(mod('garage_20x13_2x6_194x85'))).map(a => a.t);
-  for (const t of ['6¾″', '24×96″', '96×11¼″', '48×55½″', 'ELEVATION · FROM OUTSIDE']) check(garage.includes(t), `garage wall sheet shows ${t}`);
+  for (const t of ['GARAGE DOOR WALL', '6¾″', '24×96″', '96×11¼″', '48×55½″', 'ELEVATION · FROM OUTSIDE']) check(garage.includes(t), `garage wall sheet shows ${t}`);
 }
 
 // ---- 7. feet and inches -----------------------------------------------------

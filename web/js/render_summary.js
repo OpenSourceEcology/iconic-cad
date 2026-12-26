@@ -56,8 +56,8 @@ function tileLines(mod) {
   const size = `${inFrac(W / IN_TO_MM)}×${inFrac(H / IN_TO_MM)}`;
   if (mod.aperture) {
     const a = mod.aperture;
-    const kind = a.type === 'window' ? 'R.O.' : (a.type === 'door' ? 'door' : a.type);
-    return [`${size} · ${a.ro_w_in}×${a.ro_h_in} ${kind}`, `kings · jacks · ${a.header_plies || 1}-ply hdr`];
+    const kind = a.type === 'window' ? 'R.O.' : (a.type === 'door' ? 'door' : a.type.replaceAll('_', ' '));
+    return [`${size} · ${inFrac(a.ro_w_in)}×${inFrac(a.ro_h_in)} ${kind}`, `kings · jacks · ${a.header_plies || 1}-ply hdr`];
   }
   const studs = members.filter(m => m.role === 'stud').length;
   const plates = members.filter(m => m.role === 'bottom_plate' || m.role === 'top_plate').length;
@@ -193,7 +193,7 @@ export function summaryPage2(runs, entities, levelLabel = null) {
 
 // ===================== PAGE 3 — CUT & PICK LIST =====================
 export function summaryPage3(entities, templates) {
-  const SVW = 850, SVH = 1100;
+  const SVW = 850;
   const walls = entities.filter(e => e.kind === 'wall' || e.kind === 'iwall');
   const cut = cutListGrouped(walls).filter(r => r.nominal !== 'OSB');
   const agg = aggregateLineItems(walls);
@@ -210,33 +210,26 @@ export function summaryPage3(entities, templates) {
     }
   }
 
-  const p = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SVW} ${SVH}" font-family="'Helvetica Neue',Arial,sans-serif">`];
-  p.push(`<defs><style>${SHEET_CSS}</style></defs>`);
-  p.push(`<rect x="0" y="0" width="${SVW}" height="${SVH}" fill="#ffffff"/>`);
-  p.push(`<rect x="12" y="12" width="${SVW - 24}" height="${SVH - 24}" fill="none" stroke="#d8d2c6" stroke-width="1"/>`);
-  p.push(`<text x="40" y="46" class="ink" font-size="19" font-weight="700" letter-spacing=".5">CUT &amp; PICK LIST</text>`);
-  p.push(`<text x="40" y="64" class="sub bsmono" font-size="11">page 3 · whole-build bill, derived from the model BOM</text>`);
-  p.push(`<line x1="40" y1="80" x2="${SVW - 40}" y2="80" stroke="#e6e0d4" stroke-width="1"/>`);
-
   const LX = 40, LXE = SVW - 40;
+  const body = [];
   const head = (y, label) => {
-    p.push(`<text x="${LX}" y="${f2(y)}" class="sec">${esc(label)}</text>`);
-    p.push(`<line x1="${LX}" y1="${f2(y + 8)}" x2="${LXE}" y2="${f2(y + 8)}" stroke="#d8d2c6" stroke-width=".8"/>`);
+    body.push(`<text x="${LX}" y="${f2(y)}" class="sec">${esc(label)}</text>`);
+    body.push(`<line x1="${LX}" y1="${f2(y + 8)}" x2="${LXE}" y2="${f2(y + 8)}" stroke="#d8d2c6" stroke-width=".8"/>`);
   };
   let y = 110;
 
   // CUT LIST (lumber)
   head(y, 'CUT LIST · LUMBER'); y += 28;
-  p.push(`<text x="${LX}" y="${f2(y)}" class="faint bsmono" font-size="9">QTY</text>`);
-  p.push(`<text x="${LX + 60}" y="${f2(y)}" class="faint bsmono" font-size="9">PART</text>`);
-  p.push(`<text x="540" y="${f2(y)}" class="faint bsmono" font-size="9">MAT</text>`);
-  p.push(`<text x="${LXE}" y="${f2(y)}" class="faint bsmono" font-size="9" text-anchor="end">LENGTH</text>`);
-  y += 6; p.push(`<line x1="${LX}" y1="${f2(y)}" x2="${LXE}" y2="${f2(y)}" stroke="#ece7db" stroke-width="1"/>`); y += 18;
+  body.push(`<text x="${LX}" y="${f2(y)}" class="faint bsmono" font-size="9">QTY</text>`);
+  body.push(`<text x="${LX + 60}" y="${f2(y)}" class="faint bsmono" font-size="9">PART</text>`);
+  body.push(`<text x="540" y="${f2(y)}" class="faint bsmono" font-size="9">MAT</text>`);
+  body.push(`<text x="${LXE}" y="${f2(y)}" class="faint bsmono" font-size="9" text-anchor="end">LENGTH</text>`);
+  y += 6; body.push(`<line x1="${LX}" y1="${f2(y)}" x2="${LXE}" y2="${f2(y)}" stroke="#ece7db" stroke-width="1"/>`); y += 18;
   for (const r of cut) {
-    p.push(`<text x="${LX}" y="${f2(y)}" class="ink bsmono" font-size="11">[${r.qty}]</text>`);
-    p.push(`<text x="${LX + 60}" y="${f2(y)}" class="ink" font-size="11">${esc(r.part)}</text>`);
-    p.push(`<text x="540" y="${f2(y)}" class="sub bsmono" font-size="11">${esc(r.nominal)}</text>`);
-    p.push(`<text x="${LXE}" y="${f2(y)}" class="ink bsmono" font-size="11" text-anchor="end">${esc(r.lengthLabel)}</text>`);
+    body.push(`<text x="${LX}" y="${f2(y)}" class="ink bsmono" font-size="11">[${r.qty}]</text>`);
+    body.push(`<text x="${LX + 60}" y="${f2(y)}" class="ink" font-size="11">${esc(r.part)}</text>`);
+    body.push(`<text x="540" y="${f2(y)}" class="sub bsmono" font-size="11">${esc(r.nominal)}</text>`);
+    body.push(`<text x="${LXE}" y="${f2(y)}" class="ink bsmono" font-size="11" text-anchor="end">${esc(r.lengthLabel)}</text>`);
     y += 21;
   }
   y += 18;
@@ -244,8 +237,8 @@ export function summaryPage3(entities, templates) {
   // PICK LIST (OSB + fasteners + non-lumber)
   head(y, 'PICK LIST · SHEATHING · FASTENERS · NON-LUMBER'); y += 28;
   const pick = (label, qtyStr) => {
-    p.push(`<text x="${LX}" y="${f2(y)}" class="ink bsmono" font-size="11">${esc(qtyStr)}</text>`);
-    p.push(`<text x="${LX + 60}" y="${f2(y)}" class="ink" font-size="11">${esc(label)}</text>`);
+    body.push(`<text x="${LX}" y="${f2(y)}" class="ink bsmono" font-size="11">${esc(qtyStr)}</text>`);
+    body.push(`<text x="${LX + 60}" y="${f2(y)}" class="ink" font-size="11">${esc(label)}</text>`);
     y += 20;
   };
   // OSB + hardware from the generic BOM agg (catalog descriptions)
@@ -259,8 +252,17 @@ export function summaryPage3(entities, templates) {
     pick(text, v.hasNum ? `[${Math.round(v.qty)}]` : '—');
   }
   y += 14;
-  p.push(`<text x="${LX}" y="${f2(y)}" class="faint" font-size="9">Lumber + OSB + fasteners summed from the model BOM (bom.js). Non-lumber summed from the per-archetype panel templates × placed instances. Source against local pricing before ordering.</text>`);
+  body.push(`<text x="${LX}" y="${f2(y)}" class="faint" font-size="9">Lumber + OSB + fasteners summed from the model BOM (bom.js). Non-lumber summed from the per-archetype panel templates × placed instances. Source against local pricing before ordering.</text>`);
 
+  const SVH = Math.max(1100, y + 54);
+  const p = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SVW} ${SVH}" font-family="'Helvetica Neue',Arial,sans-serif">`];
+  p.push(`<defs><style>${SHEET_CSS}</style></defs>`);
+  p.push(`<rect x="0" y="0" width="${SVW}" height="${SVH}" fill="#ffffff"/>`);
+  p.push(`<rect x="12" y="12" width="${SVW - 24}" height="${SVH - 24}" fill="none" stroke="#d8d2c6" stroke-width="1"/>`);
+  p.push(`<text x="40" y="46" class="ink" font-size="19" font-weight="700" letter-spacing=".5">CUT &amp; PICK LIST</text>`);
+  p.push(`<text x="40" y="64" class="sub bsmono" font-size="11">page 3 · whole-build bill, derived from the model BOM</text>`);
+  p.push(`<line x1="40" y1="80" x2="${SVW - 40}" y2="80" stroke="#e6e0d4" stroke-width="1"/>`);
+  p.push(body.join('\n'));
   p.push(`<text x="${SVW / 2}" y="${SVH - 20}" font-size="9" fill="#a59f93" text-anchor="middle">Iconic CAD / Open Source Ecology · CC BY-SA 4.0 · generated ${new Date().toISOString().slice(0, 10)}</text>`);
   p.push('</svg>');
   return p.join('\n');

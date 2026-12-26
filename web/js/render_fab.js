@@ -251,7 +251,7 @@ export function cardSVG(entity, opts = {}) {
   // ---- HEADER ----
   p.push('<rect x="12" y="12" width="826" height="60" fill="#faf8f4"/>');
   line(p, 12, 72, 838, 72, '#1a1a1a', 2);
-  const typeTitle = (ro && TYPE_TITLE[mod.aperture.type]) || tpl.title || 'WALL PANEL';
+  const typeTitle = (mod.frame && tpl.title) || (ro && TYPE_TITLE[mod.aperture.type]) || tpl.title || 'WALL PANEL';
   text(p, 40, 42, framing ? framing.title : (isInt ? `INTERIOR ${typeTitle}` : typeTitle), { size: 18, bold: true, spacing: 0.5 });
   const swing = mod.aperture && mod.aperture.swing ? ` · opens ${mod.aperture.swing}` : '';
   text(p, 40, 61, `${nums.width}″ × ${nums.height}″ · ${studNom} @ ${nums.oc}″ O.C.${swing}`, { size: 12, fill: SUB });
@@ -299,9 +299,11 @@ export function cardSVG(entity, opts = {}) {
     for (const z of [0, H]) witness(p, outer, py(z), px(0) - 2, py(z));
     if (foot > 0) dimV(p, inner, py(0), py(foot));
     dimV(p, inner, py(foot), py(head), `${nums.stud_len}″ ${ro ? 'king stud' : 'stud'}`);
-    dimV(p, inner, py(head), py(H));
+    const topDim = `${fr(H - head)}″`;
+    const topFits = textWidth(topDim, DIM.size) + 6 < py(head) - py(H);
+    dimV(p, inner, py(head), py(H), topFits ? topDim : undefined);
     // Plate thicknesses are too short to write along: outside the witness lines.
-    text(p, inner, py(H) - 6, `${fr(H - head)}″`, { ...DIM, anchor: 'middle' });
+    if (!topFits) text(p, inner, py(H) - 6, topDim, { ...DIM, anchor: 'middle' });
     if (foot > 0) text(p, inner, py(0) + 14, `${fr(foot)}″`, { ...DIM, anchor: 'middle' });
     dimV(p, outer, py(0), py(H), ftInLabel(toIn(H)));
   }

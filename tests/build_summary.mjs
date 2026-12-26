@@ -10,13 +10,15 @@
  *
  * Run from repo root: node tests/build_summary.mjs
  */
+import { readFileSync } from 'node:fs';
 import { ALL_MODULES, IN_TO_MM } from '../web/js/constants.js';
 import { enumerateMembers } from '../web/js/members.js';
 import { computeRuns, tagsByEntityId } from '../web/js/runs.js';
 import { computeRegion } from '../web/js/region.js';
 import { bayGapsMM, inFrac, designIdFor } from '../web/js/designs.js';
 import { cutListGrouped } from '../web/js/bom.js';
-import { cardSVG } from '../web/js/render_fab.js';
+import { cardSVG, CARD_TEMPLATES } from '../web/js/render_fab.js';
+import { summaryPage1, summaryPage3 } from '../web/js/render_summary.js';
 
 let passed = 0, failed = 0;
 const mod = id => ALL_MODULES.find(m => m.id === id);
@@ -199,6 +201,27 @@ const memberCount = m => enumerateMembers(m.mod).reduce((s, x) => s + (x.plies |
     if (typeof svg === 'string' && svg.includes('<svg') && svg.includes('W-01')) ok('cardSVG renders (derived-only)');
     else fail('cardSVG output missing <svg>/design id');
   } catch (e) { fail(`cardSVG threw: ${e.message}`); }
+}
+
+// ---- 5. summaryPage3 grows to fit long cut/pick lists (SEH4 house walls) ---
+{
+  const templates = Object.fromEntries(CARD_TEMPLATES.map(n =>
+    [n, JSON.parse(readFileSync(new URL(`../web/data/card_templates/${n}.json`, import.meta.url), 'utf8'))]));
+  const house = ALL_MODULES.filter(m => !m.retired).map((m, i) => ({
+    id: `h${i}`, kind: m.interior ? 'iwall' : 'wall', mod: m, dir: 'south', x_mm: i * 10000, y_mm: 0, level: 'L1',
+  }));
+  const p3 = summaryPage3(house, templates);
+  const svh = Number(p3.match(/viewBox="0 0 850 ([0-9.]+)"/)[1]);
+  const ys = [...p3.matchAll(/<text[^>]*\sy="([^"]+)"[^>]*>([^<]*)<\/text>/g)]
+    .filter(([, , t]) => !t.includes('CC BY-SA'))
+    .map(([, y]) => Number(y));
+  const maxBodyY = Math.max(...ys);
+  if (svh > 1100 && maxBodyY < svh - 30) ok(`summaryPage3 expands viewBox (${svh}) to clear body (${maxBodyY})`);
+  else fail(`summaryPage3 overflow: maxBodyY=${maxBodyY}, viewBox height=${svh}`);
+
+  const p1 = summaryPage1(computeRuns(house));
+  if (p1.includes('72¼×78½ double door') && p1.includes('193½×84¾ garage')) ok('summaryPage1 formats SEH4 opening fractions cleanly');
+  else fail('summaryPage1 missing formatted SEH4 opening fractions');
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
