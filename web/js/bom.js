@@ -16,6 +16,7 @@ import { computeRegion } from './region.js';
 import { getModuleBBox } from './geometry.js';
 import { inFrac } from './designs.js';
 import { isManifestSystemActive, manifestSystemNames } from './systems.js';
+import { footprintDimensions, totalLivingSqFt, fmtFtIn } from './spatial.js';
 
 let pricingData = null;
 
@@ -264,10 +265,15 @@ export function updateBOM() {
   const totalNails = agg['nail_16d_sinker'] || 0;
   const totalScrews = agg['screw_3in'] || 0;
   const fe = foundationEstimate(placed);
+  const fp = footprintDimensions(placed, 'L1');
+  const sqFt = totalLivingSqFt(placed, doc.project?.stories || 1);
+  const costPerSqFt = sqFt > 1 ? totalCost / sqFt : 0;
 
   el.innerHTML = `
     <table style="width:100%; border-collapse:collapse;">
       <tr><td>Modules</td><td style="text-align:right">${placed.length}</td></tr>
+      ${fp ? `<tr><td>Footprint</td><td style="text-align:right">${fmtFtIn(fp.width_ft)} × ${fmtFtIn(fp.depth_ft)}</td></tr>` : ''}
+      ${sqFt > 0 ? `<tr><td>Living area</td><td style="text-align:right">${Math.round(sqFt)} sq ft</td></tr>` : ''}
       <tr><td colspan="2" style="border-top:1px solid #333; padding-top:4px; color:#667; font-weight:bold;">Lumber</td></tr>
       ${b.studs2x6 ? `<tr><td>2x6 studs</td><td style="text-align:right">${b.studs2x6}</td></tr>` : ''}
       ${b.plates2x6 ? `<tr><td>2x6 plates</td><td style="text-align:right">${b.plates2x6}</td></tr>` : ''}
@@ -283,6 +289,7 @@ export function updateBOM() {
       <tr><td>EPS skirt</td><td style="text-align:right">${fe.eps_sf.toFixed(0)} sf</td></tr>` : ''}
       <tr><td colspan="2" style="border-top:1px solid #333; padding-top:6px; color:#4fc3f7; font-weight:bold;">Est. cost</td></tr>
       <tr><td colspan="2" style="text-align:right; font-size:14px; color:#4fc3f7; font-weight:bold;">$${totalCost.toFixed(2)}</td></tr>
+      ${costPerSqFt > 0 ? `<tr><td style="color:#789;">Est. $/sq ft</td><td style="text-align:right; color:#789;">$${costPerSqFt.toFixed(2)}/sf</td></tr>` : ''}
       ${unpriced.length ? `<tr><td colspan="2">Not in the total, no price yet: ${unpriced.join(', ')}</td></tr>` : ''}
     </table>
   `;

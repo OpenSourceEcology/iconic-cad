@@ -780,12 +780,18 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
       <a href="https://gitlab.com/collindesantis/iconic-cad" target="_blank" rel="noopener" style="color:inherit">v1 by Collin DeSantis</a></p>
   </div>
 
-  <!-- Three main action buttons near bottom -->
+  <!-- Main action buttons near bottom -->
   <div class="home-primary-buttons">
 
     <button class="home-btn" id="btn-home-design">
       <span class="home-btn-icon">+</span>
       <span class="home-btn-name">DESIGN ECO HOME</span>
+    </button>
+
+    <button class="home-btn" id="btn-home-resume" style="display:none; border-color:#43a047;">
+      <span class="home-btn-icon">&#x21BA;</span>
+      <span class="home-btn-name">RESUME LAST DESIGN</span>
+      <span class="home-btn-sub" style="display:block; font-size:10px; color:#9fd8ff; margin-top:4px; font-weight:normal; letter-spacing:0.3px;"></span>
     </button>
 
     <button class="home-btn" id="btn-home-load">
@@ -800,12 +806,13 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
 <!-- END HOME VIEW -->
 
 <div id="sidebar">
-  <!-- Top-left action row: HOME then SAVE WORK -->
+  <!-- Top-left action row: HOME, SAVE WORK, SETTINGS -->
   <div id="sidebar-actions">
     <!-- HOME button — returns to the landing screen with a confirm guard -->
     <button id="btn-go-home">HOME</button>
     <button id="btn-save-work">SAVE WORK</button>
   </div>
+  <button id="btn-project-settings" style="padding:6px 8px; background:#16213e; color:#9fd8ff; border:1px solid #3a5a8a; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold; letter-spacing:0.6px; font-family:'Space Mono','Courier New',monospace;">PROJECT SETTINGS</button>
   <div class="sidebar-title">TRADES</div>
   <!-- Trade switcher — vertical, top→bottom, arrow points to next trade.
        Order is fixed: FRAMING → FOUNDATION → 3D PREVIEW. Per-trade state
@@ -831,6 +838,8 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
       <button id="btn-undo">Undo</button>
       <button id="btn-redo">Redo</button>
       <button id="btn-erase" class="btn-erase">Erase</button>
+      <button id="btn-claim" title="Click walls to assign builder initials for build packets">Claim</button>
+      <button id="btn-fit" title="Center and fit layout in view">Fit</button>
       <button id="btn-save-module" class="btn-save-module">Save as Module</button>
       <button id="btn-rotate" style="display:none;">&#x21BB; Rotate (R)</button>
     </div>
@@ -852,6 +861,12 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
     <div id="fnd-layer-controls" style="display:none; position:absolute; top:8px; right:8px; background:rgba(15,25,40,0.82); padding:5px 10px; border-radius:4px; font-size:12px; color:#b0c4d8; z-index:10; user-select:none;">
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="fnd-show-beam" checked> Beam</label>
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="fnd-show-skirt" checked> Skirt</label>
+    </div>
+    <!-- Conceptual roof & layer controls shown in 3D PREVIEW trade. -->
+    <div id="view3d-layer-controls" style="display:none; position:absolute; top:8px; right:8px; background:rgba(15,25,40,0.86); padding:6px 10px; border-radius:4px; font-size:11px; color:#b0c4d8; z-index:10; user-select:none; border:1px solid #2a3a5c;">
+      <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-roof"> Roof <span style="color:#789; font-weight:normal;">(conceptual)</span></label>
+      <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-floor" checked> Floor plane</label>
+      <button type="button" id="v3d-fit" style="margin-top:4px; width:100%; padding:3px 6px; background:#16213e; color:#9fd8ff; border:1px solid #3a5a8a; border-radius:3px; cursor:pointer; font-size:10px; font-family:'Space Mono',monospace;">Reset Camera</button>
     </div>
   </div>
 
@@ -990,9 +1005,10 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
 <!-- Project Options modal — write-once setup, opens on DESIGN ECO HOME.
      No close/backdrop/Esc exit: the only way out is the GO button. -->
 <div id="options-modal">
-  <div id="options-modal-inner">
+  <div id="options-modal-inner" style="position:relative;">
+    <button type="button" id="opt-close" style="display:none; position:absolute; top:12px; right:12px; background:none; border:none; color:#9ab; font-size:18px; cursor:pointer;" aria-label="Close">✕</button>
     <h2>// PROJECT SETUP //</h2>
-    <p class="opt-sub">Set this build's basics once. These bake into the design file and feed the framing, foundation, and build summary later.</p>
+    <p class="opt-sub">Set this build's basics. You can update name, stories, or climate zone later via Project Settings.</p>
 
     <div class="opt-field">
       <label for="opt-name">Project Name</label>
@@ -1007,6 +1023,22 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
         <option value="obi">OBI modules</option>
       </select>
       <div class="opt-system-note">VCS-12 and OBI modules enable exterior wall placement only; downstream trade and export tools remain disabled.</div>
+    </div>
+
+    <div class="opt-field" id="opt-preset-wrap">
+      <label for="opt-preset">Starting Layout</label>
+      <select id="opt-preset">
+        <option value="blank">Blank Canvas (place walls yourself)</option>
+        <option value="cabin">16′ × 24′ Cabin (enclosed shell + door &amp; windows)</option>
+        <option value="starter">24′ × 24′ Starter Home (enclosed shell + door &amp; windows)</option>
+        <option value="ecohome">24′ × 32′ Eco Home (enclosed shell + door &amp; windows)</option>
+        <option value="custom">Custom Rectangle (4′ increments)…</option>
+      </select>
+      <div id="opt-custom-dims" style="display:none; gap:8px; margin-top:6px; align-items:center;">
+        <label style="font-size:11px; color:#9ab;">Width (ft) <input type="number" id="opt-width-ft" min="8" max="64" step="4" value="24" style="width:64px; margin-left:4px;"></label>
+        <label style="font-size:11px; color:#9ab;">Depth (ft) <input type="number" id="opt-depth-ft" min="8" max="64" step="4" value="16" style="width:64px; margin-left:4px;"></label>
+        <label style="font-size:11px; color:#9ab; cursor:pointer;"><input type="checkbox" id="opt-with-openings" checked> Door &amp; windows</label>
+      </div>
     </div>
 
     <div class="opt-field">
@@ -1047,27 +1079,33 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
      GO writes one derived foundation entity and enters Foundation REVIEW. -->
 <div id="foundation-modal">
   <div id="foundation-modal-inner">
-    <h2>// FOUNDATION //</h2>
-    <p class="opt-sub">Autogenerated from your Level-1 silhouette and climate zone. The defaults are sized for this build — change them only if you know why.</p>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+      <h2 style="margin:0;">// FOUNDATION //</h2>
+      <div id="fnd-unit-toggle" style="display:inline-flex; border:1px solid #3a5a8a; border-radius:4px; overflow:hidden; font-size:11px;">
+        <button type="button" id="fnd-unit-in" class="active" style="padding:3px 8px; border:none; cursor:pointer; background:#2e7d32; color:#fff; font-family:'Space Mono',monospace; font-weight:bold;">in</button>
+        <button type="button" id="fnd-unit-mm" style="padding:3px 8px; border:none; cursor:pointer; background:#0f1830; color:#8a93a8; font-family:'Space Mono',monospace; font-weight:bold;">mm</button>
+      </div>
+    </div>
+    <p class="opt-sub">Autogenerated from your Level-1 silhouette and climate zone. Conceptual estimate — not engineered.</p>
 
     <div class="opt-field">
-      <label for="fnd-skirt">Frost Skirt Depth (mm)</label>
-      <input type="number" id="fnd-skirt" class="fnd-input" step="1" min="1" spellcheck="false">
+      <label for="fnd-skirt">Frost Skirt Depth (<span class="fnd-unit-lbl">in</span>)</label>
+      <input type="number" id="fnd-skirt" class="fnd-input" step="0.5" min="0.1" spellcheck="false">
       <div class="fnd-note">Prefilled from your climate-zone frost depth.</div>
     </div>
 
     <div class="opt-field">
-      <label for="fnd-slab">Slab Thickness (mm)</label>
-      <input type="number" id="fnd-slab" class="fnd-input" step="0.1" min="1" spellcheck="false">
+      <label for="fnd-slab">Slab Thickness (<span class="fnd-unit-lbl">in</span>)</label>
+      <input type="number" id="fnd-slab" class="fnd-input" step="0.5" min="0.1" spellcheck="false">
     </div>
 
     <div class="opt-field">
-      <label>Grade Beam Size (mm)</label>
+      <label>Grade Beam Size (<span class="fnd-unit-lbl">in</span>)</label>
       <div class="fnd-row">
         <div class="fnd-col"><span class="fnd-sub">Width</span>
-          <input type="number" id="fnd-beam-w" class="fnd-input" step="0.1" min="1" spellcheck="false"></div>
+          <input type="number" id="fnd-beam-w" class="fnd-input" step="0.5" min="0.1" spellcheck="false"></div>
         <div class="fnd-col"><span class="fnd-sub">Depth</span>
-          <input type="number" id="fnd-beam-d" class="fnd-input" step="0.1" min="1" spellcheck="false"></div>
+          <input type="number" id="fnd-beam-d" class="fnd-input" step="0.5" min="0.1" spellcheck="false"></div>
       </div>
     </div>
 

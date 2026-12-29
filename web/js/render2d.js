@@ -11,6 +11,8 @@ import { IN_TO_MM, APERTURE_GAP } from './constants.js';
 import { regionForLevel } from './region.js';
 import { moduleGridMM } from './systems.js';
 import { entityPlanRect } from './plan_rects.js';
+import { footprintDimensions, openEndpoints, detectRooms, fmtFtIn } from './spatial.js';
+import { ownerInitials, ownerColor } from './designs.js';
 
 const canvas = document.getElementById('design-canvas');
 const ctx = canvas.getContext('2d');
@@ -181,6 +183,16 @@ export function draw2d() {
     for (const p of placed) if (p.level === 'L1' && p.kind !== 'foundation') drawGhost(p);
   }
 
+  // Subtle enclosed-floor tint on the active level when shell is closed.
+  const activeRegion = regionForLevel(doc.activeLevel);
+  if (activeRegion.isEnclosed) {
+    ctx.fillStyle = 'rgba(67, 160, 71, 0.08)';
+    for (const r of activeRegion.rects) {
+      ctx.fillRect(view.offsetX + mmToPx(r.x_mm), view.offsetY + mmToPx(r.y_mm),
+                   mmToPx(r.w_mm), mmToPx(r.h_mm));
+    }
+  }
+
   // Draw active-level modules
   activeEnts.forEach((p) => {
     const r = entityPlanRect(p);
@@ -260,7 +272,120 @@ export function draw2d() {
       ctx.arc(ppx, ppy, 3, 0, Math.PI * 2);
       ctx.fill();
     });
+
+    // Builder claim badge (entity.owner)
+    if (p.owner) {
+      const cx = px + pw / 2;
+      const cy = py + ph / 2;
+      ctx.save();
+      ctx.fillStyle = ownerColor(p.owner);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ownerInitials(p.owner), cx, cy + 0.5);
+      ctx.restore();
+    }
   });
+
+  // Exterior overall footprint dimension lines (top width & left depth).
+  const fp = footprintDimensions(placed, doc.activeLevel);
+  if (fp && fp.width_mm > 0 && fp.depth_mm > 0) {
+    const x0 = view.offsetX + mmToPx(fp.minX);
+    const x1 = view.offsetX + mmToPx(fp.maxX);
+    const y0 = view.offsetY + mmToPx(fp.minY);
+    const y1 = view.offsetY + mmToPx(fp.maxY);
+    const off = 22;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(159, 216, 255, 0.55)';
+    ctx.fillStyle = '#9fd8ff';
+    ctx.lineWidth = 1;
+    ctx.font = 'bold 11px "Space Mono", monospace';
+    // Top horizontal dimension
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 - off); ctx.lineTo(x1, y0 - off);
+    ctx.moveTo(x0, y0 - off - 5); ctx.lineTo(x0, y0 - off + 5);
+    ctx.moveTo(x1, y0 - off - 5); ctx.lineTo(x1, y0 - off + 5);
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(fmtFtIn(fp.width_ft), (x0 + x1) / 2, y0 - off - 4);
+    // Left vertical dimension
+    ctx.beginPath();
+    ctx.moveTo(x0 - off, y0); ctx.lineTo(x0 - off, y1);
+    ctx.moveTo(x0 - off - 5, y0); ctx.lineTo(x0 - off + 5, y0);
+    ctx.moveTo(x0 - off - 5, y1); ctx.lineTo(x0 - off + 5, y1);
+    ctx.stroke();
+    ctx.translate(x0 - off - 6, (y0 + y1) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(fmtFtIn(fp.depth_ft), 0, 0);
+    ctx.restore();
+  }
+
+  // Room dimension labels when enclosed.
+  if (activeRegion.isEnclosed) {
+    const rooms = detectRooms(placed, doc.activeLevel);
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const rm of rooms) {
+      const rx = view.offsetX + mmToPx(rm.cx_mm);
+      const ry = view.offsetY + mmToPx(rm.cy_mm);
+      ctx.fillStyle = 'rgba(220, 238, 255, 0.78)';
+      ctx.font = 'bold 11px "Space Mono", monospace';
+      ctx.fillText(`${fmtFtIn(rm.width_ft)} × ${fmtFtIn(rm.depth_ft)}`, rx, ry - 6);
+      ctx.fillStyle = 'rgba(159, 216, 255, 0.65)';
+      ctx.font = '10px "Space Mono", monospace';
+      ctx.fillText(`${Math.round(rm.sqFt)} sq ft`, rx, ry + 8);
+    }
+    ctx.restore();
+  } else if (activeEnts.some(e => e.kind === 'wall')) {
+    // Highlight unconnected exterior wall ends in amber so users see where the shell is open.
+    const gaps = openEndpoints(placed, doc.activeLevel);
+    ctx.save();
+    for (const g of gaps) {
+      const gx = view.offsetX + mmToPx(g.x);
+      const gy = view.offsetY + mmToPx(g.y);
+      ctx.strokeStyle = '#ffb300';
+      ctx.fillStyle = 'rgba(255, 179, 0, 0.28)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(gx, gy, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Draw in-place swap highlight when hovering a compatible existing wall.
+  if (ui.dragState && ui.swapTarget != null && placed[ui.swapTarget]) {
+    const t = placed[ui.swapTarget];
+    const r = entityPlanRect(t);
+    const sx = view.offsetX + mmToPx(r.x0);
+    const sy = view.offsetY + mmToPx(r.y0);
+    const pw = mmToPx(r.w_mm);
+    const ph = mmToPx(r.h_mm);
+    ctx.save();
+    ctx.fillStyle = 'rgba(67, 160, 71, 0.35)';
+    ctx.strokeStyle = '#66bb6a';
+    ctx.lineWidth = 2.5;
+    ctx.fillRect(sx, sy, pw, ph);
+    ctx.strokeRect(sx, sy, pw, ph);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 10px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SWAP', sx + pw / 2, sy + ph / 2);
+    ctx.restore();
+  }
 
   // Draw snap indicator
   if (ui.snapTarget && ui.dragState) {
@@ -283,7 +408,7 @@ export function draw2d() {
   }
 
   // Draw drag preview at cursor
-  if (ui.dragState && !ui.snapTarget) {
+  if (ui.dragState && !ui.snapTarget && ui.swapTarget == null) {
     const bb = getModuleBBox(ui.dragState.mod, ui.dragState.dir);
     const pw = mmToPx(bb.w);
     const ph = mmToPx(bb.h);
@@ -311,12 +436,22 @@ export function draw2d() {
 
   // Status
   const status = document.getElementById('status');
-  if (ui.dragState) {
+  if (ui.claimMode) {
+    status.textContent = ui.claimOwner
+      ? `Claim mode (${ownerInitials(ui.claimOwner)}): click walls to assign/clear · Esc to exit`
+      : 'Claim mode (unclaim): click walls to clear owner · Esc to exit';
+  } else if (ui.dragState && ui.swapTarget != null) {
+    status.textContent = `Click to swap wall with ${ui.dragState.mod.label}`;
+  } else if (ui.dragState) {
     status.textContent = ui.snapTarget
-      ? `Snap: (${ui.snapTarget.x_mm.toFixed(0)}, ${ui.snapTarget.y_mm.toFixed(0)}) mm`
-      : `Dragging ${ui.dragState.mod.label} ${ui.dragState.dir}`;
+      ? `Snap: (${ui.snapTarget.x_mm.toFixed(0)}, ${ui.snapTarget.y_mm.toFixed(0)}) mm · R rotate · Esc cancel`
+      : `Placing ${ui.dragState.mod.label} (${ui.dragState.dir}) · R rotate · Space+drag pan`;
   } else {
-    status.textContent = `${placed.length} modules placed`;
+    const fpLabel = fp ? ` · ${fmtFtIn(fp.width_ft)} × ${fmtFtIn(fp.depth_ft)}` : '';
+    const openMsg = (!activeRegion.isEnclosed && activeEnts.some(e => e.kind === 'wall'))
+      ? ' · open ends highlighted in amber'
+      : '';
+    status.textContent = `${placed.length} modules placed${fpLabel}${openMsg} · Space+drag to pan`;
   }
 
   // Show/hide rotate button

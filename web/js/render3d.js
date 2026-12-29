@@ -58,13 +58,21 @@ const matConcrete = new THREE.MeshLambertMaterial({ color: 0x9a9a9a });
 // EPS skirt — more transparent than the beam/slab so it clearly reads as foam.
 const matEPS      = new THREE.MeshLambertMaterial({ color: 0xd98cb3, transparent: true, opacity: 0.35 });
 
-// Foundation layer visibility (toggled from the foundation-review UI).
+// Foundation & 3D preview layer visibility.
 let _showBeam  = true;
 let _showSkirt = true;
+let _showRoof  = false;
+let _showFloor = true;
 
 export function setFoundationLayerVisible(layer, on) {
   if (layer === 'beam')  _showBeam  = on;
   if (layer === 'skirt') _showSkirt = on;
+  rebuildModel3D();
+}
+
+export function setPreviewLayerVisible(layer, on) {
+  if (layer === 'roof')  _showRoof  = on;
+  if (layer === 'floor') _showFloor = on;
   rebuildModel3D();
 }
 
@@ -319,7 +327,7 @@ export function rebuildModel3D() {
   //   (joists, rim, subfloor). Emit ONLY the transparent plane now — no solids,
   //   no joists, no BOM. (§6 / §0)
   const l2 = doc.levels.find(l => l.id === 'L2');
-  if (l2) {
+  if (l2 && _showFloor) {
     const region = regionForLevel('L1');
     if (region.isEnclosed) {
       const planeMat = new THREE.MeshBasicMaterial({
@@ -334,6 +342,34 @@ export function rebuildModel3D() {
           l2BaseZ,
         );
         modelRoot.add(plane);
+      }
+    }
+  }
+
+  // Conceptual roof envelope (toggleable in 3D Preview — not engineered trusses).
+  if (_showRoof && _renderMode !== 'foundation-review') {
+    const l2Walls = placed.filter(p => p.level === 'L2');
+    const topLevel = l2Walls.length ? 'L2' : 'L1';
+    const topWalls = l2Walls.length ? l2Walls : l1Walls;
+    const topRegion = regionForLevel(topLevel);
+    if (topRegion.isEnclosed && topWalls.length) {
+      const topH = Math.max(...topWalls.map(p => isManifestSystem(p.mod.system)
+        ? (p.mod.height_mm || 96 * IN_TO_MM)
+        : panelHeightMM(enumerateMembers(p.mod))));
+      const roofZ = zForLevel(topLevel) + topH + 150;
+      const roofMat = new THREE.MeshLambertMaterial({
+        color: 0x607d8b, transparent: true, opacity: 0.35, depthWrite: false,
+      });
+      const overhang = 304.8; // 12" conceptual eave
+      for (const r of topRegion.rects) {
+        addBoxTo(
+          modelRoot,
+          r.w_mm + overhang, r.h_mm + overhang, 240,
+          r.x_mm - minX + r.w_mm / 2,
+          -(r.y_mm - minY + r.h_mm / 2),
+          roofZ,
+          roofMat,
+        );
       }
     }
   }

@@ -23,6 +23,8 @@ import { exportIfc, ifcFilename } from './ifc.js';
 import { exportFabDrawings } from './render_fab.js';
 import { generateBuildSummary } from './render_summary.js';
 import { framingEditable } from './trades.js';
+import { reopenProjectOptions } from './options.js';
+import { footprintDimensions } from './spatial.js';
 import { activeSystem, isManifestSystemActive, manifestPaletteModules, manifestSystemNames } from './systems.js';
 import { showSystemDisabled } from './notices.js';
 import { saveCustomModuleFromDocument } from './custom_save.js';
@@ -48,8 +50,12 @@ function pickModule(mod, dir) {
   if (mod.interior) dir = isHorizontal(dir) ? 'north' : 'east';
   ui.dragState = { mod, dir };
   ui.snapTarget = null;
+  ui.swapTarget = null;
+  ui.runPreview = null;
   ui.eraseMode = false;
+  ui.claimMode = false;
   document.getElementById('btn-erase').classList.remove('active');
+  document.getElementById('btn-claim')?.classList.remove('active');
   canvas.style.cursor = 'copy';
   requestDraw();
 }
@@ -309,13 +315,42 @@ function setPlaceDir(dir) {
 // =====================================================
 function clearAll() {
   if (!framingEditable()) return; // framing locked after advancing
+  if (doc.entities.length === 0) return;
+  if (!confirm(`Clear all ${doc.entities.length} modules from this layout? (You can Undo afterward.)`)) return;
+  const removed = doc.entities.slice();
   doc.entities.length = 0;
-  history.length = 0;
+  history.push({ type: 'clearAll', modules: removed });
   future.length = 0;
-  ui.nextId = 0;
   ui.dragState = null;
   ui.snapTarget = null;
+  ui.swapTarget = null;
+  ui.runPreview = null;
   markModelChanged();
+}
+
+// Center and zoom the 2D canvas to fit all placed walls on the active level
+// (or all levels if the active level is empty).
+export function fitView2D() {
+  if (!canvas.width || !canvas.height) return;
+  const fp = footprintDimensions(doc.entities, doc.activeLevel)
+    || footprintDimensions(doc.entities, 'L1');
+  if (!fp) {
+    view.zoom = 0.15;
+    view.offsetX = canvas.width / 2;
+    view.offsetY = canvas.height / 2;
+    requestDraw();
+    return;
+  }
+  const padPx = 90;
+  const availW = Math.max(120, canvas.width - padPx * 2);
+  const availH = Math.max(120, canvas.height - padPx * 2);
+  const z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.min(availW / fp.width_mm, availH / fp.depth_mm)));
+  view.zoom = z;
+  const cx = (fp.minX + fp.maxX) / 2;
+  const cy = (fp.minY + fp.maxY) / 2;
+  view.offsetX = canvas.width / 2 - cx * z;
+  view.offsetY = canvas.height / 2 - cy * z;
+  requestDraw();
 }
 
 // Robust removal of ALL Level-2 entities + their undo/redo history. Used when a
@@ -356,6 +391,12 @@ function undoLast() {
     }
   } else if (action.type === 'erase') {
     doc.entities.splice(action.index, 0, action.module);
+  } else if (action.type === 'clearAll') {
+    doc.entities.push(...action.modules);
+  } else if (action.type === 'swap') {
+    action.entity.mod = action.prevMod;
+  } else if (action.type === 'claim') {
+    action.entity.owner = action.prevOwner;
   }
   future.push(action);
   markModelChanged();
@@ -372,6 +413,12 @@ function redoLast() {
   } else if (action.type === 'erase') {
     const idx = doc.entities.indexOf(action.module);
     if (idx >= 0) doc.entities.splice(idx, 1);
+  } else if (action.type === 'clearAll') {
+    doc.entities.length = 0;
+  } else if (action.type === 'swap') {
+    action.entity.mod = action.nextMod;
+  } else if (action.type === 'claim') {
+    action.entity.owner = action.nextOwner;
   }
   history.push(action);
   markModelChanged();
@@ -380,13 +427,41 @@ function redoLast() {
 function toggleErase() {
   if (!framingEditable()) return; // framing locked after advancing
   ui.eraseMode = !ui.eraseMode;
+  if (ui.eraseMode) {
+    ui.claimMode = false;
+    document.getElementById('btn-claim')?.classList.remove('active');
+  }
   const btn = document.getElementById('btn-erase');
   btn.classList.toggle('active', ui.eraseMode);
   if (ui.eraseMode) {
     ui.dragState = null;
     ui.snapTarget = null;
+    ui.swapTarget = null;
     canvas.style.cursor = 'not-allowed';
   } else {
+    canvas.style.cursor = 'crosshair';
+  }
+  requestDraw();
+}
+
+function toggleClaim() {
+  if (!framingEditable()) return;
+  if (!ui.claimMode) {
+    const current = ui.claimOwner || '';
+    const entered = window.prompt('Builder initials or name to assign to clicked walls (leave blank to unclaim):', current);
+    if (entered === null) return; // cancelled
+    ui.claimOwner = entered.trim();
+    ui.claimMode = true;
+    ui.eraseMode = false;
+    ui.dragState = null;
+    ui.snapTarget = null;
+    ui.swapTarget = null;
+    document.getElementById('btn-erase')?.classList.remove('active');
+    document.getElementById('btn-claim')?.classList.add('active');
+    canvas.style.cursor = 'pointer';
+  } else {
+    ui.claimMode = false;
+    document.getElementById('btn-claim')?.classList.remove('active');
     canvas.style.cursor = 'crosshair';
   }
   requestDraw();
@@ -537,7 +612,8 @@ function wireCanvas() {
   }, { passive: false });
 
   canvas.addEventListener('mousedown', (e) => {
-    if (e.button === 1) {
+    // Pan with middle-mouse OR Space+left-drag (for trackpads & standard mice).
+    if (e.button === 1 || (e.button === 0 && ui.spaceDown)) {
       e.preventDefault();
       ui.isPanning = true;
       ui.panStartX = e.clientX;
@@ -545,6 +621,38 @@ function wireCanvas() {
       canvas.style.cursor = 'grabbing';
     }
   });
+
+  // Helper: find an existing same-level, same-width, same-class wall under the
+  // cursor for 1-click in-place module swapping (e.g. plain wall -> window/door).
+  function findSwapCandidate(px_x, px_y, dragMod) {
+    if (!dragMod) return -1;
+    const idx = findModuleAt(px_x, px_y);
+    if (idx < 0) return -1;
+    const target = doc.entities[idx];
+    if (!target || !target.mod) return -1;
+    if (!!target.mod.interior !== !!dragMod.interior) return -1;
+    if (Math.abs(target.mod.width_mm - dragMod.width_mm) > 2) return -1;
+    if (target.mod.id === dragMod.id) return -1;
+    return idx;
+  }
+
+  // Helper: auto-orient on snap when the current direction has no snap near cursor.
+  function findSnapAutoOrient(mx, my, mod, currentDir) {
+    const direct = findSnap(mx, my, mod, currentDir);
+    if (direct) return { snap: direct, dir: currentDir };
+    if (doc.entities.length === 0) return { snap: null, dir: currentDir };
+    const dirs = mod.interior ? ['north', 'east'] : DIRECTIONS;
+    let best = null, bestDir = currentDir, bestD = Infinity;
+    for (const d of dirs) {
+      if (d === currentDir) continue;
+      const cand = findSnap(mx, my, mod, d);
+      if (!cand) continue;
+      const bb = getModuleBBox(mod, d);
+      const dist = Math.hypot(cand.x_mm + bb.w / 2 - mx, cand.y_mm + bb.h / 2 - my);
+      if (dist < bestD) { bestD = dist; best = cand; bestDir = d; }
+    }
+    return { snap: best, dir: bestDir };
+  }
 
   canvas.addEventListener('mousemove', (e) => {
     const rect = canvas.getBoundingClientRect();
@@ -563,20 +671,55 @@ function wireCanvas() {
     if (ui.dragState) {
       const mx = pxToMm(ui.mouseCanvasX - view.offsetX);
       const my = pxToMm(ui.mouseCanvasY - view.offsetY);
-      ui.snapTarget = findSnap(mx, my, ui.dragState.mod, ui.dragState.dir);
+      if (!ui.dragState.assembly) {
+        const swapIdx = findSwapCandidate(ui.mouseCanvasX, ui.mouseCanvasY, ui.dragState.mod);
+        if (swapIdx >= 0) {
+          ui.swapTarget = swapIdx;
+          ui.snapTarget = null;
+          requestDraw();
+          return;
+        }
+      }
+      ui.swapTarget = null;
+      const res = ui.dragState.assembly
+        ? { snap: findSnap(mx, my, ui.dragState.mod, ui.dragState.dir), dir: ui.dragState.dir }
+        : findSnapAutoOrient(mx, my, ui.dragState.mod, ui.dragState.dir);
+      ui.snapTarget = res.snap;
+      if (res.snap && res.dir !== ui.dragState.dir) {
+        ui.dragState.dir = res.dir;
+        ui.placeDir = res.dir;
+        refreshDirSelector();
+      }
       requestDraw();
     }
   });
 
   canvas.addEventListener('mouseup', (e) => {
-    if (e.button === 1 && ui.isPanning) {
+    if ((e.button === 1 || e.button === 0) && ui.isPanning) {
       ui.isPanning = false;
-      canvas.style.cursor = ui.dragState ? 'copy' : 'crosshair';
+      canvas.style.cursor = ui.spaceDown ? 'grab' : (ui.dragState ? 'copy' : (ui.claimMode ? 'pointer' : 'crosshair'));
     }
   });
 
   canvas.addEventListener('click', (e) => {
+    if (ui.spaceDown) return; // pan release, not placement
     if (!framingEditable()) return; // framing locked after advancing — read-only
+    if (ui.claimMode) {
+      const rect = canvas.getBoundingClientRect();
+      const idx = findModuleAt(e.clientX - rect.left, e.clientY - rect.top);
+      if (idx >= 0) {
+        const entity = doc.entities[idx];
+        const prevOwner = entity.owner || null;
+        const nextOwner = ui.claimOwner ? (prevOwner === ui.claimOwner ? null : ui.claimOwner) : null;
+        if (prevOwner !== nextOwner) {
+          entity.owner = nextOwner;
+          history.push({ type: 'claim', entity, prevOwner, nextOwner });
+          future.length = 0;
+          markModelChanged();
+        }
+      }
+      return;
+    }
     if (ui.eraseMode) {
       const rect = canvas.getBoundingClientRect();
       const idx = findModuleAt(e.clientX - rect.left, e.clientY - rect.top);
@@ -589,6 +732,20 @@ function wireCanvas() {
       return;
     }
     if (ui.dragState) {
+      // In-place swap: replace an existing same-width wall's module directly.
+      if (!ui.dragState.assembly && ui.swapTarget != null && doc.entities[ui.swapTarget]) {
+        const target = doc.entities[ui.swapTarget];
+        const prevMod = target.mod;
+        const nextMod = ui.dragState.mod;
+        if (prevMod.id !== nextMod.id) {
+          target.mod = nextMod;
+          history.push({ type: 'swap', entity: target, prevMod, nextMod });
+          future.length = 0;
+          ui.swapTarget = null;
+          markModelChanged();
+        }
+        return;
+      }
       const rect = canvas.getBoundingClientRect();
       const mx = pxToMm((e.clientX - rect.left) - view.offsetX);
       const my = pxToMm((e.clientY - rect.top) - view.offsetY);
@@ -706,13 +863,15 @@ function wireCanvas() {
 // =====================================================
 const HOTKEYS = [
   { key: 'Escape', ctrl: false, shift: false, action: () => {
-      ui.dragState = null; ui.snapTarget = null; ui.eraseMode = false;
+      ui.dragState = null; ui.snapTarget = null; ui.swapTarget = null; ui.eraseMode = false; ui.claimMode = false;
       document.getElementById('btn-erase').classList.remove('active');
+      document.getElementById('btn-claim')?.classList.remove('active');
       canvas.style.cursor = 'crosshair'; requestDraw();
   }},
   { key: 'z', ctrl: true,  shift: false, action: undoLast },
   { key: 'z', ctrl: true,  shift: true,  action: redoLast },
   { key: 'r', ctrl: false, shift: false, action: rotateCW },
+  { key: 'f', ctrl: false, shift: false, action: fitView2D },
   { key: 'c', ctrl: false, shift: false, action: () => { ui.blockingMode = 'C'; requestDraw(); }},
   { key: 't', ctrl: false, shift: false, action: () => { ui.blockingMode = 'T'; requestDraw(); }},
 ];
@@ -721,14 +880,28 @@ function wireHotkeys() {
   document.addEventListener('keydown', (e) => {
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.code === 'Space' && !ui.spaceDown) {
+      e.preventDefault();
+      ui.spaceDown = true;
+      canvas.style.cursor = 'grab';
+      return;
+    }
+    const modKey = !!(e.ctrlKey || e.metaKey);
     for (const hk of HOTKEYS) {
       if (e.key.toLowerCase() === hk.key.toLowerCase() &&
-          !!e.ctrlKey === hk.ctrl &&
+          modKey === hk.ctrl &&
           !!e.shiftKey === hk.shift) {
         e.preventDefault();
         hk.action();
         return;
       }
+    }
+  });
+  document.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') {
+      ui.spaceDown = false;
+      ui.isPanning = false;
+      canvas.style.cursor = ui.dragState ? 'copy' : (ui.eraseMode ? 'not-allowed' : (ui.claimMode ? 'pointer' : 'crosshair'));
     }
   });
 }
@@ -748,13 +921,18 @@ export function initUI() {
 
   // Save Work — one-click download of the current layout.
   document.getElementById('btn-save-work').addEventListener('click', () => saveLayout());
+  document.getElementById('btn-project-settings')?.addEventListener('click', () => reopenProjectOptions());
 
   // Toolbar
   document.getElementById('btn-clear').addEventListener('click', clearAll);
   document.getElementById('btn-undo').addEventListener('click', undoLast);
   document.getElementById('btn-redo').addEventListener('click', redoLast);
   document.getElementById('btn-erase').addEventListener('click', toggleErase);
+  document.getElementById('btn-claim')?.addEventListener('click', toggleClaim);
+  document.getElementById('btn-fit')?.addEventListener('click', fitView2D);
   document.getElementById('btn-rotate').addEventListener('click', rotateCW);
+  window.addEventListener('iconic:fit2d', () => requestAnimationFrame(fitView2D));
+  window.addEventListener('iconic:loaded', () => requestAnimationFrame(fitView2D));
 
   // Load input (hidden file picker)
   document.getElementById('load-input').addEventListener('change', loadLayout);

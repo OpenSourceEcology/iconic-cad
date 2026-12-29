@@ -18,12 +18,13 @@
 import { doc, ui } from './state.js';
 import { regionForLevel } from './region.js';
 import { switchTab } from './ui.js';
-import { setRenderMode, resize3d, setFoundationLayerVisible } from './render3d.js';
+import { setRenderMode, resize3d, setFoundationLayerVisible, setPreviewLayerVisible, fitCamera } from './render3d.js';
 import { openFoundationModal } from './foundation.js';
 import { markModelChanged } from './app.js';
 import { shellEnclosed } from './export_gate.js';
 import { isManifestSystemActive, manifestSystemNames } from './systems.js';
 import { showSystemDisabled } from './notices.js';
+import { silhouetteKey } from './spatial.js';
 
 export const TRADES = ['framing', 'foundation', '3d'];
 
@@ -95,6 +96,8 @@ function applyLayout(trade) {
   // Show/hide the beam+skirt layer toggles in the 3D viewport.
   const layerCtrl = document.getElementById('fnd-layer-controls');
   if (layerCtrl) layerCtrl.style.display = inFoundation ? '' : 'none';
+  const v3dCtrl = document.getElementById('view3d-layer-controls');
+  if (v3dCtrl) v3dCtrl.style.display = trade === '3d' ? '' : 'none';
 
   // Dim + disable framing controls when viewing a locked framing trade.
   const locked = trade === 'framing' && ui.reachedTrade > 0;
@@ -189,22 +192,32 @@ function onNext() {
   setActiveTrade(TRADES[ai + 1]);
 }
 
-// EDIT (framing) / REGENERATE (foundation) a locked trade: warn, un-generate
-// everything ahead, drop the frontier back, resume control here.
+let _toastTimer = null;
+function showTradeToast(msg) {
+  const el = document.getElementById('trade-toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// EDIT (framing) / REGENERATE (foundation) a locked trade:
+// Framing EDIT unlocks editing without immediately destroying the foundation.
+// Only if the L1 exterior silhouette actually changes does the foundation clear.
 function onEdit() {
   const ai = TRADES.indexOf(ui.activeTrade);
   if (ai >= ui.reachedTrade) return; // not a locked trade — nothing to edit
 
   if (ui.activeTrade === 'framing') {
-    if (!confirm('Editing framing will un-generate the foundation and every later trade. Continue?')) return;
-    ungenerateAbove(0);
     ui.reachedTrade = 0;
-    markModelChanged();
-    setActiveTrade('framing'); // frontier → controls resume
+    setActiveTrade('framing'); // frontier → controls resume; foundation kept unless L1 footprint changes
+    showTradeToast('Framing unlocked. Interior/aperture edits keep your foundation.');
   } else if (ui.activeTrade === 'foundation') {
-    if (!confirm('Regenerating the foundation will un-generate every later trade. Continue?')) return;
+    if (!confirm('Regenerating the foundation will replace the current foundation settings. Continue?')) return;
     ungenerateAbove(1);  // clear anything ahead of foundation (none yet)
     clearFoundation();   // drop the current foundation so the popup regenerates it
+    ui.foundationSilhouette = null;
     ui.reachedTrade = 1;
     markModelChanged();
     setActiveTrade('foundation'); // frontier + not-done → reopens the autogen popup
@@ -226,14 +239,33 @@ export function initTrades() {
     setFoundationLayerVisible('skirt', e.target.checked);
   });
 
+  // 3D Preview conceptual layer toggles
+  document.getElementById('v3d-show-roof')?.addEventListener('change', e => {
+    setPreviewLayerVisible('roof', e.target.checked);
+  });
+  document.getElementById('v3d-show-floor')?.addEventListener('change', e => {
+    setPreviewLayerVisible('floor', e.target.checked);
+  });
+  document.getElementById('v3d-fit')?.addEventListener('click', () => fitCamera());
+
   // GO in the foundation popup wrote the entity → enter review + re-gate.
   window.addEventListener('iconic:foundation', () => {
+    ui.foundationSilhouette = silhouetteKey(doc.entities);
     setRenderMode('foundation-review');
     refreshTradeUI();
   });
 
-  // Model changed (place/erase/load) → the framing gate may have flipped.
-  window.addEventListener('iconic:model', refreshTradeUI);
+  // Model changed (place/erase/load) → check if L1 exterior footprint diverged
+  // from the generated foundation, then re-evaluate trade gates.
+  window.addEventListener('iconic:model', () => {
+    if (foundationDone() && ui.foundationSilhouette != null &&
+        silhouetteKey(doc.entities) !== ui.foundationSilhouette) {
+      clearFoundation();
+      ui.foundationSilhouette = null;
+      showTradeToast('Level-1 footprint changed — foundation cleared for regeneration.');
+    }
+    refreshTradeUI();
+  });
 
   // New design / Options GO → start fresh at the framing frontier.
   window.addEventListener('iconic:project', () => setActiveTrade('framing'));
@@ -241,6 +273,7 @@ export function initTrades() {
   // Successful load → set the frontier to match what's already built, then land
   // on framing (locked for review if anything downstream exists).
   window.addEventListener('iconic:loaded', () => {
+    ui.foundationSilhouette = foundationDone() ? silhouetteKey(doc.entities) : null;
     ui.reachedTrade = foundationDone() ? 2 : (framingDone() ? 1 : 0);
     setActiveTrade('framing');
   });

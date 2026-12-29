@@ -14,8 +14,10 @@
 // enumerator, the library, 3D, or any trade. The climate bundle is latent —
 // stored for later features to read. See the seam comment below.
 // =====================================================
-import { doc } from './state.js';
+import { doc, ui, ensureLevel2 } from './state.js';
 import { setActiveSystem } from './systems.js';
+import { generateRectShell, SHELL_PRESETS } from './shells.js';
+import { markModelChanged } from './app.js';
 
 // ---------------------------------------------------------------------------
 // resolveClimate(zone) — PURE. The reference implementation of the
@@ -62,9 +64,14 @@ const form = {
   system: 'seh',
   stories: 1,
   zone: 5,
+  preset: 'blank',
+  widthFt: 24,
+  depthFt: 16,
+  withOpenings: true,
 };
 
-let _confirmed = false; // write-once latch — GO sets this; modal never reopens
+let _confirmed = false; // write-once latch for initial setup
+let _editMode = false;  // true when reopened via SETTINGS button
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -89,22 +96,82 @@ function validate() {
   return valid;
 }
 
+function renderPresetUI() {
+  const wrap = document.getElementById('opt-preset-wrap');
+  const customRow = document.getElementById('opt-custom-dims');
+  if (wrap) {
+    // Only show starter shell presets on fresh SEH designs (not when editing settings later).
+    wrap.style.display = (!_editMode && form.system === 'seh' && doc.entities.length === 0) ? '' : 'none';
+  }
+  if (customRow) {
+    customRow.style.display = form.preset === 'custom' ? 'flex' : 'none';
+  }
+}
+
+function closeEditModal() {
+  if (!_editMode) return;
+  _editMode = false;
+  document.getElementById('options-modal')?.classList.remove('open');
+}
+
 // ---------------------------------------------------------------------------
 // GO — flush form → doc.project, close, latch shut.
 // ---------------------------------------------------------------------------
 function onGo() {
   if (!validate()) return;
 
+  // Guard 2→1 story demotion when Level 2 walls exist.
+  if (_editMode && doc.project.stories === 2 && form.stories === 1 &&
+      doc.entities.some(e => e.level === 'L2')) {
+    if (!confirm('Switching to single story will remove all Level 2 walls. Continue?')) return;
+    for (let i = doc.entities.length - 1; i >= 0; i--) {
+      if (doc.entities[i].level === 'L2') doc.entities.splice(i, 1);
+    }
+    doc.levels = doc.levels.filter(l => l.id !== 'L2');
+    doc.activeLevel = 'L1';
+  }
+
   doc.project = {
     name: (form.name || '').trim() || 'Untitled Eco Home',
     system: form.system,
     stories: form.stories,
-    climate: resolveClimate(form.zone), // latent bundle; no consumer yet (seam above)
+    climate: resolveClimate(form.zone),
   };
   setActiveSystem(form.system);
+  if (form.stories === 2) ensureLevel2();
+
+  // Starter shell generation on fresh SEH designs when a preset was chosen.
+  const shouldGenerate = !_editMode && form.system === 'seh' &&
+    doc.entities.length === 0 && form.preset && form.preset !== 'blank';
+  if (shouldGenerate) {
+    const presetObj = SHELL_PRESETS.find(p => p.id === form.preset);
+    const widthFt = form.preset === 'custom' ? form.widthFt : (presetObj?.widthFt || 24);
+    const depthFt = form.preset === 'custom' ? form.depthFt : (presetObj?.depthFt || 16);
+    const withOpenings = form.preset === 'custom' ? form.withOpenings : !!presetObj?.withOpenings;
+    const shell = generateRectShell({
+      widthFt,
+      depthFt,
+      withOpenings,
+      system: 'seh',
+      level: 'L1',
+      layer: 'structural',
+      startId: ui.nextId,
+    });
+    if (shell.length) {
+      doc.entities.push(...shell);
+      ui.nextId += shell.length;
+    }
+  }
 
   _confirmed = true;
+  _editMode = false;
   document.getElementById('options-modal').classList.remove('open');
+  if (shouldGenerate) {
+    markModelChanged();
+    window.dispatchEvent(new Event('iconic:fit2d'));
+  } else if (doc.entities.length > 0) {
+    markModelChanged();
+  }
   // Tell the UI the project intent is set (the floor switcher shows for 2-story).
   window.dispatchEvent(new Event('iconic:project'));
 }
@@ -117,10 +184,15 @@ function onGo() {
 // ---------------------------------------------------------------------------
 export function resetProjectOptions() {
   _confirmed = false;
+  _editMode = false;
   form.name = 'Untitled Eco Home';
   form.system = 'seh';
   form.stories = 1;
   form.zone = 5;
+  form.preset = 'blank';
+  form.widthFt = 24;
+  form.depthFt = 16;
+  form.withOpenings = true;
   const nameInput = document.getElementById('opt-name');
   if (nameInput) nameInput.value = form.name;
   const zoneSel = document.getElementById('opt-zone');
@@ -130,15 +202,50 @@ export function resetProjectOptions() {
     systemSel.value = form.system;
     systemSel.disabled = doc.entities.length > 0;
   }
+  const presetSel = document.getElementById('opt-preset');
+  if (presetSel) presetSel.value = form.preset;
+  renderPresetUI();
 }
 
 // ---------------------------------------------------------------------------
 // Open — called from home.js right after showDesign(). No-op once confirmed.
 // ---------------------------------------------------------------------------
 export function openProjectOptions() {
-  if (_confirmed) return; // write-once: never reopen this session
+  if (_confirmed) return; // write-once: never reopen automatically this session
+  _editMode = false;
+  const closeBtn = document.getElementById('opt-close');
+  if (closeBtn) closeBtn.style.display = 'none';
+  const goBtn = document.getElementById('opt-go');
+  if (goBtn) goBtn.textContent = 'GO';
   document.getElementById('options-modal').classList.add('open');
   renderStories();
+  renderPresetUI();
+  validate();
+}
+
+// Reopen project settings in edit mode from the sidebar SETTINGS button.
+export function reopenProjectOptions() {
+  _editMode = true;
+  form.name = doc.project?.name || 'Untitled Eco Home';
+  form.system = doc.project?.system || 'seh';
+  form.stories = doc.project?.stories || 1;
+  form.zone = doc.project?.climate?.iecc_zone || 5;
+  const nameInput = document.getElementById('opt-name');
+  if (nameInput) nameInput.value = form.name;
+  const zoneSel = document.getElementById('opt-zone');
+  if (zoneSel) zoneSel.value = String(form.zone);
+  const systemSel = document.getElementById('opt-system');
+  if (systemSel) {
+    systemSel.value = form.system;
+    systemSel.disabled = doc.entities.length > 0;
+  }
+  const closeBtn = document.getElementById('opt-close');
+  if (closeBtn) closeBtn.style.display = '';
+  const goBtn = document.getElementById('opt-go');
+  if (goBtn) goBtn.textContent = 'SAVE SETTINGS';
+  document.getElementById('options-modal').classList.add('open');
+  renderStories();
+  renderPresetUI();
   validate();
 }
 
@@ -162,9 +269,42 @@ export function initProjectOptions() {
       }
       form.system = systemSel.value;
       setActiveSystem(form.system);
+      renderPresetUI();
       validate();
     });
   }
+
+  const presetSel = document.getElementById('opt-preset');
+  if (presetSel) {
+    presetSel.value = form.preset;
+    presetSel.addEventListener('change', () => {
+      form.preset = presetSel.value;
+      renderPresetUI();
+    });
+  }
+  const widthIn = document.getElementById('opt-width-ft');
+  if (widthIn) {
+    widthIn.value = String(form.widthFt);
+    widthIn.addEventListener('input', () => { form.widthFt = Math.max(8, Math.min(64, parseInt(widthIn.value, 10) || 24)); });
+  }
+  const depthIn = document.getElementById('opt-depth-ft');
+  if (depthIn) {
+    depthIn.value = String(form.depthFt);
+    depthIn.addEventListener('input', () => { form.depthFt = Math.max(8, Math.min(64, parseInt(depthIn.value, 10) || 16)); });
+  }
+  const openingsCb = document.getElementById('opt-with-openings');
+  if (openingsCb) {
+    openingsCb.checked = form.withOpenings;
+    openingsCb.addEventListener('change', () => { form.withOpenings = openingsCb.checked; });
+  }
+
+  document.getElementById('opt-close')?.addEventListener('click', closeEditModal);
+  document.getElementById('options-modal')?.addEventListener('click', (e) => {
+    if (_editMode && e.target === document.getElementById('options-modal')) closeEditModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (_editMode && e.key === 'Escape') closeEditModal();
+  });
 
   document.getElementById('opt-stories-single')
     ?.addEventListener('click', () => { form.stories = 1; renderStories(); validate(); });

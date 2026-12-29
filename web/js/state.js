@@ -94,9 +94,13 @@ export function resetDoc() {
   ui.nextId = 0;
   ui.dragState = null;
   ui.snapTarget = null;
+  ui.swapTarget = null;
+  ui.runPreview = null;
   ui.eraseMode = false;
+  ui.claimMode = false;
   ui.activeTrade = 'framing';
   ui.reachedTrade = 0;
+  ui.foundationSilhouette = null;
 }
 
 // ---- View (camera over the 2D plan) --------------------------------------
@@ -110,7 +114,12 @@ export const view = {
 export const ui = {
   dragState: null,     // { mod, dir }
   snapTarget: null,    // { x_mm, y_mm, connection? } or null
+  swapTarget: null,    // existing entity index when hovering same-width wall to swap in-place
+  runPreview: null,    // array of { x_mm, y_mm } when Shift-dragging a wall run
   eraseMode: false,
+  claimMode: false,    // click walls to assign builder initials (entity.owner)
+  claimOwner: '',      // active builder initials/name for Claim mode
+  spaceDown: false,    // Space+drag panning on trackpads/mice
   mouseCanvasX: 0,
   mouseCanvasY: 0,
   blockingMode: 'C',   // 'C' or 'T'
@@ -132,6 +141,7 @@ export const ui = {
   // done-ness is still DERIVED from the model (region enclosure / foundation).
   activeTrade: 'framing', // 'framing' | 'foundation' | '3d'
   reachedTrade: 0,        // index into TRADES of the frontier (0 = framing)
+  foundationSilhouette: null, // L1 exterior silhouetteKey when foundation was generated
 };
 
 // ---- Undo / redo ----------------------------------------------------------

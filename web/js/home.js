@@ -6,6 +6,8 @@
 import { openProjectOptions, resetProjectOptions } from './options.js';
 import { resetDoc } from './state.js';
 import { markModelChanged } from './app.js';
+import { readDraft } from './autosave.js';
+import { applyLoadedData } from './load.js';
 
 // ---------------------------------------------------------------------------
 // HERO MEDIA CONFIG — optional full-bleed media layer behind the home view.
@@ -92,7 +94,21 @@ function resumeVideos() {
 // ---------------------------------------------------------------------------
 // View switching — called from buttons and from main.js boot
 // ---------------------------------------------------------------------------
+function refreshResumeButton() {
+  const btn = document.getElementById('btn-home-resume');
+  if (!btn) return;
+  const draft = readDraft();
+  if (!draft) {
+    btn.style.display = 'none';
+    return;
+  }
+  btn.style.display = '';
+  const sub = btn.querySelector('.home-btn-sub');
+  if (sub) sub.textContent = `${draft.name} · ${draft.count} modules`;
+}
+
 export function showHome() {
+  refreshResumeButton();
   document.getElementById('home-view').style.display = '';
   if (!_reduced) {
     resumeVideos();
@@ -140,6 +156,18 @@ export function initHome() {
     openProjectOptions();
   });
   document.getElementById('btn-home-load').addEventListener('click', onLoadClick);
+  document.getElementById('btn-home-resume')?.addEventListener('click', () => {
+    const draft = readDraft();
+    if (!draft) return;
+    try {
+      applyLoadedData(draft.data);
+      markModelChanged();
+      window.dispatchEvent(new Event('iconic:project'));
+      window.dispatchEvent(new Event('iconic:loaded'));
+    } catch (err) {
+      alert(`Could not restore autosaved design: ${err.message}`);
+    }
+  });
 
   // A successful load (io.js) switches home → design view, deterministically.
   // Harmless if already in design view (showDesign is idempotent).

@@ -7,6 +7,8 @@ import { draw2d } from './render2d.js';
 import { rebuildModel3D } from './render3d.js';
 import { updateBOM } from './bom.js';
 import { invalidateRegion } from './region.js';
+import { doc } from './state.js';
+import { saveDraft } from './autosave.js';
 
 // Document mutated (place / erase / undo / redo / clear / load).
 export function markModelChanged() {
@@ -14,6 +16,7 @@ export function markModelChanged() {
   updateBOM();
   rebuildModel3D();
   draw2d();
+  saveDraft(doc);
   // Trade gates (framing enclosure, foundation existence) are derived from the
   // model, so re-evaluate the trade rail / NEXT TRADE button on every change.
   window.dispatchEvent(new Event('iconic:model'));
