@@ -44,7 +44,7 @@ let _dragStartY        = null;
 let _speedAtDragStart  = DEFAULT_SPEED;
 let _polarAtDragStart  = Math.PI * 5 / 12;
 
-// Procedural wood-grain & OSB flake textures (offscreen canvas, zero network/assets).
+// Procedural wood-grain, OSB, siding, standing-seam roof, ground & sky textures.
 function makeWoodTexture(baseHex, grainHex) {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
@@ -89,15 +89,117 @@ function makeOsbTexture() {
   return tex;
 }
 
-const texPine  = makeWoodTexture('#deb068', '#9c6e2c');
-const texIPine = makeWoodTexture('#e3ca9e', '#a88a5a');
-const texOSB   = makeOsbTexture();
+function makeSidingTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#c89e6e';
+  ctx.fillRect(0, 0, 128, 128);
+  // Subtle horizontal clapboard / cedar plank courses
+  for (let y = 0; y < 128; y += 16) {
+    ctx.fillStyle = 'rgba(255,248,236,0.16)';
+    ctx.fillRect(0, y, 128, 3);
+    ctx.fillStyle = 'rgba(74,48,22,0.22)';
+    ctx.fillRect(0, y + 14, 128, 2);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+function makeStandingSeamTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let x = 0; x < 128; x += 16) {
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(x, 0, 2, 128);
+    ctx.fillStyle = '#2c3747';
+    ctx.fillRect(x + 2, 0, 2, 128);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 3);
+  return tex;
+}
+
+function makeSiteGroundTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#9bb087';
+  ctx.fillRect(0, 0, 256, 256);
+  const tones = ['#8fa57b', '#a6ba93', '#869c72', '#b0c29c'];
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = tones[i % tones.length];
+    ctx.globalAlpha = 0.35;
+    const x = (i * 73) % 256, y = (i * 41) % 256;
+    ctx.fillRect(x, y, 4 + (i % 7), 3 + (i % 5));
+  }
+  // Subtle site reference grid lines
+  ctx.globalAlpha = 0.12;
+  ctx.strokeStyle = '#536647';
+  ctx.lineWidth = 1;
+  for (let p = 0; p < 256; p += 64) {
+    ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 256); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(256, p); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(18, 18);
+  return tex;
+}
+
+function makeSkyTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 4; c.height = 256;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0.0, '#6ba6dc');
+  grad.addColorStop(0.45, '#b6d8f2');
+  grad.addColorStop(0.75, '#e8f2fa');
+  grad.addColorStop(1.0, '#dce6dc');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c);
+  return tex;
+}
+
+const texPine   = makeWoodTexture('#deb068', '#9c6e2c');
+const texIPine  = makeWoodTexture('#e3ca9e', '#a88a5a');
+const texOSB    = makeOsbTexture();
+const texSiding = makeSidingTexture();
+const texSeam   = makeStandingSeamTexture();
+const texGround = makeSiteGroundTexture();
+const texSky    = makeSkyTexture();
 
 const matLumber      = new THREE.MeshStandardMaterial({ color: 0xe3b972, map: texPine, roughness: 0.78, metalness: 0.02 });
 const matOSB         = new THREE.MeshStandardMaterial({ color: 0xd0be96, map: texOSB, roughness: 0.88, metalness: 0.0 });
 const matIWallLumber = new THREE.MeshStandardMaterial({ color: 0xe5cca2, map: texIPine, roughness: 0.80, metalness: 0.02 });
 const matGlass       = new THREE.MeshStandardMaterial({ color: 0x7ec8e3, transparent: true, opacity: 0.36, roughness: 0.14, metalness: 0.18, side: THREE.DoubleSide, depthWrite: false });
 const matEdge        = new THREE.LineBasicMaterial({ color: 0x3b2c1a, transparent: true, opacity: 0.38 });
+
+// Finished Home mode materials
+const matSiding       = new THREE.MeshStandardMaterial({ color: 0xd4a97a, map: texSiding, roughness: 0.76, metalness: 0.02 });
+const matDrywall      = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.92, metalness: 0.0 });
+const matTrim         = new THREE.MeshStandardMaterial({ color: 0xf8f9fb, roughness: 0.55, metalness: 0.04 });
+const matDoorWood     = new THREE.MeshStandardMaterial({ color: 0x7c4a26, map: texPine, roughness: 0.52, metalness: 0.05 });
+const matGarageDoor   = new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: 0.62, metalness: 0.08 });
+const matHardware     = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.32, metalness: 0.8 });
+const matStandingSeam = new THREE.MeshStandardMaterial({ color: 0x526278, map: texSeam, roughness: 0.42, metalness: 0.45 });
+const matFascia       = new THREE.MeshStandardMaterial({ color: 0x2f3b4a, roughness: 0.6, metalness: 0.15 });
+const matSiteGround   = new THREE.MeshStandardMaterial({ color: 0xffffff, map: texGround, roughness: 0.96, metalness: 0.0 });
 
 // Transparent framing variants — the foundation REVIEW mode ghosts the walls
 // (same 0.18 opacity the L2 floor standin uses) so the solid foundation reads
@@ -157,6 +259,19 @@ let _showFloor    = true;
 let _showStair    = true;
 let _showFixtures = true;
 
+// Daylight vs Blueprint environment + Framing vs Finished home mode
+let _envMode    = 'daylight'; // 'daylight' | 'blueprint'
+let _visualMode = 'framing';  // 'framing' | 'finished'
+let _sunHour    = 10.5;       // 6.0 (6 AM) .. 18.0 (6 PM)
+
+// Scene lights & ground references for live sun/environment updates
+let _hemiLight   = null;
+let _sunLight    = null;
+let _fillLight   = null;
+let _groundMesh  = null;
+let _sceneExtent = 6000;
+let _sceneMinZ   = 0;
+
 // First-person walkthrough camera state
 let _walkthrough = false;
 const _walkPos = new THREE.Vector3(0, 0, 1650);
@@ -179,6 +294,110 @@ export function setPreviewLayerVisible(layer, on) {
   if (layer === 'stair')    _showStair    = on;
   if (layer === 'fixtures') _showFixtures = on;
   rebuildModel3D();
+}
+
+export function formatSunHour(h) {
+  const clamped = Math.max(6, Math.min(18, Number(h) || 10.5));
+  const hrs = Math.floor(clamped);
+  const mins = Math.round((clamped - hrs) * 60);
+  const h12 = ((hrs + 11) % 12) + 1;
+  const ampm = hrs >= 12 ? 'PM' : 'AM';
+  return `${h12}:${String(mins).padStart(2, '0')} ${ampm}`;
+}
+
+function updateSunAndEnvironment() {
+  if (!scene || !renderer) return;
+  const daylight = _envMode === 'daylight' && _renderMode !== 'foundation-review';
+  if (daylight) {
+    scene.background = texSky || new THREE.Color(0xcde2f5);
+    scene.fog = new THREE.Fog(0xdbe8f4, Math.max(24000, _sceneExtent * 4), Math.max(85000, _sceneExtent * 14));
+    renderer.setClearColor(0xcde2f5);
+  } else {
+    scene.background = null;
+    scene.fog = null;
+    renderer.setClearColor(0x111828);
+  }
+  if (_groundMesh) {
+    _groundMesh.visible = daylight;
+    _groundMesh.position.set(_target.x, _target.y, _sceneMinZ - 8);
+  }
+  if (_hemiLight) {
+    _hemiLight.color.setHex(daylight ? 0xeef6ff : 0xf2f7ff);
+    _hemiLight.groundColor.setHex(daylight ? 0x6f7d65 : 0x3b4252);
+    _hemiLight.intensity = daylight ? 0.85 : 0.95;
+  }
+  if (_sunLight) {
+    // Map sunHour (6..18) -> solar elevation & azimuth; respect project northDeg
+    const t = Math.max(0, Math.min(1, (_sunHour - 6) / 12)); // 0=6AM, 0.5=noon, 1=6PM
+    const elev = Math.max(0.14, Math.sin(t * Math.PI) * 1.12); // ~8° to ~64°
+    const northRad = ((doc.project?.northDeg || 0) * Math.PI) / 180;
+    // East (+X at 6AM) -> South (-Y at noon) -> West (-X at 6PM)
+    const az = Math.PI * (0.0 - t) + northRad;
+    const dist = Math.max(12000, _sceneExtent * 2.6);
+    const horizDist = Math.cos(elev) * dist;
+    _sunLight.position.set(
+      _target.x + Math.cos(az) * horizDist,
+      _target.y + Math.sin(az) * horizDist,
+      _target.z + Math.sin(elev) * dist,
+    );
+    _sunLight.target.position.copy(_target);
+    _sunLight.target.updateMatrixWorld();
+    _sunLight.castShadow = daylight;
+    // Warm golden light near sunrise/sunset, crisp daylight at midday
+    const warmth = 1 - Math.sin(t * Math.PI);
+    _sunLight.color.setRGB(1.0, 0.96 - warmth * 0.16, 0.90 - warmth * 0.30);
+    _sunLight.intensity = daylight ? (0.85 + Math.sin(t * Math.PI) * 0.55) : 0.95;
+
+    const half = Math.max(5500, _sceneExtent * 1.15);
+    const sc = _sunLight.shadow.camera;
+    sc.left = -half; sc.right = half;
+    sc.top = half; sc.bottom = -half;
+    sc.near = 500; sc.far = dist * 3;
+    sc.updateProjectionMatrix();
+  }
+  if (_fillLight) {
+    _fillLight.intensity = daylight ? 0.22 : 0.35;
+  }
+  const sunLbl = document.getElementById('v3d-sun-label');
+  if (sunLbl) sunLbl.textContent = formatSunHour(_sunHour);
+  renderOnce();
+}
+
+export function setEnvMode(mode) {
+  _envMode = mode === 'blueprint' ? 'blueprint' : 'daylight';
+  const btnDay = document.getElementById('v3d-env-daylight');
+  const btnBp  = document.getElementById('v3d-env-blueprint');
+  if (btnDay) btnDay.classList.toggle('active', _envMode === 'daylight');
+  if (btnBp)  btnBp.classList.toggle('active', _envMode === 'blueprint');
+  const sunRow = document.getElementById('v3d-sun-row');
+  if (sunRow) sunRow.style.display = _envMode === 'daylight' ? '' : 'none';
+  updateSunAndEnvironment();
+}
+
+export function setSunHour(hour) {
+  _sunHour = Math.max(6, Math.min(18, Number(hour) || 10.5));
+  const slider = document.getElementById('v3d-sun-slider');
+  if (slider && Math.abs(Number(slider.value) - _sunHour) > 0.01) slider.value = String(_sunHour);
+  updateSunAndEnvironment();
+}
+
+export function setVisualMode(mode) {
+  _visualMode = mode === 'finished' ? 'finished' : 'framing';
+  const btnFrm = document.getElementById('v3d-mode-framing');
+  const btnFin = document.getElementById('v3d-mode-finished');
+  if (btnFrm) btnFrm.classList.toggle('active', _visualMode === 'framing');
+  if (btnFin) btnFin.classList.toggle('active', _visualMode === 'finished');
+  // In Finished mode, automatically enable roof if user hasn't explicitly toggled it off
+  const roofCb = document.getElementById('v3d-show-roof');
+  if (_visualMode === 'finished' && !_showRoof) {
+    _showRoof = true;
+    if (roofCb) roofCb.checked = true;
+  }
+  rebuildModel3D();
+}
+
+export function getRender3DState() {
+  return { envMode: _envMode, visualMode: _visualMode, sunHour: _sunHour, showRoof: _showRoof };
 }
 
 export function setWalkthrough(on) {
@@ -315,20 +534,35 @@ export function set3dPreviewEnabled(on) {
 export function init3d() {
   const previewContainer = document.getElementById('preview-container');
   renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(236, 236);
-  renderer.setClearColor(0x111828);
+  renderer.setClearColor(0xcde2f5);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   previewContainer.appendChild(renderer.domElement);
 
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(45, 1, 1, 100000);
+  camera = new THREE.PerspectiveCamera(45, 1, 1, 140000);
 
-  scene.add(new THREE.HemisphereLight(0xf2f7ff, 0x3b4252, 0.95));
-  const dirLight = new THREE.DirectionalLight(0xfff6e8, 0.95);
-  dirLight.position.set(2500, 3500, 5000);
-  scene.add(dirLight);
-  const fillLight = new THREE.DirectionalLight(0x9ec5ff, 0.35);
-  fillLight.position.set(-3000, -2500, 2000);
-  scene.add(fillLight);
+  _hemiLight = new THREE.HemisphereLight(0xeef6ff, 0x6f7d65, 0.85);
+  scene.add(_hemiLight);
+  _sunLight = new THREE.DirectionalLight(0xfff6e8, 1.25);
+  _sunLight.position.set(6000, -7000, 11000);
+  _sunLight.castShadow = true;
+  _sunLight.shadow.mapSize.set(2048, 2048);
+  _sunLight.shadow.bias = -0.0008;
+  _sunLight.shadow.normalBias = 25;
+  scene.add(_sunLight);
+  scene.add(_sunLight.target);
+  _fillLight = new THREE.DirectionalLight(0x9ec5ff, 0.25);
+  _fillLight.position.set(-5000, 4500, 4000);
+  scene.add(_fillLight);
+
+  // Site ground plane (visible in Daylight mode, receives real shadows)
+  _groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(140000, 140000), matSiteGround);
+  _groundMesh.receiveShadow = true;
+  _groundMesh.position.set(0, 0, -8);
+  scene.add(_groundMesh);
 
   modelRoot = new THREE.Group();
   scene.add(modelRoot);
@@ -419,15 +653,98 @@ export function renderOnce() {
   }
 }
 
-function addBoxTo(group, sx, sy, sz, px, py, pz, mat, withEdges = false) {
+function addBoxTo(group, sx, sy, sz, px, py, pz, mat, withEdges = false, castShadow = true) {
   const geom = new THREE.BoxGeometry(sx, sy, sz);
   const m = new THREE.Mesh(geom, mat);
   m.position.set(px, py, pz);
+  if (castShadow && !mat.transparent) {
+    m.castShadow = true;
+    m.receiveShadow = true;
+  } else {
+    m.receiveShadow = true;
+  }
   group.add(m);
   if (withEdges) {
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geom), matEdge);
     edges.position.set(px, py, pz);
     group.add(edges);
+  }
+}
+
+function addFinishedAperture3D(group, mod, dir, D, O) {
+  const a = mod.aperture;
+  if (!a) return;
+  const horiz = (dir === 'north' || dir === 'south');
+  const roW = a.ro_w_in * IN_TO_MM;
+  const roH = a.ro_h_in * IN_TO_MM;
+  const sillZ = (a.sill_in || 0) * IN_TO_MM;
+  const gx = mod.width_mm / 2;
+  const gz = sillZ + roH / 2;
+  const trimT = 36;
+  const trimD = D + O + 28;
+  const trimY = (dir === 'south' || dir === 'west') ? (D - O) / 2 : (D + O) / 2;
+
+  const box = (w, d, h, cx, cy, cz, mat, cast = true) => {
+    if (horiz) addBoxTo(group, w, d, h, cx, cy, cz, mat, false, cast);
+    else       addBoxTo(group, d, w, h, cy, -cx, cz, mat, false, cast);
+  };
+
+  // Perimeter casing trim (top, left, right, and bottom sill for windows)
+  box(roW + trimT * 2, trimD, trimT, gx, trimY, sillZ + roH + trimT / 2 - 8, matTrim);
+  box(trimT, trimD, roH, gx - roW / 2 - trimT / 2 + 8, trimY, gz, matTrim);
+  box(trimT, trimD, roH, gx + roW / 2 + trimT / 2 - 8, trimY, gz, matTrim);
+  if (a.type === 'window' || a.type === 'sliding') {
+    box(roW + trimT * 2 + 24, trimD + 22, trimT, gx, trimY, sillZ - trimT / 2 + 8, matTrim);
+  }
+
+  if (a.type === 'window' || a.type === 'sliding') {
+    // Glass + crisp white mullions
+    box(roW - 24, 14, roH - 24, gx, D / 2, gz, matGlass, false);
+    const mullW = 28;
+    // Vertical center mullion
+    box(mullW, 44, roH - 20, gx, D / 2, gz, matTrim);
+    // Horizontal muntin bar (mid-rail)
+    if (a.type === 'window') {
+      box(roW - 20, 44, mullW, gx, D / 2, gz, matTrim);
+    } else {
+      // Sliding patio door bottom rail + handle
+      box(roW - 20, 48, 60, gx, D / 2, sillZ + 30, matTrim);
+      box(22, 70, 160, gx + 48, D / 2, sillZ + roH * 0.45, matHardware);
+    }
+  } else if (a.type === 'door' || a.type === 'double_door') {
+    const leafT = 46;
+    const isDouble = a.type === 'double_door';
+    const leafW = isDouble ? (roW - 36) / 2 : (roW - 28);
+    if (isDouble) {
+      box(leafW, leafT, roH - 20, gx - leafW / 2 - 4, D / 2, gz, matDoorWood);
+      box(leafW, leafT, roH - 20, gx + leafW / 2 + 4, D / 2, gz, matDoorWood);
+      // Center astragal + dual brass handles
+      box(24, leafT + 12, roH - 24, gx, D / 2, gz, matTrim);
+      box(26, leafT + 44, 120, gx - 55, D / 2, sillZ + 940, matHardware);
+      box(26, leafT + 44, 120, gx + 55, D / 2, sillZ + 940, matHardware);
+    } else {
+      box(leafW, leafT, roH - 20, gx, D / 2, gz, matDoorWood);
+      // Upper lite window in exterior door
+      if (!mod.interior) {
+        box(leafW * 0.56, leafT + 8, roH * 0.24, gx, D / 2, sillZ + roH * 0.72, matGlass, false);
+      }
+      box(30, leafT + 48, 30, gx + leafW * 0.36, D / 2, sillZ + 940, matHardware);
+    }
+  } else if (a.type === 'garage') {
+    // Sectional garage door with horizontal panel seams and top lite row
+    const panelCount = 4;
+    const panelH = (roH - 24) / panelCount;
+    for (let i = 0; i < panelCount; i++) {
+      const pz = sillZ + 12 + panelH * (i + 0.5);
+      box(roW - 24, 48, panelH - 8, gx, D / 2, pz, matGarageDoor);
+    }
+    // Top row glass lites
+    const liteCount = roW > 3200 ? 4 : 2;
+    const step = (roW - 240) / liteCount;
+    for (let i = 0; i < liteCount; i++) {
+      const lx = gx - (roW - 240) / 2 + step * (i + 0.5);
+      box(step * 0.65, 56, panelH * 0.45, lx, D / 2, sillZ + roH - panelH * 0.52, matGlass, false);
+    }
   }
 }
 
@@ -441,31 +758,53 @@ export function buildWall3D(mod, dir, xPos, yPos, zPos = 0) {
   const isInt = mod.interior;
   const D = isInt ? (3.5 * IN_TO_MM) : STUD_DEPTH;
   const O = isInt ? 0 : OSB_THICK;
+  const finished = _visualMode === 'finished' && !_framingTransparent;
   const wallMat = _framingTransparent ? (isInt ? matIWallLumberT : matLumberT)
-                                      : (isInt ? matIWallLumber : matLumber);
-  const osbMat  = _framingTransparent ? matOSBT : matOSB;
+                : finished            ? matDrywall
+                : (isInt ? matIWallLumber : matLumber);
+  const osbMat  = _framingTransparent ? matOSBT : (finished ? matSiding : matOSB);
   const horiz = (dir === 'north' || dir === 'south');
   const osbAt = (dir === 'south' || dir === 'west') ? -O / 2 : D + O / 2;
+  const innerAt = (dir === 'south' || dir === 'west') ? D + 6 : -6;
 
   for (const m of enumerateMembers(mod)) {
     const cx = m.x_mm + m.w_mm / 2;
     const cz = m.z_mm + m.h_mm / 2;
     if (m.role === 'sheathing') {
-      if (O <= 0) continue;
-      if (horiz) addBoxTo(group, m.w_mm, O, m.h_mm, cx, osbAt, cz, osbMat);
-      else       addBoxTo(group, O, m.w_mm, m.h_mm, osbAt, -cx, cz, osbMat);
+      if (O > 0) {
+        const thick = finished ? O + 14 : O;
+        const pos = finished
+          ? ((dir === 'south' || dir === 'west') ? -thick / 2 : D + thick / 2)
+          : osbAt;
+        if (horiz) addBoxTo(group, m.w_mm, thick, m.h_mm, cx, pos, cz, osbMat);
+        else       addBoxTo(group, thick, m.w_mm, m.h_mm, pos, -cx, cz, osbMat);
+      }
+      // Interior drywall face in Finished mode (reuses exact aperture-cutout sheathing rects)
+      if (finished) {
+        if (horiz) addBoxTo(group, m.w_mm, 14, m.h_mm, cx, innerAt, cz, matDrywall);
+        else       addBoxTo(group, 14, m.w_mm, m.h_mm, innerAt, -cx, cz, matDrywall);
+      }
     } else {
       for (const [y, d] of memberDepths(m, D)) {
         // y is measured in from the outside (OSB) face.
         const cy = (dir === 'south' || dir === 'west') ? y + d / 2 : D - y - d / 2;
-        if (horiz) addBoxTo(group, m.w_mm, d, m.h_mm, cx, cy, cz, wallMat, !_framingTransparent);
-        else       addBoxTo(group, d, m.w_mm, m.h_mm, cy, -cx, cz, wallMat, !_framingTransparent);
+        if (horiz) addBoxTo(group, m.w_mm, d, m.h_mm, cx, cy, cz, wallMat, !_framingTransparent && !finished);
+        else       addBoxTo(group, d, m.w_mm, m.h_mm, cy, -cx, cz, wallMat, !_framingTransparent && !finished);
       }
     }
   }
 
-  // Translucent sky-blue glazing pane inside window / sliding-door rough openings
-  if (mod.aperture && (mod.aperture.type === 'window' || mod.aperture.type === 'sliding') && !_framingTransparent) {
+  // Interior walls in Finished mode get smooth drywall faces on both sides
+  if (finished && isInt && !mod.aperture) {
+    const H = mod.height_mm || 96 * IN_TO_MM;
+    if (horiz) addBoxTo(group, mod.width_mm, D + 24, H, mod.width_mm / 2, D / 2, H / 2, matDrywall);
+    else       addBoxTo(group, D + 24, mod.width_mm, H, D / 2, -mod.width_mm / 2, H / 2, matDrywall);
+  }
+
+  // Apertures: detailed finished trim/mullions/doors in Finished mode, or clean glazing in Framing mode
+  if (finished && mod.aperture) {
+    addFinishedAperture3D(group, mod, dir, D, O);
+  } else if (mod.aperture && (mod.aperture.type === 'window' || mod.aperture.type === 'sliding') && !_framingTransparent) {
     const a = mod.aperture;
     const roW = a.ro_w_in * IN_TO_MM;
     const roH = a.ro_h_in * IN_TO_MM;
@@ -473,8 +812,8 @@ export function buildWall3D(mod, dir, xPos, yPos, zPos = 0) {
     const gx = mod.width_mm / 2;
     const gz = sillZ + roH / 2;
     const gy = D / 2;
-    if (horiz) addBoxTo(group, roW - 20, 14, roH - 20, gx, gy, gz, matGlass, true);
-    else       addBoxTo(group, 14, roW - 20, roH - 20, gy, -gx, gz, matGlass, true);
+    if (horiz) addBoxTo(group, roW - 20, 14, roH - 20, gx, gy, gz, matGlass, true, false);
+    else       addBoxTo(group, 14, roW - 20, roH - 20, gy, -gx, gz, matGlass, true, false);
   }
 
   group.position.x = xPos;
@@ -633,23 +972,69 @@ export function rebuildModel3D() {
     }
   }
 
-  // Parametric conceptual roof framing (2x10 rafters @ 24" OC + sheathing cap).
-  if (_showRoof && ui.activeTrade === '3d' && _renderMode !== 'foundation-review') {
+  // Parametric conceptual roof framing OR sloped standing-seam finished roof with fascia.
+  if (_showRoof && _renderMode !== 'foundation-review' && (ui.activeTrade === '3d' || _visualMode === 'finished')) {
     const l2Walls = placed.filter(p => p.level === 'L2');
     const topLevel = l2Walls.length ? 'L2' : 'L1';
     const topWalls = l2Walls.length ? l2Walls : l1Walls;
     const topRegion = regionForLevel(topLevel);
-    if (topRegion.isEnclosed && topWalls.length) {
+    if (topRegion.isEnclosed && topWalls.length && topRegion.bbox_mm) {
       const topH = Math.max(...topWalls.map(p => isManifestSystem(p.mod.system)
         ? (p.mod.height_mm || 96 * IN_TO_MM)
         : panelHeightMM(enumerateMembers(p.mod))));
       const topZ = zForLevel(topLevel) + topH;
-      const { rafters, deck } = generateRoofFraming(topRegion, topZ);
-      for (const rf of rafters) {
-        addBoxTo(modelRoot, rf.dx, rf.dy, rf.dz, rf.cx - minX, -(rf.cy - minY), rf.cz, matRafter);
-      }
-      if (deck) {
-        addBoxTo(modelRoot, deck.dx, deck.dy, deck.dz, deck.cx - minX, -(deck.cy - minY), deck.cz, matRoof);
+      if (_visualMode === 'finished') {
+        const b = topRegion.bbox_mm;
+        const ovh = 460; // 18" eaves overhang
+        const spanX = (b.maxX - b.minX) + ovh * 2;
+        const spanY = (b.maxY - b.minY) + ovh * 2;
+        const cx = ((b.minX + b.maxX) / 2) - minX;
+        const cy = -(((b.minY + b.maxY) / 2) - minY);
+        const pitch = 0.22; // ~2.6:12 modern shed/mono-slope eco-home roof
+        const rise = spanY * Math.tan(pitch);
+        const slopeLen = Math.hypot(spanY, rise);
+        const roofGroup = new THREE.Group();
+        roofGroup.position.set(cx, cy, topZ + rise / 2 + 120);
+        // Standing-seam metal roof deck sloped north-to-south
+        const deckGeom = new THREE.BoxGeometry(spanX, slopeLen, 90);
+        const deckMesh = new THREE.Mesh(deckGeom, matStandingSeam);
+        deckMesh.rotation.x = -pitch;
+        deckMesh.castShadow = true;
+        deckMesh.receiveShadow = true;
+        roofGroup.add(deckMesh);
+        // Perimeter fascia trim along eaves and rakes
+        const fasciaH = 190;
+        const fasciaT = 42;
+        const frontBackZ = -40;
+        const fFront = new THREE.Mesh(new THREE.BoxGeometry(spanX + fasciaT * 2, fasciaT, fasciaH), matFascia);
+        fFront.position.set(0, -spanY / 2, -rise / 2 + frontBackZ);
+        fFront.castShadow = true;
+        roofGroup.add(fFront);
+        const fBack = new THREE.Mesh(new THREE.BoxGeometry(spanX + fasciaT * 2, fasciaT, fasciaH), matFascia);
+        fBack.position.set(0, spanY / 2, rise / 2 + frontBackZ);
+        fBack.castShadow = true;
+        roofGroup.add(fBack);
+        for (const sx of [-1, 1]) {
+          const rake = new THREE.Mesh(new THREE.BoxGeometry(fasciaT, slopeLen, fasciaH), matFascia);
+          rake.position.set(sx * (spanX / 2), 0, frontBackZ);
+          rake.rotation.x = -pitch;
+          rake.castShadow = true;
+          roofGroup.add(rake);
+        }
+        // Subtle clerestory / wedge fill along high side so roof meets walls cleanly
+        const highFill = new THREE.Mesh(new THREE.BoxGeometry(b.maxX - b.minX, 140, Math.max(120, rise * 0.72)), matSiding);
+        highFill.position.set(0, (b.maxY - b.minY) / 2 - 70, -rise * 0.14);
+        highFill.castShadow = true;
+        roofGroup.add(highFill);
+        modelRoot.add(roofGroup);
+      } else if (ui.activeTrade === '3d') {
+        const { rafters, deck } = generateRoofFraming(topRegion, topZ);
+        for (const rf of rafters) {
+          addBoxTo(modelRoot, rf.dx, rf.dy, rf.dz, rf.cx - minX, -(rf.cy - minY), rf.cz, matRafter);
+        }
+        if (deck) {
+          addBoxTo(modelRoot, deck.dx, deck.dy, deck.dz, deck.cx - minX, -(deck.cy - minY), deck.cz, matRoof);
+        }
       }
     }
   }
@@ -665,6 +1050,8 @@ export function rebuildModel3D() {
   const maxDim = Math.max(size.x, size.y, size.z) || 3000;
 
   _target.copy(center);
+  _sceneExtent = maxDim;
+  _sceneMinZ = Number.isFinite(box.min.z) ? Math.min(0, box.min.z) : 0;
 
   _minRadius = maxDim * 3.25;
   _maxRadius = maxDim * 12;
@@ -676,6 +1063,7 @@ export function rebuildModel3D() {
     _radius = Math.max(_minRadius, Math.min(_radius, _maxRadius));
   }
 
+  updateSunAndEnvironment();
   startLoop();
 }
 

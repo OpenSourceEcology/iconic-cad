@@ -16,7 +16,7 @@ import { markModelChanged, requestDraw } from './app.js';
 import { resizeCanvas } from './render2d.js';
 import { houseExportReady } from './export_gate.js';
 import { setViewport, resize3d, set3dPreviewEnabled } from './render3d.js';
-import { cardHover, cardLeave } from './card_preview3d.js';
+import { cardHover, cardLeave, renderRetinaThumbnail } from './card_preview3d.js';
 import { exportJSON, saveLayout, loadLayout } from './io.js';
 import { exportFcstd } from './fcstd.js';
 import { exportIfc, ifcFilename } from './ifc.js';
@@ -27,7 +27,8 @@ import { reopenProjectOptions } from './options.js';
 import { footprintDimensions, findRoomAt, roomNameKey } from './spatial.js';
 import { FIXTURES, placedFixtureEntity, getFixtureBBox, fixtureIconSVG } from './fixtures.js';
 import { serializeDoc } from './serialize.js';
-import { buildShareUrl } from './share.js';
+import { buildShareUrl, encodeSharePayload } from './share.js';
+import { renderMissionHud, resolveVillageUrl } from './challenges.js';
 import { autoAssignCrew, computeHorizontalMirror } from './advisor.js';
 import { openPanelInfo, closePanelInfo } from './panel_info.js';
 import { activeSystem, isManifestSystemActive, manifestPaletteModules, manifestSystemNames } from './systems.js';
@@ -213,6 +214,15 @@ function isoCard(mod) {
       `<div class="iso-hint">${moduleHint(mod)}</div>` +
     `</div>` +
     `<button type="button" class="iso-info-btn" title="How this panel is built" style="position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:50%;border:1px solid #3a5a8a;background:#16213e;color:#9fd8ff;font-size:10px;line-height:1;cursor:pointer;padding:0;">?</button>`;
+  // Upgrade thumbnail to 2x Retina live-rendered wood/OSB/edge/glass snapshot
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      const img = item.querySelector('img');
+      if (!img) return;
+      const hiDpi = renderRetinaThumbnail(mod, 112);
+      if (hiDpi) img.src = hiDpi;
+    });
+  }
   item.querySelector('.iso-info-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     openPanelInfo(mod);
@@ -1377,6 +1387,22 @@ export function initUI() {
       alert(`Could not build share link: ${err.message}`);
     }
   });
+
+  const handoffToVillage = async () => {
+    if (doc.entities.length === 0) { alert('Place at least one module before sending to Village.'); return; }
+    try {
+      const token = await encodeSharePayload(serializeDoc(doc, false));
+      const base = resolveVillageUrl();
+      const url = `${base}#importHome=${token}`;
+      window.open(url, '_blank', 'noopener');
+    } catch (err) {
+      alert(`Could not export home to Village: ${err.message}`);
+    }
+  };
+
+  document.getElementById('btn-place-village')?.addEventListener('click', handoffToVillage);
+  window.addEventListener('iconic:model', () => renderMissionHud(doc.entities, doc.project, handoffToVillage));
+  window.addEventListener('iconic:loaded', () => renderMissionHud(doc.entities, doc.project, handoffToVillage));
 
   // Toolbar
   document.getElementById('btn-clear').addEventListener('click', clearAll);

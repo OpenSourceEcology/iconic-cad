@@ -18,7 +18,7 @@
 import { doc, ui } from './state.js';
 import { regionForLevel } from './region.js';
 import { switchTab } from './ui.js';
-import { setRenderMode, resize3d, setFoundationLayerVisible, setPreviewLayerVisible, setWalkthrough, toggleWalkthrough, hideInspectCard, fitCamera } from './render3d.js';
+import { setRenderMode, resize3d, setFoundationLayerVisible, setPreviewLayerVisible, setWalkthrough, toggleWalkthrough, hideInspectCard, fitCamera, setEnvMode, setSunHour, setVisualMode } from './render3d.js';
 import { openFoundationModal } from './foundation.js';
 import { markModelChanged } from './app.js';
 import { shellEnclosed } from './export_gate.js';
@@ -250,7 +250,13 @@ export function initTrades() {
     setFoundationLayerVisible('skirt', e.target.checked);
   });
 
-  // 3D Preview conceptual layer toggles
+  // 3D Preview style, environment, sun-angle & layer toggles
+  document.getElementById('v3d-mode-framing')?.addEventListener('click', () => setVisualMode('framing'));
+  document.getElementById('v3d-mode-finished')?.addEventListener('click', () => setVisualMode('finished'));
+  document.getElementById('v3d-env-daylight')?.addEventListener('click', () => setEnvMode('daylight'));
+  document.getElementById('v3d-env-blueprint')?.addEventListener('click', () => setEnvMode('blueprint'));
+  document.getElementById('v3d-sun-slider')?.addEventListener('input', e => setSunHour(parseFloat(e.target.value)));
+
   document.getElementById('v3d-show-roof')?.addEventListener('change', e => {
     setPreviewLayerVisible('roof', e.target.checked);
   });

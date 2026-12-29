@@ -1,0 +1,223 @@
+// =====================================================
+// CHALLENGES & LIVE MISSIONS — "Fix the Flawed Design" challenges,
+// live auto-checking mission checklists, and one-click handoff to Village.
+// Pure challenge builders + evaluation helpers are DOM-free and unit-testable.
+// =====================================================
+import { ALL_MODULES, IN_TO_MM, WALL_DEPTH } from './constants.js';
+import { generateRectShell } from './shells.js';
+import { placedWallEntity } from './placement.js';
+import { analyzeDesign, solarEstimate } from './advisor.js';
+import { computeRegion } from './region.js';
+import { esc } from './designs.js';
+
+const PANEL_4FT_MM = 4 * 12 * IN_TO_MM;
+
+function lookupMod(id) {
+  return ALL_MODULES.find(m => m.id === id) || null;
+}
+
+export const FLAW_CHALLENGES = [
+  {
+    id: 'open_shell',
+    title: 'Fix the Open Shell',
+    badge: 'Structural',
+    summary: 'This 16′×16′ cabin has missing exterior wall panels and no south window. Close the shell and add daylight.',
+    buildData() {
+      const entities = generateRectShell({ widthFt: 16, depthFt: 16, withOpenings: false });
+      // Remove one south panel (creating a glaring open-shell flaw) and keep zero doors/windows
+      const southIdx = entities.findIndex(e => e.dir === 'south');
+      if (southIdx >= 0) entities.splice(southIdx, 1);
+      return {
+        version: 2,
+        units: 'mm',
+        levels: [{ id: 'L1', name: 'Level 1', z_mm: 0 }],
+        activeLevel: 'L1',
+        project: {
+          name: 'Challenge: Open Shell',
+          system: 'seh',
+          stories: 1,
+          northDeg: 0,
+          climate: { iecc_zone: 5, frost_mm: 750, snow_psf: 30, wind_mph: 115, seismic_class: 'B' },
+        },
+        entities: entities.map(e => ({ ...e, mod: e.mod.id })),
+      };
+    },
+    evaluate(entities, project = {}) {
+      const extL1 = entities.filter(e => e.kind === 'wall' && (e.level || 'L1') === 'L1');
+      const region = computeRegion(extL1);
+      const solar = solarEstimate(entities, region, project.northDeg || 0);
+      const hasDoor = extL1.some(e => ['door', 'double_door', 'sliding'].includes(e.mod?.aperture?.type));
+      return [
+        { id: 'close_shell', label: 'Close a 4-wall shell', done: !!region.isEnclosed },
+        { id: 'add_door', label: 'Add an exterior entry door', done: hasDoor },
+        { id: 'south_win', label: 'Add a south-facing window', done: (solar?.southWindows || 0) >= 1 },
+      ];
+    },
+  },
+  {
+    id: 'no_egress',
+    title: 'Fix Missing Daylight & Egress',
+    badge: 'Code & Solar',
+    summary: 'This enclosed 20′×16′ box has zero windows and no entry door. Swap panels to make it livable and solar-ready.',
+    buildData() {
+      const entities = generateRectShell({ widthFt: 20, depthFt: 16, withOpenings: false });
+      return {
+        version: 2,
+        units: 'mm',
+        levels: [{ id: 'L1', name: 'Level 1', z_mm: 0 }],
+        activeLevel: 'L1',
+        project: {
+          name: 'Challenge: Missing Egress',
+          system: 'seh',
+          stories: 1,
+          northDeg: 0,
+          climate: { iecc_zone: 5, frost_mm: 750, snow_psf: 30, wind_mph: 115, seismic_class: 'B' },
+        },
+        entities: entities.map(e => ({ ...e, mod: e.mod.id })),
+      };
+    },
+    evaluate(entities, project = {}) {
+      const extL1 = entities.filter(e => e.kind === 'wall' && (e.level || 'L1') === 'L1');
+      const region = computeRegion(extL1);
+      const solar = solarEstimate(entities, region, project.northDeg || 0);
+      const hasDoor = extL1.some(e => ['door', 'double_door', 'sliding'].includes(e.mod?.aperture?.type));
+      return [
+        { id: 'shell_ok', label: 'Keep 4-wall shell enclosed', done: !!region.isEnclosed },
+        { id: 'entry_door', label: 'Swap a wall for an entry door', done: hasDoor },
+        { id: 'two_windows', label: 'Add at least 2 windows', done: (solar?.totalWindows || 0) >= 2 },
+        { id: 'south_solar', label: 'Place 1+ window facing South', done: (solar?.southWindows || 0) >= 1 },
+      ];
+    },
+  },
+  {
+    id: 'trapped_room',
+    title: 'Fix Trapped Room & Mixed Framing',
+    badge: 'Framing QA',
+    summary: 'An interior partition splits the house with no interior door, and exterior studs mix 16″ & 24″ OC.',
+    buildData() {
+      const wall16 = lookupMod('wall_4x8_2x6_16oc');
+      const wall24 = lookupMod('wall_4x8_2x6_24oc');
+      const iWall = lookupMod('iwall_4x8_2x4_16oc');
+      const entities = generateRectShell({ widthFt: 20, depthFt: 16, withOpenings: true, wallMod: wall16 });
+      // Introduce a 24" OC exterior panel mismatch on the first plain north wall
+      const plainNorth = entities.find(e => e.dir === 'north' && !e.mod.aperture);
+      if (plainNorth && wall24) plainNorth.mod = wall24;
+      // Add an interior partition running north-to-south with no interior door
+      if (iWall) {
+        const partX = Math.round(2 * PANEL_4FT_MM * 100) / 100;
+        for (let r = 0; r < 4; r++) {
+          entities.push(placedWallEntity({
+            mod: iWall,
+            system: 'seh',
+            dir: 'east',
+            x_mm: partX,
+            y_mm: Math.round((WALL_DEPTH + r * PANEL_4FT_MM) * 100) / 100,
+            level: 'L1',
+            layer: 'structural',
+            id: `iwall_flaw_${r}`,
+            connections: [],
+            props: {},
+          }));
+        }
+      }
+      return {
+        version: 2,
+        units: 'mm',
+        levels: [{ id: 'L1', name: 'Level 1', z_mm: 0 }],
+        activeLevel: 'L1',
+        project: {
+          name: 'Challenge: Framing QA',
+          system: 'seh',
+          stories: 1,
+          northDeg: 0,
+          climate: { iecc_zone: 5, frost_mm: 750, snow_psf: 30, wind_mph: 115, seismic_class: 'B' },
+        },
+        entities: entities.map(e => ({ ...e, mod: e.mod.id })),
+      };
+    },
+    evaluate(entities, project = {}) {
+      const checks = analyzeDesign(entities, project);
+      const hasMixed = checks.some(c => c.code === 'mixed_oc');
+      const hasNoIntDoor = checks.some(c => c.code === 'no_interior_door');
+      const hasErrors = checks.some(c => c.severity === 'error');
+      const hasWarnings = checks.some(c => c.severity === 'warn');
+      return [
+        { id: 'fix_oc', label: 'Standardize exterior stud spacing', done: !hasMixed && entities.length > 0 },
+        { id: 'fix_idoor', label: 'Add an interior door between rooms', done: !hasNoIntDoor && entities.length > 0 },
+        { id: 'zero_issues', label: 'Pass all Design Advisor checks', done: !hasErrors && !hasWarnings && entities.length > 0 },
+      ];
+    },
+  },
+];
+
+export function findFlawChallenge(id) {
+  return FLAW_CHALLENGES.find(c => c.id === id) || null;
+}
+
+export function evaluateFreeMission(entities, project = {}) {
+  const extL1 = entities.filter(e => e.kind === 'wall' && (e.level || 'L1') === 'L1');
+  const region = computeRegion(extL1);
+  const solar = solarEstimate(entities, region, project.northDeg || 0);
+  const hasDoor = extL1.some(e => ['door', 'double_door', 'sliding'].includes(e.mod?.aperture?.type));
+  const hasFoundation = entities.some(e => e.kind === 'foundation');
+  return [
+    { id: 'shell', label: 'Close a 4-wall shell', done: !!region.isEnclosed },
+    { id: 'door', label: 'Add an entry door', done: hasDoor },
+    { id: 'south_win', label: 'Add a south-facing window', done: (solar?.southWindows || 0) >= 1 },
+    { id: 'foundation', label: 'Generate the foundation', done: hasFoundation },
+  ];
+}
+
+// Compute the target village.html URL for seamless handoff
+export function resolveVillageUrl(search = globalThis.location?.search || '', href = globalThis.location?.href || '') {
+  try {
+    const params = new URLSearchParams(search);
+    const explicit = params.get('villageUrl');
+    if (explicit) return explicit;
+  } catch { /* ignore */ }
+  if (href.startsWith('http://localhost') || href.startsWith('http://127.0.0.1')) {
+    return 'http://127.0.0.1:4173/village.html';
+  }
+  return 'https://opensourceecology.github.io/iconic-tutor/village.html';
+}
+
+// ---- Live Mission HUD (DOM wiring) ----
+let _activeChallenge = null;
+
+export function setActiveChallenge(id) {
+  _activeChallenge = findFlawChallenge(id);
+}
+
+export function getActiveChallenge() {
+  return _activeChallenge;
+}
+
+export function renderMissionHud(entities, project, onPlaceInVillage) {
+  const hud = document.getElementById('mission-hud');
+  if (!hud) return;
+  const items = _activeChallenge
+    ? _activeChallenge.evaluate(entities, project)
+    : evaluateFreeMission(entities, project);
+  const doneCount = items.filter(i => i.done).length;
+  const allDone = items.length > 0 && doneCount === items.length;
+  const title = _activeChallenge ? `CHALLENGE: ${_activeChallenge.title}` : 'LIVE DESIGN MISSION';
+
+  hud.innerHTML =
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;">` +
+      `<strong style="font-size:10px;letter-spacing:0.8px;color:${allDone ? '#81c784' : '#ffd54f'};">${esc(title)}</strong>` +
+      `<span style="font-size:10px;color:#9fd8ff;">${doneCount}/${items.length}</span>` +
+    `</div>` +
+    (_activeChallenge ? `<div style="font-size:10px;color:#9ab;margin-bottom:5px;line-height:1.35;">${esc(_activeChallenge.summary)}</div>` : '') +
+    `<ul style="list-style:none;margin:0;padding:0;font-size:11px;line-height:1.5;">` +
+      items.map(i =>
+        `<li style="color:${i.done ? '#a5d6a7' : '#cfd8dc'};">${i.done ? '✓' : '○'} ${esc(i.label)}</li>`
+      ).join('') +
+    `</ul>` +
+    (allDone
+      ? `<button type="button" id="mission-handoff-village" style="margin-top:7px;width:100%;padding:5px 8px;background:#2e7d32;border:1px solid #66bb6a;border-radius:4px;color:#fff;font-size:10px;font-weight:bold;cursor:pointer;font-family:'Space Mono',monospace;">✓ Complete! Place Home in Village ↗</button>`
+      : '');
+  hud.style.display = (entities.length > 0 || _activeChallenge) ? 'block' : 'none';
+  if (allDone && onPlaceInVillage) {
+    document.getElementById('mission-handoff-village')?.addEventListener('click', onPlaceInVillage);
+  }
+}

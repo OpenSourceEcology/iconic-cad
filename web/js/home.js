@@ -9,6 +9,7 @@ import { markModelChanged } from './app.js';
 import { readDraft } from './autosave.js';
 import { applyLoadedData } from './load.js';
 import { readShareFromHash } from './share.js';
+import { findFlawChallenge, setActiveChallenge } from './challenges.js';
 
 // ---------------------------------------------------------------------------
 // HERO MEDIA CONFIG — optional full-bleed media layer behind the home view.
@@ -149,6 +150,7 @@ export function initHome() {
     // Fresh design: wipe any previously-loaded layout/levels/project intent so
     // they don't bleed in, drop the options write-once latch, then re-render the
     // now-empty plan and re-prompt setup.
+    setActiveChallenge(null);
     resetDoc();
     resetProjectOptions();
     // Skip autosave on empty reset so clicking DESIGN ECO HOME does not wipe a
@@ -158,11 +160,12 @@ export function initHome() {
     showDesign();
     openProjectOptions();
   });
-  document.getElementById('btn-home-load').addEventListener('click', onLoadClick);
+  document.getElementById('btn-home-load').addEventListener('click', () => { setActiveChallenge(null); onLoadClick(); });
   document.getElementById('btn-home-resume')?.addEventListener('click', () => {
     const draft = readDraft();
     if (!draft) return;
     try {
+      setActiveChallenge(null);
       applyLoadedData(draft.data);
       markModelChanged();
       window.dispatchEvent(new Event('iconic:project'));
@@ -170,6 +173,27 @@ export function initHome() {
     } catch (err) {
       alert(`Could not restore autosaved design: ${err.message}`);
     }
+  });
+
+  const launchChallenge = (id) => {
+    const ch = findFlawChallenge(id);
+    if (!ch) return false;
+    try {
+      setActiveChallenge(ch.id);
+      applyLoadedData(ch.buildData());
+      markModelChanged({ skipAutosave: true });
+      window.dispatchEvent(new Event('iconic:project'));
+      window.dispatchEvent(new Event('iconic:loaded'));
+      window.dispatchEvent(new Event('iconic:fit2d'));
+      return true;
+    } catch (err) {
+      alert(`Could not load challenge: ${err.message}`);
+      return false;
+    }
+  };
+
+  document.querySelectorAll('.home-challenge-btn').forEach(btn => {
+    btn.addEventListener('click', () => launchChallenge(btn.dataset.challenge));
   });
 
   // A successful load (io.js) switches home → design view, deterministically.
@@ -180,6 +204,12 @@ export function initHome() {
   document.getElementById('btn-go-home').addEventListener('click', () => {
     if (confirm('Leave design? Unsaved changes may be lost.')) showHome();
   });
+
+  // Check for a ?challenge=<id> launch param (from Iconic Tutor handoff) or #share=...
+  const urlChallenge = new URLSearchParams(location.search).get('challenge');
+  if (urlChallenge && launchChallenge(urlChallenge)) {
+    return;
+  }
 
   // Check for a shared design link (#share=...) on boot; if valid, open it directly.
   readShareFromHash().then(shared => {

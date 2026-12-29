@@ -337,6 +337,12 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
   margin: 12px 0;
   overflow: hidden;
 }
+.v3d-seg-btn.active {
+  background: #2b5d9e !important;
+  border-color: #4fc3f7 !important;
+  color: #ffffff !important;
+  font-weight: bold;
+}
 #right-sidebar .btn-export {
   width: 100%;
   padding: 10px;
@@ -802,6 +808,16 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
 
   </div>
 
+  <!-- Fix-the-Flawed-Design interactive challenges -->
+  <div id="home-challenges" style="position:relative; z-index:2; margin-top:16px; display:flex; flex-direction:column; align-items:center; gap:8px;">
+    <div style="font-size:10px; letter-spacing:1.4px; color:#ffd54f; text-transform:uppercase; font-family:'Space Mono',monospace;">Fix-the-Flaw Interactive Challenges</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; max-width:760px;">
+      <button type="button" class="home-challenge-btn" data-challenge="open_shell" style="padding:7px 12px; background:rgba(22,33,62,0.92); border:1px solid #6a5a2a; border-radius:5px; color:#ffe082; cursor:pointer; font-size:11px; font-family:'Space Mono',monospace;">1. Fix Open Shell</button>
+      <button type="button" class="home-challenge-btn" data-challenge="no_egress" style="padding:7px 12px; background:rgba(22,33,62,0.92); border:1px solid #6a5a2a; border-radius:5px; color:#ffe082; cursor:pointer; font-size:11px; font-family:'Space Mono',monospace;">2. Fix Missing Egress &amp; Solar</button>
+      <button type="button" class="home-challenge-btn" data-challenge="trapped_room" style="padding:7px 12px; background:rgba(22,33,62,0.92); border:1px solid #6a5a2a; border-radius:5px; color:#ffe082; cursor:pointer; font-size:11px; font-family:'Space Mono',monospace;">3. Fix Trapped Room &amp; Mixed OC</button>
+    </div>
+  </div>
+
 
 </div>
 <!-- END HOME VIEW -->
@@ -815,6 +831,7 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
   </div>
   <button id="btn-project-settings" style="padding:6px 8px; background:#16213e; color:#9fd8ff; border:1px solid #3a5a8a; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold; letter-spacing:0.6px; font-family:'Space Mono','Courier New',monospace;">PROJECT SETTINGS</button>
   <button id="btn-share-link" style="padding:6px 8px; background:#16213e; color:#a5d6a7; border:1px solid #3a6a4a; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold; letter-spacing:0.6px; font-family:'Space Mono','Courier New',monospace;">SHARE LINK</button>
+  <button id="btn-place-village" title="Send your home directly to Iconic Tutor Village Campus" style="padding:6px 8px; background:#173225; color:#c8f7d0; border:1px solid #43a047; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold; letter-spacing:0.6px; font-family:'Space Mono','Courier New',monospace;">PLACE IN VILLAGE ↗</button>
   <div class="sidebar-title">TRADES</div>
   <!-- Trade switcher — vertical, top→bottom, arrow points to next trade.
        Order is fixed: FRAMING → FOUNDATION → 3D PREVIEW. Per-trade state
@@ -860,6 +877,8 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
       <div id="floor-warn">You must fill out Story 1 first.</div>
     </div>
     <div id="status">Click and drag modules from the library</div>
+    <!-- Live Auto-Checking Mission / Challenge HUD -->
+    <div id="mission-hud" style="display:none; position:absolute; left:10px; top:50px; width:240px; background:rgba(12,20,38,0.92); border:1px solid #3a5a8a; border-radius:6px; padding:8px 10px; color:#ddeeff; z-index:12; font-family:'Space Mono',monospace; box-shadow:0 4px 16px rgba(0,0,0,0.4);"></div>
   </div>
   <div id="canvas3d-wrap" style="position:relative;">
     <!-- Layer toggles shown during foundation review (trades.js controls display). -->
@@ -868,8 +887,24 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="fnd-show-skirt" checked> Skirt</label>
     </div>
     <!-- Conceptual roof & layer controls shown in 3D PREVIEW trade. -->
-    <div id="view3d-layer-controls" style="display:none; position:absolute; top:8px; right:8px; background:rgba(15,25,40,0.88); padding:6px 10px; border-radius:4px; font-size:11px; color:#b0c4d8; z-index:10; user-select:none; border:1px solid #2a3a5c;">
-      <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-roof"> Roof framing <span style="color:#789; font-weight:normal;">(est.)</span></label>
+    <div id="view3d-layer-controls" style="display:none; position:absolute; top:8px; right:8px; width:196px; background:rgba(15,25,40,0.92); padding:8px 10px; border-radius:6px; font-size:11px; color:#b0c4d8; z-index:10; user-select:none; border:1px solid #2a3a5c;">
+      <div style="font-size:9px; text-transform:uppercase; letter-spacing:0.8px; color:#7fa3c9; margin-bottom:4px;">3D Style</div>
+      <div class="v3d-seg" style="display:flex; gap:3px; margin-bottom:6px;">
+        <button type="button" id="v3d-mode-framing" class="v3d-seg-btn active" style="flex:1; padding:3px 4px; font-size:10px; border-radius:3px; border:1px solid #3a5a8a; background:#16213e; color:#cfe8ff; cursor:pointer; font-family:'Space Mono',monospace;">Framing</button>
+        <button type="button" id="v3d-mode-finished" class="v3d-seg-btn" style="flex:1; padding:3px 4px; font-size:10px; border-radius:3px; border:1px solid #3a5a8a; background:#16213e; color:#cfe8ff; cursor:pointer; font-family:'Space Mono',monospace;">Finished</button>
+      </div>
+      <div class="v3d-seg" style="display:flex; gap:3px; margin-bottom:6px;">
+        <button type="button" id="v3d-env-daylight" class="v3d-seg-btn active" style="flex:1; padding:3px 4px; font-size:10px; border-radius:3px; border:1px solid #3a5a8a; background:#16213e; color:#cfe8ff; cursor:pointer; font-family:'Space Mono',monospace;">☀ Daylight</button>
+        <button type="button" id="v3d-env-blueprint" class="v3d-seg-btn" style="flex:1; padding:3px 4px; font-size:10px; border-radius:3px; border:1px solid #3a5a8a; background:#16213e; color:#cfe8ff; cursor:pointer; font-family:'Space Mono',monospace;">Blueprint</button>
+      </div>
+      <div id="v3d-sun-row" style="margin-bottom:7px; padding-bottom:6px; border-bottom:1px solid #243654;">
+        <div style="display:flex; justify-content:space-between; font-size:10px; color:#ffd54f; margin-bottom:2px;">
+          <span>Sun Angle</span>
+          <span id="v3d-sun-label">10:30 AM</span>
+        </div>
+        <input type="range" id="v3d-sun-slider" min="6" max="18" step="0.25" value="10.5" style="width:100%; accent-color:#ffd54f; cursor:pointer;">
+      </div>
+      <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-roof"> Roof <span style="color:#789; font-weight:normal;">(est.)</span></label>
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-floor" checked> L2 joists &amp; deck <span style="color:#789; font-weight:normal;">(est.)</span></label>
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-stair" checked> L2 stair zone</label>
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-fixtures" checked> Fixtures</label>

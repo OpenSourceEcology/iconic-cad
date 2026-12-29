@@ -20,12 +20,13 @@ let _radius   = 5000;
 let _rafId    = null;
 let _activeCard = null;
 let _popoutEl   = null;
+const _thumbCache = new Map();
 
 function ensureRenderer(w, h) {
   if (!_renderer) {
-    _renderer = new THREE.WebGLRenderer({ antialias: true });
+    _renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
     _renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    _renderer.setClearColor(0x0d1528);
+    _renderer.setClearColor(0x0d1528, 1);
 
     _popoutEl = document.createElement('div');
     _popoutEl.style.cssText =
@@ -109,4 +110,38 @@ export function cardLeave(card) {
   stopLoop();
   if (_popoutEl?.parentNode) _popoutEl.remove();
   _activeCard = null;
+}
+
+// Render a crisp 2x DPI Retina thumbnail (default 112 CSS px -> 224x224 px)
+// using the current wood/OSB/edge-line/glass 3D materials. Cached per module ID.
+export function renderRetinaThumbnail(mod, cssSize = 112) {
+  if (!mod || typeof document === 'undefined') return null;
+  const key = `${mod.id}@${cssSize}`;
+  if (_thumbCache.has(key)) return _thumbCache.get(key);
+  try {
+    ensureRenderer(cssSize, cssSize);
+    const prevPr = _renderer.getPixelRatio();
+    _renderer.setPixelRatio(2);
+    _renderer.setSize(cssSize, cssSize, false);
+    loadMod(mod);
+    const sp = Math.sin(_POLAR), cp = Math.cos(_POLAR);
+    const sa = Math.sin(START_AZIM), ca = Math.cos(START_AZIM);
+    _camera.position.set(
+      _target.x + _radius * sp * ca,
+      _target.y + _radius * sp * sa,
+      _target.z + _radius * cp
+    );
+    _camera.up.set(0, 0, 1);
+    _camera.lookAt(_target);
+    _renderer.render(_scene, _camera);
+    const url = _renderer.domElement.toDataURL('image/png');
+    _renderer.setPixelRatio(prevPr);
+    if (url && url.startsWith('data:image/png')) {
+      _thumbCache.set(key, url);
+      return url;
+    }
+  } catch (_) {
+    // Headless or WebGL-unavailable environment: caller falls back to static PNG.
+  }
+  return null;
 }
