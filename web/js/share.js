@@ -22,15 +22,21 @@ function fromBase64Url(str) {
   return out;
 }
 
-async function streamToBytes(stream) {
+const MAX_DECODED_BYTES = 1_000_000; // 1 MB cap to prevent decompression-bomb DoS
+
+async function streamToBytes(stream, maxBytes = MAX_DECODED_BYTES) {
   const reader = stream.getReader();
   const chunks = [];
   let total = 0;
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
-    chunks.push(value);
     total += value.length;
+    if (total > maxBytes) {
+      try { await reader.cancel(); } catch { /* ignore */ }
+      throw new Error('Share link payload exceeds maximum allowed size');
+    }
+    chunks.push(value);
   }
   const out = new Uint8Array(total);
   let off = 0;

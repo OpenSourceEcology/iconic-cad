@@ -132,7 +132,7 @@ export function applyLoadedData(input) {
       level: m.level || 'L1', // legacy entities default to L1, never current UI level
       layer: m.layer || 'structural',
       id: m.id || null,
-      owner: m.owner || null, // claim: initials/name, set in the design file; null = unclaimed
+      owner: (typeof m.owner === 'string' && m.owner.trim()) ? m.owner.trim().slice(0, 60) : null,
       connections: m.connections || [],
       props: m.props || {},
     } });
@@ -150,6 +150,13 @@ export function applyLoadedData(input) {
   // one (§9). Falls back to the single default level for legacy files.
   if (levels) doc.levels = levels;
   ensureLevel2();
+  let maxNum = -1;
+  for (const { entity } of candidates) {
+    if (typeof entity.id === 'string') {
+      const m = entity.id.match(/_(\d+)$/);
+      if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+    }
+  }
   for (const { prefix, entity } of candidates) {
     if (entity.id === null) {
       entity.id = `${prefix}_${ui.nextId}`;
@@ -158,4 +165,5 @@ export function applyLoadedData(input) {
     doc.entities.push(entity);
     ui.nextId++;
   }
+  if (maxNum >= ui.nextId) ui.nextId = maxNum + 1;
 }

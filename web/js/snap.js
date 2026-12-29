@@ -22,8 +22,8 @@ export function findSnap(cursorX_mm, cursorY_mm, mod, dir) {
   let bestDist = Infinity;
   let bestSnap = null;
 
-  // If no modules placed, snap to cursor position (free placement)
-  if (placed.length === 0) {
+  // If no wall modules placed on the active level, snap to cursor (free placement)
+  if (!placed.some(p => (p.kind === 'wall' || p.kind === 'iwall') && p.level === doc.activeLevel)) {
     return { x_mm: cursorX_mm - bb.w / 2, y_mm: cursorY_mm - bb.h / 2 };
   }
 

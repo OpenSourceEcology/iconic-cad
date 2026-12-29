@@ -14,7 +14,7 @@ import { enumerateMembers } from './members.js';
 import { IN_TO_MM } from './constants.js';
 import { computeRegion } from './region.js';
 import { getModuleBBox } from './geometry.js';
-import { inFrac, ownerInitials, ownerColor } from './designs.js';
+import { inFrac, ownerInitials, ownerColor, esc } from './designs.js';
 import { isManifestSystemActive, manifestSystemNames } from './systems.js';
 import { footprintDimensions, totalLivingSqFt, fmtFtIn } from './spatial.js';
 import { floorRoofEstimate } from './roof_floor.js';
@@ -287,9 +287,13 @@ export function updateBOM() {
   for (const e of wallEnts) {
     if (e.owner) claims.set(e.owner, (claims.get(e.owner) || 0) + 1);
   }
+  // Clear stale claim filter when that owner no longer has any claimed walls.
+  if (ui.claimFilter && !claims.has(ui.claimFilter)) ui.claimFilter = null;
   const claimRows = [...claims.entries()].sort((a, b) => b[1] - a[1]).map(([owner, cnt]) => {
     const active = ui.claimFilter === owner;
-    return `<tr><td colspan="2"><button type="button" class="bom-claim-chip" data-claim-owner="${owner.replace(/"/g, '&quot;')}" style="width:100%; display:flex; justify-content:space-between; align-items:center; padding:3px 6px; margin:2px 0; background:${active ? '#2a3a5c' : '#0f1830'}; border:1px solid ${active ? '#4fc3f7' : '#2a3a5c'}; border-radius:4px; color:#ddeeff; cursor:pointer; font-size:10px; font-family:inherit;"><span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${ownerColor(owner)};margin-right:6px;"></span>${ownerInitials(owner)} (${owner})</span><span>${cnt} panels</span></button></td></tr>`;
+    const safeOwner = esc(owner);
+    const safeInit = esc(ownerInitials(owner));
+    return `<tr><td colspan="2"><button type="button" class="bom-claim-chip" data-claim-owner="${safeOwner}" style="width:100%; display:flex; justify-content:space-between; align-items:center; padding:3px 6px; margin:2px 0; background:${active ? '#2a3a5c' : '#0f1830'}; border:1px solid ${active ? '#4fc3f7' : '#2a3a5c'}; border-radius:4px; color:#ddeeff; cursor:pointer; font-size:10px; font-family:inherit;"><span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${ownerColor(owner)};margin-right:6px;"></span>${safeInit} (${safeOwner})</span><span>${cnt} panels</span></button></td></tr>`;
   }).join('');
 
   el.innerHTML = `
@@ -311,7 +315,7 @@ export function updateBOM() {
       <tr><td>Concrete</td><td style="text-align:right">${fe.concrete_m3.toFixed(2)} m³</td></tr>
       <tr><td>EPS skirt</td><td style="text-align:right">${fe.eps_sf.toFixed(0)} sf</td></tr>` : ''}
       ${frEst ? `
-      <tr><td colspan="2" style="border-top:1px solid #333; padding-top:4px; color:#667; font-weight:bold;">Floor &amp; Roof <span style="color:#557; font-weight:normal;">(est.)</span></td></tr>
+      <tr><td colspan="2" style="border-top:1px solid #333; padding-top:4px; color:#667; font-weight:bold;">Floor &amp; Roof <span style="color:#557; font-weight:normal;">(est., excl. from $)</span></td></tr>
       ${frEst.joistCount ? `<tr><td>2x12 joists</td><td style="text-align:right">${frEst.joistCount}</td></tr><tr><td>Subfloor OSB</td><td style="text-align:right">${frEst.subfloorSheets} sht</td></tr>` : ''}
       <tr><td>2x10 rafters</td><td style="text-align:right">${frEst.rafterCount}</td></tr>
       <tr><td>Roof OSB</td><td style="text-align:right">${frEst.roofSheets} sht</td></tr>` : ''}

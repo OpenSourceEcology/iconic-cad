@@ -428,7 +428,10 @@ def main():
     # Framing entities (walls + interior walls). The foundation is a DERIVED
     # entity (params only, no module ref) handled by the foundation trade below;
     # every wall-loop consumer must skip kind=='foundation' (it has no x_mm).
-    modules = [m for m in all_entities if m.get("kind") != "foundation"]
+    modules = [
+        m for m in all_entities
+        if m.get("kind") in ("wall", "iwall") or ("kind" not in m and "module" in m)
+    ]
     foundation_ent = next((m for m in all_entities if m.get("kind") == "foundation"), None)
     if not modules:
         print("Error: no framing entities in layout JSON")

@@ -118,10 +118,30 @@ export function generateStarterPlan(presetId, { widthFt = 24, depthFt = 16, with
   const W = PANEL_4FT_MM;
   const D = WALL_DEPTH;
 
+  const findExtAt = (x, y, lvl) => entities.find(e => {
+    if (e.kind !== 'wall' || e.level !== lvl) return false;
+    const horiz = e.dir === 'north' || e.dir === 'south';
+    const bw = horiz ? e.mod.width_mm : e.mod.depth_mm;
+    const bh = horiz ? e.mod.depth_mm : e.mod.width_mm;
+    return x >= e.x_mm - 50 && x <= e.x_mm + bw + 50 && y >= e.y_mm - 50 && y <= e.y_mm + bh + 50;
+  });
+
   const addInt = (mod, dir, x_mm, y_mm, level = 'L1') => {
     if (!mod) return;
+    const horiz = dir === 'north' || dir === 'south';
+    const bw = horiz ? mod.width_mm : mod.depth_mm;
+    const bh = horiz ? mod.depth_mm : mod.width_mm;
+    const conns = [];
+    const endA = horiz ? { x: x_mm, y: y_mm + bh / 2 } : { x: x_mm + bw / 2, y: y_mm };
+    const endB = horiz ? { x: x_mm + bw, y: y_mm + bh / 2 } : { x: x_mm + bw / 2, y: y_mm + bh };
+    for (const pt of [endA, endB]) {
+      const host = findExtAt(pt.x, pt.y, level);
+      if (host) {
+        conns.push({ target_id: host.id, blocking: 'T', contact_x_mm: Math.round(pt.x * 100) / 100, contact_y_mm: Math.round(pt.y * 100) / 100 });
+      }
+    }
     entities.push(placedWallEntity({
-      mod, system: 'seh', dir, x_mm, y_mm, level, layer: 'structural', id: `iwall_${nextId++}`,
+      mod, system: 'seh', dir, x_mm, y_mm, level, layer: 'structural', id: `iwall_${nextId++}`, connections: conns,
     }));
   };
   const addFix = (fixId, x_mm, y_mm, dir = 'north', level = 'L1') => {
@@ -133,41 +153,42 @@ export function generateStarterPlan(presetId, { widthFt = 24, depthFt = 16, with
   if (preset?.furnished && iWall) {
     if (presetId === 'cabin') {
       // 24x16 Studio ADU: 8x8 bathroom corner in NW + kitchen/bed/sofa in main studio
-      addInt(iWall, 'east', 2 * W, D);
-      addInt(iDoor || iWall, 'east', 2 * W, D + W);
+      addInt(iWall, 'east', D + 2 * W, D);
+      addInt(iDoor || iWall, 'east', D + 2 * W, D + W);
       addInt(iWall, 'north', D, D + 2 * W);
       addInt(iWall, 'north', D + W, D + 2 * W);
       addFix('bath_tub', D + 120, D + 120, 'north');
-      addFix('toilet_vanity', D + 120, D + 1100, 'north');
-      addFix('kitchen_run', 2 * W + 300, D + 120, 'north');
-      addFix('queen_bed', 4 * W + 200, D + 2 * W + 100, 'north');
-      addFix('sofa', D + 200, D + 2 * W + 400, 'north');
+      addFix('toilet_vanity', D + 120, D + 1150, 'north');
+      addFix('kitchen_run', D + 2 * W + 300, D + 120, 'north');
+      addFix('queen_bed', 4 * W + 200, D + 2 * W + 150, 'north');
+      addFix('sofa', D + 200, D + 2 * W + 450, 'north');
     } else if (presetId === 'ecohome') {
-      // 32x24 2-Bed Eco Home: central hallway divider splitting West bedrooms/bath from East living/kitchen
+      // 32x24 2-Bed Eco Home: central divider at x = D + 3*W (12ft West bedrooms + 20ft East living/kitchen)
+      const spineX = D + 3 * W;
       for (let r = 0; r < 6; r++) {
-        const mod = (r === 2 || r === 4) ? (iDoor || iWall) : iWall;
-        addInt(mod, 'east', 4 * W, D + r * W);
+        const mod = (r === 1 || r === 4) ? (iDoor || iWall) : iWall;
+        addInt(mod, 'east', spineX, D + r * W);
       }
-      // Split West side into NW Bedroom 1 (16x12) and SW Bedroom 2 (16x12)
+      // West bedroom divider: 3x4' panels span D .. D + 3*W flush into spineX (zero gap!)
       for (let c = 0; c < 3; c++) {
         addInt(iWall, 'north', D + c * W, D + 3 * W);
       }
       addFix('queen_bed', D + 300, D + 300, 'north');
       addFix('queen_bed', D + 300, D + 3 * W + 400, 'north');
-      addFix('kitchen_run', 4 * W + 300, D + 150, 'north');
-      addFix('utility_wall', 4 * W + 300, D + 2 * W, 'north');
-      addFix('dining_table', 5 * W + 400, D + 2 * W, 'north');
-      addFix('sofa', 5 * W + 300, D + 4 * W + 200, 'north');
+      addFix('kitchen_run', spineX + 300, D + 150, 'north');
+      addFix('utility_wall', spineX + 300, D + 1400, 'north');
+      addFix('dining_table', spineX + 3000, D + 2200, 'north');
+      addFix('sofa', spineX + 1200, D + 4 * W + 300, 'north');
     } else if (presetId === 'seh4_2story') {
       // 28x24 2-Story SEH4 Starter: L1 living/kitchen/utility/stairs + L2 full enclosed shell
       const l2Shell = generateRectShell({ widthFt: wFt, depthFt: dFt, withOpenings: true, level: 'L2', startId: nextId });
       entities.push(...l2Shell);
       nextId += l2Shell.length;
       addFix('stairs', D + 300, D + 400, 'north', 'L1');
-      addFix('utility_wall', 3 * W, D + 150, 'north', 'L1');
-      addFix('kitchen_run', 4 * W + 200, D + 150, 'north', 'L1');
-      addFix('dining_table', 4 * W + 400, D + 2 * W + 200, 'north', 'L1');
-      addFix('sofa', 2 * W + 200, D + 4 * W + 200, 'north', 'L1');
+      addFix('utility_wall', D + 2100, D + 150, 'north', 'L1');
+      addFix('kitchen_run', D + 4900, D + 150, 'north', 'L1');
+      addFix('dining_table', D + 4600, D + 2600, 'north', 'L1');
+      addFix('sofa', D + 1800, D + 4 * W + 300, 'north', 'L1');
       addFix('queen_bed', D + 400, D + 400, 'north', 'L2');
       addFix('bath_tub', 5 * W, D + 200, 'north', 'L2');
     }

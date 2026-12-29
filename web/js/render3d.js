@@ -166,13 +166,16 @@ function showInspectCard(entity) {
   let cutRows = '';
   if (!isManifestSystem(mod.system)) {
     const counts = new Map();
+    const upright = new Set(['stud', 'king', 'jack', 'top_cripple', 'lower_cripple', 'short_stud', 'upper_stud', 'flat_stud']);
     for (const m of enumerateMembers(mod)) {
       if (m.role === 'sheathing') continue;
-      const len = inFrac(Math.max(m.w_mm, m.h_mm, m.length_mm || 0) / IN_TO_MM);
+      const len = inFrac((upright.has(m.role) ? m.h_mm : (m.length_mm || m.w_mm)) / IN_TO_MM);
       const key = `${m.nominal} ${m.role.replace(/_/g, ' ')} @ ${len}″`;
       counts.set(key, (counts.get(key) || 0) + (m.plies || 1));
     }
-    cutRows = [...counts.entries()].slice(0, 6).map(([k, v]) => `<div>${v}× ${esc(k)}</div>`).join('');
+    const entries = [...counts.entries()];
+    cutRows = entries.slice(0, 6).map(([k, v]) => `<div>${v}× ${esc(k)}</div>`).join('')
+      + (entries.length > 6 ? `<div style="color:#789;">+ ${entries.length - 6} more…</div>` : '');
   }
   card.innerHTML =
     `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">` +
@@ -324,9 +327,19 @@ export function init3d() {
   el.addEventListener('mouseleave', () => { _dragStartX = null; _dragStartY = null; });
 
   window.addEventListener('keydown', e => {
-    if (!_walkthrough || ui.activeTrade !== '3d') return;
+    if (ui.activeTrade !== '3d') return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (document.querySelector('#options-modal.open, #foundation-modal.open, #export-modal.open, #custom-save-modal.open')) return;
+    if (e.key === 'Escape') {
+      if (_walkthrough) setWalkthrough(false);
+      hideInspectCard();
+      return;
+    }
+    if (!_walkthrough) return;
     const k = e.key.toLowerCase();
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+      e.preventDefault();
       _walkKeys.add(k);
     }
   });

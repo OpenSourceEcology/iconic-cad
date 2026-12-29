@@ -184,8 +184,15 @@ export function initHome() {
   // Check for a shared design link (#share=...) on boot; if valid, open it directly.
   readShareFromHash().then(shared => {
     if (!shared) { showHome(); return; }
+    const existing = readDraft();
+    if (existing && !confirm(`Open shared design? This will replace your autosaved draft ("${existing.name}").`)) {
+      history.replaceState(null, '', location.pathname + location.search);
+      showHome();
+      return;
+    }
     try {
       applyLoadedData(shared);
+      history.replaceState(null, '', location.pathname + location.search);
       markModelChanged();
       window.dispatchEvent(new Event('iconic:project'));
       window.dispatchEvent(new Event('iconic:loaded'));
@@ -193,5 +200,8 @@ export function initHome() {
       alert(`Could not open shared design link: ${err.message}`);
       showHome();
     }
-  }).catch(() => showHome());
+  }).catch(err => {
+    alert(`Could not decode shared design link: ${err.message}`);
+    showHome();
+  });
 }

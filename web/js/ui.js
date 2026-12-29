@@ -76,7 +76,7 @@ function pickCustomAssembly(entry) {
       depth_mm: bounds.depth_mm,
       system: entry.interface.system,
     },
-    dir: 'north',
+    dir: ui.placeDir || 'north',
   };
   ui.snapTarget = null;
   ui.eraseMode = false;
@@ -144,7 +144,7 @@ function pickFixture(fixture) {
       color: fixture.color,
       fixture: true,
     },
-    dir: 'north',
+    dir: ui.placeDir || 'north',
   };
   ui.snapTarget = null;
   ui.swapTarget = null;
@@ -365,14 +365,17 @@ function setPlaceDir(dir) {
 // =====================================================
 function clearAll() {
   if (!framingEditable()) return; // framing locked after advancing
-  const walls = doc.entities.filter(e => e.kind !== 'foundation');
-  if (walls.length === 0) return;
-  if (!confirm(`Clear all ${walls.length} modules from this layout? (You can Undo afterward.)`)) return;
+  const removable = doc.entities.filter(e => e.kind !== 'foundation');
+  if (removable.length === 0) return;
+  if (!confirm(`Clear all ${removable.length} items from this layout? (You can Undo afterward.)`)) return;
   for (let i = doc.entities.length - 1; i >= 0; i--) {
     if (doc.entities[i].kind !== 'foundation') doc.entities.splice(i, 1);
   }
-  history.push({ type: 'clearAll', modules: walls });
+  const prevRoomNames = doc.project.roomNames ? { ...doc.project.roomNames } : null;
+  if (doc.project.roomNames) delete doc.project.roomNames;
+  history.push({ type: 'clearAll', modules: removable, prevRoomNames });
   future.length = 0;
+  ui.claimFilter = null;
   ui.dragState = null;
   ui.snapTarget = null;
   ui.swapTarget = null;
@@ -456,6 +459,7 @@ function undoLast() {
     doc.entities.splice(action.index, 0, action.module);
   } else if (action.type === 'clearAll') {
     doc.entities.push(...action.modules);
+    if (action.prevRoomNames) doc.project.roomNames = { ...action.prevRoomNames };
   } else if (action.type === 'swap') {
     action.entity.mod = action.prevMod;
     if (action.prevAssembly !== undefined) {
@@ -489,6 +493,7 @@ function redoLast() {
       const idx = doc.entities.indexOf(m);
       if (idx >= 0) doc.entities.splice(idx, 1);
     }
+    if (doc.project.roomNames) delete doc.project.roomNames;
   } else if (action.type === 'swap') {
     action.entity.mod = action.nextMod;
     if (action.entity.props && action.entity.props.assembly) {
@@ -563,12 +568,13 @@ function rotateCW() {
   requestDraw();
 }
 
-function findModuleAt(px_x, px_y) {
+function findModuleAt(px_x, px_y, { wallsOnly = false } = {}) {
   const mx = pxToMm(px_x - view.offsetX);
   const my = pxToMm(px_y - view.offsetY);
   for (let i = doc.entities.length - 1; i >= 0; i--) {
     const p = doc.entities[i];
     if (p.kind === 'foundation') continue; // derived 3D-only object, not eraseable in 2D
+    if (wallsOnly && p.kind === 'fixture') continue;
     if (p.level !== doc.activeLevel) continue; // only active level — L1 ghosts on L2 are not eraseable
     const bb = getModuleBBox(p.mod, p.dir);
     if (mx >= p.x_mm && mx <= p.x_mm + bb.w &&
@@ -727,7 +733,7 @@ function wireCanvas() {
     }
     // Shift+left-drag starts a contiguous multi-panel wall run for plain walls.
     if (e.button === 0 && e.shiftKey && framingEditable() && ui.dragState &&
-        !ui.dragState.assembly && !ui.dragState.mod.aperture) {
+        !ui.dragState.assembly && !ui.dragState.fixture && !ui.dragState.mod.aperture) {
       const rect = canvas.getBoundingClientRect();
       const mx = pxToMm((e.clientX - rect.left) - view.offsetX);
       const my = pxToMm((e.clientY - rect.top) - view.offsetY);
@@ -743,8 +749,8 @@ function wireCanvas() {
   // Helper: find an existing same-level, same-width, same-depth, same-class wall
   // under the cursor for 1-click in-place module swapping (e.g. plain wall -> window/door).
   function findSwapCandidate(px_x, px_y, dragMod) {
-    if (!dragMod) return -1;
-    const idx = findModuleAt(px_x, px_y);
+    if (!dragMod || dragMod.fixture) return -1;
+    const idx = findModuleAt(px_x, px_y, { wallsOnly: true });
     if (idx < 0) return -1;
     const target = doc.entities[idx];
     if (!target || !target.mod) return -1;
@@ -898,7 +904,7 @@ function wireCanvas() {
     if (!framingEditable()) return; // framing locked after advancing — read-only
     if (ui.claimMode) {
       const rect = canvas.getBoundingClientRect();
-      const idx = findModuleAt(e.clientX - rect.left, e.clientY - rect.top);
+      const idx = findModuleAt(e.clientX - rect.left, e.clientY - rect.top, { wallsOnly: true });
       if (idx >= 0) {
         const entity = doc.entities[idx];
         const prevOwner = entity.owner || null;
@@ -934,6 +940,11 @@ function wireCanvas() {
           x_mm: Math.round((mx - bb.w / 2) / grid) * grid,
           y_mm: Math.round((my - bb.h / 2) / grid) * grid,
         };
+        if (doc.activeLevel === 'L2' &&
+            !regionForLevel('L1').containsFootprint(ui.dragState.mod, ui.dragState.dir, pos.x_mm, pos.y_mm)) {
+          flashReject(ui.mouseCanvasX, ui.mouseCanvasY);
+          return;
+        }
         const entity = placedFixtureEntity({
           fixture: ui.dragState.fixture,
           dir: ui.dragState.dir,
@@ -1018,9 +1029,11 @@ function wireCanvas() {
       const mod = ui.dragState.mod, dir = ui.dragState.dir;
       const bb = getModuleBBox(mod, dir);
       let pos = ui.snapTarget;
-      // Free placement at cursor when nothing snaps: the empty canvas, or on L2
-      // (where the only placed walls may be the non-interactive L1 ghosts).
-      if (!pos && (doc.entities.length === 0 || onL2)) {
+      // Free placement at cursor when nothing snaps: no walls on active level yet, or on L2.
+      const hasWallsOnLevel = doc.entities.some(
+        p => (p.kind === 'wall' || p.kind === 'iwall') && p.level === doc.activeLevel
+      );
+      if (!pos && (!hasWallsOnLevel || onL2)) {
         pos = { x_mm: mx - bb.w / 2, y_mm: my - bb.h / 2 };
       }
       // INTERIOR free placement on L1: an interior wall that didn't snap may drop
@@ -1319,7 +1332,7 @@ export function initUI() {
   // Keep the big 3D viewport sized to its container.
   window.addEventListener('resize', () => { if (ui.activeTab === '3d') resize3d(); });
   window.addEventListener('iconic:project', () => {
-    if (isManifestSystemActive() && ui.libCategory !== 'assemblies') ui.libCategory = 'walls';
+    if (isManifestSystemActive() && !['walls', 'fixtures', 'assemblies'].includes(ui.libCategory)) ui.libCategory = 'walls';
     buildLibTabs();
     buildDirSelector();
     buildSidebar();

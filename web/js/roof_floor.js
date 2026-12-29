@@ -27,12 +27,26 @@ function stairCutouts(entities) {
   return out;
 }
 
+// Compute exact trimmed bounds from region.rects (avoids the 3" cell over-mark in bbox_mm).
+function trimmedBounds(region) {
+  if (!region || !region.isEnclosed || !region.rects || !region.rects.length) return null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const r of region.rects) {
+    minX = Math.min(minX, r.x_mm);
+    minY = Math.min(minY, r.y_mm);
+    maxX = Math.max(maxX, r.x_mm + r.w_mm);
+    maxY = Math.max(maxY, r.y_mm + r.h_mm);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
 // Generate 2x12 rim joists + 16" OC joists across the L1 enclosed bounding box,
 // trimming joists around any placed stair cutout. Returns box descriptors in
 // world plan mm (z measured relative to deckBaseZ).
 export function generateFloorJoists(region, entities, deckBaseZ) {
-  if (!region || !region.isEnclosed || !region.bbox_mm) return { joists: [], subfloor: null };
-  const { minX, minY, maxX, maxY } = region.bbox_mm;
+  const b = trimmedBounds(region);
+  if (!b) return { joists: [], subfloor: null };
+  const { minX, minY, maxX, maxY } = b;
   const W = maxX - minX, D = maxY - minY;
   if (W < 600 || D < 600) return { joists: [], subfloor: null };
 
@@ -44,24 +58,34 @@ export function generateFloorJoists(region, entities, deckBaseZ) {
   joists.push({ role: 'rim', dx: W, dy: JOIST_THICK_MM, dz: JOIST_2X12_MM, cx: minX + W / 2, cy: minY + JOIST_THICK_MM / 2, cz: zCenter });
   joists.push({ role: 'rim', dx: W, dy: JOIST_THICK_MM, dz: JOIST_2X12_MM, cx: minX + W / 2, cy: maxY - JOIST_THICK_MM / 2, cz: zCenter });
 
-  // Interior joists spanning Y, spaced 16" OC along X
+  // Interior joists spanning Y, spaced 16" OC along X, always closing the East end.
   const innerD = Math.max(100, D - 2 * JOIST_THICK_MM);
-  for (let x = minX + JOIST_THICK_MM / 2; x <= maxX - JOIST_THICK_MM / 2 + 1; x += JOIST_OC_MM) {
-    const cx = Math.min(x, maxX - JOIST_THICK_MM / 2);
-    // Check if this joist intersects a stair cutout; if so split into segments
-    const hit = cutouts.find(c => cx >= c.x0 - JOIST_THICK_MM && cx <= c.x1 + JOIST_THICK_MM);
-    if (!hit) {
+  const xStart = minX + JOIST_THICK_MM / 2;
+  const xEnd = maxX - JOIST_THICK_MM / 2;
+  const xs = [];
+  for (let x = xStart; x < xEnd - 1; x += JOIST_OC_MM) xs.push(x);
+  xs.push(xEnd);
+
+  const yStart = minY + JOIST_THICK_MM;
+  const yEnd = maxY - JOIST_THICK_MM;
+  for (const cx of xs) {
+    const hits = cutouts
+      .filter(c => cx >= c.x0 - JOIST_THICK_MM && cx <= c.x1 + JOIST_THICK_MM)
+      .sort((a, b) => a.y0 - b.y0);
+    if (!hits.length) {
       joists.push({ role: 'joist', dx: JOIST_THICK_MM, dy: innerD, dz: JOIST_2X12_MM, cx, cy: minY + D / 2, cz: zCenter });
     } else {
-      const yStart = minY + JOIST_THICK_MM;
-      const yEnd = maxY - JOIST_THICK_MM;
-      if (hit.y0 > yStart + 100) {
-        const len = hit.y0 - yStart;
-        joists.push({ role: 'joist', dx: JOIST_THICK_MM, dy: len, dz: JOIST_2X12_MM, cx, cy: yStart + len / 2, cz: zCenter });
+      let curY = yStart;
+      for (const h of hits) {
+        if (h.y0 > curY + 100) {
+          const len = h.y0 - curY;
+          joists.push({ role: 'joist', dx: JOIST_THICK_MM, dy: len, dz: JOIST_2X12_MM, cx, cy: curY + len / 2, cz: zCenter });
+        }
+        curY = Math.max(curY, h.y1);
       }
-      if (yEnd > hit.y1 + 100) {
-        const len = yEnd - hit.y1;
-        joists.push({ role: 'joist', dx: JOIST_THICK_MM, dy: len, dz: JOIST_2X12_MM, cx, cy: hit.y1 + len / 2, cz: zCenter });
+      if (yEnd > curY + 100) {
+        const len = yEnd - curY;
+        joists.push({ role: 'joist', dx: JOIST_THICK_MM, dy: len, dz: JOIST_2X12_MM, cx, cy: curY + len / 2, cz: zCenter });
       }
     }
   }
@@ -74,8 +98,9 @@ export function generateFloorJoists(region, entities, deckBaseZ) {
 
 // Generate 2x10 roof rafters @ 24" OC + sheathing cap over the top enclosed story.
 export function generateRoofFraming(topRegion, topZ) {
-  if (!topRegion || !topRegion.isEnclosed || !topRegion.bbox_mm) return { rafters: [], deck: null };
-  const { minX, minY, maxX, maxY } = topRegion.bbox_mm;
+  const b = trimmedBounds(topRegion);
+  if (!b) return { rafters: [], deck: null };
+  const { minX, minY, maxX, maxY } = b;
   const W = (maxX - minX) + 2 * EAVE_MM;
   const D = (maxY - minY) + 2 * EAVE_MM;
   const x0 = minX - EAVE_MM, y0 = minY - EAVE_MM;
@@ -86,8 +111,12 @@ export function generateRoofFraming(topRegion, topZ) {
   rafters.push({ role: 'fascia', dx: W, dy: JOIST_THICK_MM, dz: RAFTER_2X10_MM, cx: x0 + W / 2, cy: y0 + JOIST_THICK_MM / 2, cz: zCenter });
   rafters.push({ role: 'fascia', dx: W, dy: JOIST_THICK_MM, dz: RAFTER_2X10_MM, cx: x0 + W / 2, cy: y0 + D - JOIST_THICK_MM / 2, cz: zCenter });
 
-  for (let x = x0 + JOIST_THICK_MM / 2; x <= x0 + W - JOIST_THICK_MM / 2 + 1; x += RAFTER_OC_MM) {
-    const cx = Math.min(x, x0 + W - JOIST_THICK_MM / 2);
+  const rxStart = x0 + JOIST_THICK_MM / 2;
+  const rxEnd = x0 + W - JOIST_THICK_MM / 2;
+  const rxs = [];
+  for (let x = rxStart; x < rxEnd - 1; x += RAFTER_OC_MM) rxs.push(x);
+  rxs.push(rxEnd);
+  for (const cx of rxs) {
     rafters.push({ role: 'rafter', dx: JOIST_THICK_MM, dy: D - 2 * JOIST_THICK_MM, dz: RAFTER_2X10_MM, cx, cy: y0 + D / 2, cz: zCenter });
   }
 
