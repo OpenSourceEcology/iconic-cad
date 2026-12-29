@@ -63,6 +63,7 @@ let _showBeam  = true;
 let _showSkirt = true;
 let _showRoof  = false;
 let _showFloor = true;
+let _showStair = true;
 
 export function setFoundationLayerVisible(layer, on) {
   if (layer === 'beam')  _showBeam  = on;
@@ -73,6 +74,7 @@ export function setFoundationLayerVisible(layer, on) {
 export function setPreviewLayerVisible(layer, on) {
   if (layer === 'roof')  _showRoof  = on;
   if (layer === 'floor') _showFloor = on;
+  if (layer === 'stair') _showStair = on;
   rebuildModel3D();
 }
 
@@ -342,6 +344,25 @@ export function rebuildModel3D() {
           l2BaseZ,
         );
         modelRoot.add(plane);
+      }
+      // Conceptual L2 stair-opening zone (4' x 10' translucent amber placeholder).
+      if (_showStair) {
+        const b = region.bounds;
+        const stairW = 4 * 12 * IN_TO_MM;
+        const stairL = 10 * 12 * IN_TO_MM;
+        const availW = b.maxX - b.minX;
+        const availH = b.maxY - b.minY;
+        if (availW > stairW + 600 && availH > stairL + 600) {
+          const sx = b.minX + availW * 0.28;
+          const sy = b.minY + availH * 0.5;
+          const stairMat = new THREE.MeshBasicMaterial({
+            color: 0xffb300, transparent: true, opacity: 0.42,
+            side: THREE.DoubleSide, depthWrite: false,
+          });
+          const stairPlane = new THREE.Mesh(new THREE.PlaneGeometry(stairW, stairL), stairMat);
+          stairPlane.position.set(sx - minX, -(sy - minY), l2BaseZ + 12);
+          modelRoot.add(stairPlane);
+        }
       }
     }
   }

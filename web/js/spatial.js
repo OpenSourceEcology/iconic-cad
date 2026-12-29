@@ -178,11 +178,16 @@ export function detectRooms(entities, level = 'L1', cell_mm = REGION_CELL_MM) {
       if (sqFt < 6) continue; // ignore tiny slivers
       const width_ft = ((maxCx - minCx + 1) * cell_mm) / FT_TO_MM;
       const depth_ft = ((maxCy - minCy + 1) * cell_mm) / FT_TO_MM;
+      const minX_mm = originX + minCx * cell_mm;
+      const maxX_mm = originX + (maxCx + 1) * cell_mm;
+      const minY_mm = originY + minCy * cell_mm;
+      const maxY_mm = originY + (maxCy + 1) * cell_mm;
       roomIdx++;
       rooms.push({
         id: `room_${level}_${roomIdx}`,
         cx_mm: sumX / count,
         cy_mm: sumY / count,
+        minX_mm, maxX_mm, minY_mm, maxY_mm,
         width_ft,
         depth_ft,
         sqFt,
@@ -190,6 +195,21 @@ export function detectRooms(entities, level = 'L1', cell_mm = REGION_CELL_MM) {
     }
   }
   return rooms;
+}
+
+// Stable spatial key for persisting a custom room name (rounded to ~1ft grid).
+export function roomNameKey(level, room) {
+  return `${level}:${Math.round(room.cx_mm / 300)},${Math.round(room.cy_mm / 300)}`;
+}
+
+// Find the enclosed room containing a world (x_mm, y_mm) point.
+export function findRoomAt(entities, level, x_mm, y_mm) {
+  const rooms = detectRooms(entities, level);
+  // Prefer smallest bounding box containing the point (handles L-shaped rooms cleanly).
+  const hits = rooms.filter(r => x_mm >= r.minX_mm && x_mm <= r.maxX_mm && y_mm >= r.minY_mm && y_mm <= r.maxY_mm);
+  if (!hits.length) return null;
+  hits.sort((a, b) => a.sqFt - b.sqFt);
+  return hits[0];
 }
 
 // Deterministic fingerprint of the L1 exterior wall footprint.

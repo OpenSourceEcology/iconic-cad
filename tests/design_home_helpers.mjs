@@ -11,9 +11,12 @@ import { generateRectShell } from '../web/js/shells.js';
 import { computeRegion } from '../web/js/region.js';
 import {
   footprintDimensions, enclosedStats, openEndpoints,
-  detectRooms, silhouetteKey, fmtFtIn,
+  detectRooms, findRoomAt, roomNameKey, silhouetteKey, fmtFtIn,
 } from '../web/js/spatial.js';
 import { saveDraft, readDraft, clearDraft } from '../web/js/autosave.js';
+import { serializeDoc } from '../web/js/serialize.js';
+import { applyLoadedData } from '../web/js/load.js';
+import { doc } from '../web/js/state.js';
 import { ALL_MODULES } from '../web/js/constants.js';
 import { placedWallEntity } from '../web/js/placement.js';
 
@@ -44,6 +47,31 @@ test('generateRectShell creates an enclosed 16x24 shell with door and windows', 
 
   const rooms = detectRooms(shell, 'L1');
   assert.equal(rooms.length, 1, 'open rectangular shell has 1 room');
+  const hit = findRoomAt(shell, 'L1', rooms[0].cx_mm, rooms[0].cy_mm);
+  assert.ok(hit && hit.id === rooms[0].id, 'findRoomAt finds room at its centroid');
+  const rkey = roomNameKey('L1', hit);
+  assert.ok(rkey.startsWith('L1:'), 'roomNameKey includes level prefix');
+});
+
+test('roomNames round-trips through serializeDoc and applyLoadedData', () => {
+  const shell = generateRectShell({ widthFt: 12, depthFt: 12, withOpenings: false });
+  const src = {
+    version: 2,
+    units: 'mm',
+    levels: [{ id: 'L1', name: 'Level 1', z_mm: 0 }],
+    layers: [],
+    project: {
+      name: 'Room Test',
+      system: 'seh',
+      stories: 1,
+      climate: { iecc_zone: 5, frost_mm: 750, snow_psf: 30, wind_mph: 115, seismic_class: 'B' },
+      roomNames: { 'L1:6,6': 'Kitchen' },
+    },
+    entities: shell,
+  };
+  const saved = serializeDoc(src, false);
+  applyLoadedData(saved);
+  assert.equal(doc.project.roomNames['L1:6,6'], 'Kitchen');
 });
 
 test('openEndpoints detects gap when a wall is removed', () => {

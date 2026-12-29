@@ -54,6 +54,9 @@ export function applyLoadedData(input) {
       wind_mph: dc.wind_mph ?? 115,
       seismic_class: dc.seismic_class ?? 'B',
     },
+    ...(dp.roomNames && typeof dp.roomNames === 'object' && !Array.isArray(dp.roomNames)
+      ? { roomNames: { ...dp.roomNames } }
+      : {}),
   };
 
   // Accept v2 (entities) or legacy flat (modules) format. Entities are built

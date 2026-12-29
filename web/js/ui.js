@@ -24,7 +24,7 @@ import { exportFabDrawings } from './render_fab.js';
 import { generateBuildSummary } from './render_summary.js';
 import { framingEditable } from './trades.js';
 import { reopenProjectOptions } from './options.js';
-import { footprintDimensions } from './spatial.js';
+import { footprintDimensions, findRoomAt, roomNameKey } from './spatial.js';
 import { activeSystem, isManifestSystemActive, manifestPaletteModules, manifestSystemNames } from './systems.js';
 import { showSystemDisabled } from './notices.js';
 import { saveCustomModuleFromDocument } from './custom_save.js';
@@ -397,6 +397,10 @@ function undoLast() {
     action.entity.mod = action.prevMod;
   } else if (action.type === 'claim') {
     action.entity.owner = action.prevOwner;
+  } else if (action.type === 'roomName') {
+    if (!doc.project.roomNames) doc.project.roomNames = {};
+    if (action.prevName) doc.project.roomNames[action.key] = action.prevName;
+    else delete doc.project.roomNames[action.key];
   }
   future.push(action);
   markModelChanged();
@@ -419,6 +423,10 @@ function redoLast() {
     action.entity.mod = action.nextMod;
   } else if (action.type === 'claim') {
     action.entity.owner = action.nextOwner;
+  } else if (action.type === 'roomName') {
+    if (!doc.project.roomNames) doc.project.roomNames = {};
+    if (action.nextName) doc.project.roomNames[action.key] = action.nextName;
+    else delete doc.project.roomNames[action.key];
   }
   history.push(action);
   markModelChanged();
@@ -611,6 +619,29 @@ function wireCanvas() {
     requestDraw();
   }, { passive: false });
 
+  let _runAnchor = null; // { x_mm, y_mm, mod, dir } while Shift+dragging a contiguous wall run
+
+  function computeRunPositions(anchor, cursorX_mm, cursorY_mm) {
+    const { mod, dir } = anchor;
+    const horiz = isHorizontal(dir);
+    const step = mod.width_mm;
+    const bb = getModuleBBox(mod, dir);
+    const delta = horiz ? (cursorX_mm - (anchor.x_mm + step / 2)) : (cursorY_mm - (anchor.y_mm + step / 2));
+    const sign = delta >= 0 ? 1 : -1;
+    const count = Math.min(16, Math.max(1, Math.floor(Math.abs(delta) / step) + 1));
+    const out = [];
+    const onL2 = doc.activeLevel === 'L2';
+    const l1Region = onL2 ? regionForLevel('L1') : null;
+    for (let k = 0; k < count; k++) {
+      const x_mm = horiz ? anchor.x_mm + sign * k * step : anchor.x_mm;
+      const y_mm = horiz ? anchor.y_mm : anchor.y_mm + sign * k * step;
+      if (wouldOverlap(x_mm, y_mm, bb, mod, dir)) break;
+      if (onL2 && l1Region && !l1Region.containsFootprint(mod, dir, x_mm, y_mm)) break;
+      out.push({ x_mm, y_mm });
+    }
+    return out;
+  }
+
   canvas.addEventListener('mousedown', (e) => {
     // Pan with middle-mouse OR Space+left-drag (for trackpads & standard mice).
     if (e.button === 1 || (e.button === 0 && ui.spaceDown)) {
@@ -619,6 +650,20 @@ function wireCanvas() {
       ui.panStartX = e.clientX;
       ui.panStartY = e.clientY;
       canvas.style.cursor = 'grabbing';
+      return;
+    }
+    // Shift+left-drag starts a contiguous multi-panel wall run for plain walls.
+    if (e.button === 0 && e.shiftKey && framingEditable() && ui.dragState &&
+        !ui.dragState.assembly && !ui.dragState.mod.aperture) {
+      const rect = canvas.getBoundingClientRect();
+      const mx = pxToMm((e.clientX - rect.left) - view.offsetX);
+      const my = pxToMm((e.clientY - rect.top) - view.offsetY);
+      const bb = getModuleBBox(ui.dragState.mod, ui.dragState.dir);
+      const start = ui.snapTarget || { x_mm: mx - bb.w / 2, y_mm: my - bb.h / 2 };
+      _runAnchor = { x_mm: start.x_mm, y_mm: start.y_mm, mod: ui.dragState.mod, dir: ui.dragState.dir };
+      ui.runPreview = [{ x_mm: start.x_mm, y_mm: start.y_mm }];
+      e.preventDefault();
+      requestDraw();
     }
   });
 
@@ -668,6 +713,14 @@ function wireCanvas() {
       return;
     }
 
+    if (_runAnchor) {
+      const mx = pxToMm(ui.mouseCanvasX - view.offsetX);
+      const my = pxToMm(ui.mouseCanvasY - view.offsetY);
+      ui.runPreview = computeRunPositions(_runAnchor, mx, my);
+      requestDraw();
+      return;
+    }
+
     if (ui.dragState) {
       const mx = pxToMm(ui.mouseCanvasX - view.offsetX);
       const my = pxToMm(ui.mouseCanvasY - view.offsetY);
@@ -694,14 +747,65 @@ function wireCanvas() {
     }
   });
 
+  let _suppressNextClick = false;
   canvas.addEventListener('mouseup', (e) => {
+    if (_runAnchor && e.button === 0) {
+      const anchor = _runAnchor;
+      const positions = ui.runPreview || [];
+      _runAnchor = null;
+      ui.runPreview = null;
+      if (positions.length > 0) {
+        const placed = positions.map(pos => placedWallEntity({
+          mod: anchor.mod,
+          system: doc.project.system || activeSystem().id,
+          dir: anchor.dir,
+          x_mm: pos.x_mm,
+          y_mm: pos.y_mm,
+          level: doc.activeLevel,
+          layer: doc.activeLayer,
+          id: `${anchor.mod.interior ? 'iwall' : 'wall'}_${ui.nextId++}`,
+          connections: [],
+          props: {},
+        }));
+        doc.entities.push(...placed);
+        history.push({ type: 'placeMany', modules: placed });
+        future.length = 0;
+        _suppressNextClick = true;
+        markModelChanged();
+      } else {
+        requestDraw();
+      }
+      return;
+    }
     if ((e.button === 1 || e.button === 0) && ui.isPanning) {
       ui.isPanning = false;
       canvas.style.cursor = ui.spaceDown ? 'grab' : (ui.dragState ? 'copy' : (ui.claimMode ? 'pointer' : 'crosshair'));
     }
   });
 
+  canvas.addEventListener('dblclick', (e) => {
+    if (!framingEditable() || ui.dragState || ui.eraseMode || ui.claimMode) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = pxToMm((e.clientX - rect.left) - view.offsetX);
+    const my = pxToMm((e.clientY - rect.top) - view.offsetY);
+    const rm = findRoomAt(doc.entities, doc.activeLevel, mx, my);
+    if (!rm) return;
+    const key = roomNameKey(doc.activeLevel, rm);
+    const prevName = (doc.project.roomNames && doc.project.roomNames[key]) || '';
+    const entered = window.prompt('Room name (leave blank to clear):', prevName);
+    if (entered === null) return;
+    const nextName = entered.trim();
+    if (nextName === prevName) return;
+    if (!doc.project.roomNames) doc.project.roomNames = {};
+    if (nextName) doc.project.roomNames[key] = nextName;
+    else delete doc.project.roomNames[key];
+    history.push({ type: 'roomName', key, prevName, nextName });
+    future.length = 0;
+    markModelChanged();
+  });
+
   canvas.addEventListener('click', (e) => {
+    if (_suppressNextClick) { _suppressNextClick = false; return; }
     if (ui.spaceDown) return; // pan release, not placement
     if (!framingEditable()) return; // framing locked after advancing — read-only
     if (ui.claimMode) {

@@ -11,7 +11,7 @@ import { IN_TO_MM, APERTURE_GAP } from './constants.js';
 import { regionForLevel } from './region.js';
 import { moduleGridMM } from './systems.js';
 import { entityPlanRect } from './plan_rects.js';
-import { footprintDimensions, openEndpoints, detectRooms, fmtFtIn } from './spatial.js';
+import { footprintDimensions, openEndpoints, detectRooms, roomNameKey, fmtFtIn } from './spatial.js';
 import { ownerInitials, ownerColor } from './designs.js';
 
 const canvas = document.getElementById('design-canvas');
@@ -330,21 +330,28 @@ export function draw2d() {
     ctx.restore();
   }
 
-  // Room dimension labels when enclosed.
+  // Room dimension + custom name labels when enclosed.
   if (activeRegion.isEnclosed) {
     const rooms = detectRooms(placed, doc.activeLevel);
+    const roomNames = (doc.project && doc.project.roomNames) || {};
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const rm of rooms) {
       const rx = view.offsetX + mmToPx(rm.cx_mm);
       const ry = view.offsetY + mmToPx(rm.cy_mm);
+      const customName = roomNames[roomNameKey(doc.activeLevel, rm)];
+      if (customName) {
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 12px "Space Mono", monospace';
+        ctx.fillText(customName, rx, ry - 18);
+      }
       ctx.fillStyle = 'rgba(220, 238, 255, 0.78)';
       ctx.font = 'bold 11px "Space Mono", monospace';
-      ctx.fillText(`${fmtFtIn(rm.width_ft)} × ${fmtFtIn(rm.depth_ft)}`, rx, ry - 6);
+      ctx.fillText(`${fmtFtIn(rm.width_ft)} × ${fmtFtIn(rm.depth_ft)}`, rx, ry - 4);
       ctx.fillStyle = 'rgba(159, 216, 255, 0.65)';
       ctx.font = '10px "Space Mono", monospace';
-      ctx.fillText(`${Math.round(rm.sqFt)} sq ft`, rx, ry + 8);
+      ctx.fillText(`${Math.round(rm.sqFt)} sq ft`, rx, ry + 10);
     }
     ctx.restore();
   } else if (activeEnts.some(e => e.kind === 'wall')) {
@@ -387,8 +394,27 @@ export function draw2d() {
     ctx.restore();
   }
 
+  // Draw Shift-drag contiguous wall run preview
+  if (ui.dragState && ui.runPreview && ui.runPreview.length > 0) {
+    const bb = getModuleBBox(ui.dragState.mod, ui.dragState.dir);
+    const pw = mmToPx(bb.w);
+    const ph = mmToPx(bb.h);
+    ctx.save();
+    ctx.fillStyle = 'rgba(79, 195, 247, 0.22)';
+    ctx.strokeStyle = '#4fc3f7';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 3]);
+    for (const pos of ui.runPreview) {
+      const rx = view.offsetX + mmToPx(pos.x_mm);
+      const ry = view.offsetY + mmToPx(pos.y_mm);
+      ctx.fillRect(rx, ry, pw, ph);
+      ctx.strokeRect(rx, ry, pw, ph);
+    }
+    ctx.restore();
+  }
+
   // Draw snap indicator
-  if (ui.snapTarget && ui.dragState) {
+  if (ui.snapTarget && ui.dragState && !ui.runPreview) {
     const sx = view.offsetX + mmToPx(ui.snapTarget.x_mm);
     const sy = view.offsetY + mmToPx(ui.snapTarget.y_mm);
     ctx.strokeStyle = '#4fc3f7';

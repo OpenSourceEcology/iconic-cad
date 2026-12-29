@@ -246,6 +246,9 @@ export function initTrades() {
   document.getElementById('v3d-show-floor')?.addEventListener('change', e => {
     setPreviewLayerVisible('floor', e.target.checked);
   });
+  document.getElementById('v3d-show-stair')?.addEventListener('change', e => {
+    setPreviewLayerVisible('stair', e.target.checked);
+  });
   document.getElementById('v3d-fit')?.addEventListener('click', () => fitCamera());
 
   // GO in the foundation popup wrote the entity → enter review + re-gate.
