@@ -59,8 +59,8 @@ export function analyzeDesign(entities, project = {}) {
     });
   }
 
-  // Daylight / windows
-  const extWindows = extL1.filter(e => e.mod?.aperture?.type === 'window');
+  // Daylight / windows (count both windows and sliding glass doors)
+  const extWindows = extL1.filter(e => e.mod?.aperture?.type === 'window' || e.mod?.aperture?.type === 'sliding');
   if (extWindows.length === 0) {
     checks.push({
       severity: 'warn',
@@ -173,14 +173,18 @@ export function autoAssignCrew(entities, crewNames) {
   return changes;
 }
 
-// Compute horizontal mirror transforms for all non-foundation entities on a level.
-// Swaps east <-> west wall directions, preserves north/south, and reflects x_mm
-// across the level bounding-box midpoint. Returns [{ entity, prevX, prevDir, nextX, nextDir }].
+// Compute horizontal mirror transforms across the exterior wall midpoint.
+// When mirroring L1 on a 2-story build, mirrors both L1 and L2 together so L2
+// never overhangs L1. Also reflects interior T-junction connection coordinates.
 export function computeHorizontalMirror(entities, level = 'L1') {
-  const targets = entities.filter(e => e.kind !== 'foundation' && (e.level || 'L1') === level);
+  const mirrorAllLevels = level === 'L1' && entities.some(e => e.kind !== 'foundation' && e.level === 'L2');
+  const targets = entities.filter(e => e.kind !== 'foundation' && (mirrorAllLevels || (e.level || 'L1') === level));
   if (!targets.length) return [];
+  // Anchor midX to L1 exterior walls (or active-level walls) so off-center fixtures never shift the shell.
+  const anchorWalls = entities.filter(e => e.kind === 'wall' && (e.level || 'L1') === 'L1');
+  const boundsSrc = anchorWalls.length ? anchorWalls : targets;
   let minX = Infinity, maxX = -Infinity;
-  for (const e of targets) {
+  for (const e of boundsSrc) {
     const bb = getModuleBBox(e.mod, e.dir);
     minX = Math.min(minX, e.x_mm);
     maxX = Math.max(maxX, e.x_mm + bb.w);
@@ -191,6 +195,13 @@ export function computeHorizontalMirror(entities, level = 'L1') {
     const bb = getModuleBBox(entity.mod, entity.dir);
     const nextX = Math.round((2 * midX - (entity.x_mm + bb.w)) * 100) / 100;
     const nextDir = entity.mod?.interior ? entity.dir : flipDir(entity.dir);
-    return { entity, prevX: entity.x_mm, prevDir: entity.dir, nextX, nextDir };
+    const prevConnections = Array.isArray(entity.connections) ? entity.connections.map(c => ({ ...c })) : [];
+    const nextConnections = prevConnections.map(c => ({
+      ...c,
+      contact_x_mm: typeof c.contact_x_mm === 'number'
+        ? Math.round((2 * midX - c.contact_x_mm) * 100) / 100
+        : c.contact_x_mm,
+    }));
+    return { entity, prevX: entity.x_mm, prevDir: entity.dir, nextX, nextDir, prevConnections, nextConnections, midX };
   });
 }

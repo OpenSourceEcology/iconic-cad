@@ -205,6 +205,7 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
   position: absolute;
   top: 0; left: 0;
   cursor: crosshair;
+  touch-action: none;
 }
 
 /* Floor switcher (top-right of canvas) — same pill family as .opt-pill */
@@ -1131,7 +1132,7 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
     <div id="panel-info-body"></div>
   </div>
 </div>
-<style>#panel-info-modal.open { display: flex !important; }</style>
+<style>#panel-info-modal.open { display: flex !important; } #toolbar button.active { background: #2e7d32; border-color: #66bb6a; color: #fff; }</style>
 
 <script type="module" src="js/main.js"></script>
 </body>

@@ -21,15 +21,16 @@ export function panelSummaryData(mod) {
   const cutMap = new Map();
   const upright = new Set(['stud', 'king', 'jack', 'top_cripple', 'lower_cripple', 'short_stud', 'upper_stud', 'flat_stud']);
   if (!isManifest && !mod.fixture) {
+    let hasSheathing = false;
     for (const m of enumerateMembers(mod)) {
-      if (m.role === 'sheathing') {
-        const k = `OSB sheathing (${Math.round(m.w_mm / IN_TO_MM)}″×${Math.round(m.h_mm / IN_TO_MM)}″)`;
-        cutMap.set(k, (cutMap.get(k) || 0) + 1);
-        continue;
-      }
+      if (m.role === 'sheathing') { hasSheathing = true; continue; }
       const len = inFrac((upright.has(m.role) ? m.h_mm : (m.length_mm || m.w_mm)) / IN_TO_MM);
       const k = `${m.nominal} ${m.role.replace(/_/g, ' ')} @ ${len}″`;
       cutMap.set(k, (cutMap.get(k) || 0) + (m.plies || 1));
+    }
+    if (hasSheathing) {
+      const sheets = Math.max(1, Math.ceil(wIn / 48));
+      cutMap.set(`OSB 7/16″ sheathing (${wIn}″×${hIn}″, cut opening on install)`, sheets);
     }
   }
 

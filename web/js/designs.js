@@ -49,7 +49,7 @@ export function designFor(mod) {
 // =====================================================
 // SHARED SVG KIT
 // =====================================================
-export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 export const f2 = n => (Math.round(n * 100) / 100).toString();
 export const inOf = mm => Math.round(mm / IN_TO_MM);            // whole inches
 

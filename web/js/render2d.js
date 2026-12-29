@@ -584,7 +584,7 @@ export function draw2d() {
       ? 'Measure: click second point to pin distance · Esc to exit'
       : 'Measure: click start point anywhere on the plan · Esc to exit';
   } else if (ui.moveMode) {
-    status.textContent = 'Move mode: drag any fixture or interior wall to reposition · Esc to exit';
+    status.textContent = 'Move mode: drag any fixture to reposition · Esc to exit';
   } else if (ui.claimMode) {
     status.textContent = ui.claimOwner
       ? `Claim mode (${ownerInitials(ui.claimOwner)}): click walls to assign/clear · Esc to exit`

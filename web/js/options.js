@@ -123,6 +123,11 @@ function purgeLevel2History(stack) {
     if (Array.isArray(a.modules)) {
       a.modules = a.modules.filter(m => m.level !== 'L2');
       if (a.modules.length === 0) stack.splice(i, 1);
+      continue;
+    }
+    if (Array.isArray(a.changes)) {
+      a.changes = a.changes.filter(c => c.entity?.level !== 'L2');
+      if (a.changes.length === 0) stack.splice(i, 1);
     }
   }
 }
@@ -171,6 +176,7 @@ function onGo() {
 
   doc.project = {
     ...(doc.project && doc.project.roomNames ? { roomNames: doc.project.roomNames } : {}),
+    ...([90, 180, 270].includes(doc.project?.northDeg) ? { northDeg: doc.project.northDeg } : {}),
     name: (form.name || '').trim() || 'Untitled Eco Home',
     system: form.system,
     stories: form.stories,

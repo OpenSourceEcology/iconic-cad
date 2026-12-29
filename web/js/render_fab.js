@@ -557,8 +557,9 @@ export function openPrintWindow(html) {
 }
 
 function buildSheets(panels, templates) {
-  return panels.map((entity, i) => {
-    const label = `P-${String(i + 1).padStart(2, '0')}`;
+  return panels.map((item, i) => {
+    const entity = item.entity || item;
+    const label = item.label || `P-${String(i + 1).padStart(2, '0')}`;
     return {
       label,
       title: `${label} — ${entity.mod.id}`,
@@ -571,23 +572,29 @@ function buildSheets(panels, templates) {
 // Zero-arg, reads `doc` itself. async because the authored card half loads from
 // the template JSON.
 export async function exportFabDrawings(filename) {
-  let panels = doc.entities.filter(e => e.kind === 'wall' || e.kind === 'iwall');
-  const filterOwner = ui.claimFilter || null;
-  if (filterOwner) {
-    const owned = panels.filter(e => e.owner === filterOwner);
-    if (owned.length > 0) panels = owned;
+  const allPanels = doc.entities.filter(e => e.kind === 'wall' || e.kind === 'iwall');
+  if (allPanels.length === 0) { alert('Place modules first.'); return; }
+
+  // Assign stable whole-house panel labels BEFORE filtering to a builder packet.
+  let tagged = allPanels.map((entity, i) => ({ entity, label: `P-${String(i + 1).padStart(2, '0')}` }));
+  let activeBuilder = null;
+  if (ui.claimFilter) {
+    const owned = tagged.filter(x => x.entity.owner === ui.claimFilter);
+    if (owned.length > 0) {
+      tagged = owned;
+      activeBuilder = ui.claimFilter;
+    }
   }
-  if (panels.length === 0) { alert('Place modules first.'); return; }
 
   const templates = await loadCardTemplates();
-  const sheets = buildSheets(panels, templates);
+  const sheets = buildSheets(tagged, templates);
 
   // Fab drawings are always a framing-only pack; warn if the shell isn't closed.
   const banner = framingPackBanner();
-  if (filterOwner) banner.label = `BUILDER PACKET · ${filterOwner.toUpperCase()} (${panels.length} PANELS)`;
+  if (activeBuilder) banner.label = `BUILDER PACKET · ${activeBuilder.toUpperCase()} (${tagged.length} PANELS)`;
 
-  const title = filterOwner ? `Iconic CAD — Fab Drawings (${filterOwner})` : 'Iconic CAD — Fab Drawings';
-  if (panels.length === 1) {
+  const title = activeBuilder ? `Iconic CAD — Fab Drawings (${activeBuilder})` : 'Iconic CAD — Fab Drawings';
+  if (tagged.length === 1 && !activeBuilder) {
     downloadText(sheets[0].sections[0].svg, `fab-${sheets[0].label}.svg`, 'image/svg+xml');
   } else {
     downloadText(buildBookHTML(sheets, title, banner), filename || 'fab-drawings.html', 'text/html');

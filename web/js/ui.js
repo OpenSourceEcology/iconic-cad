@@ -53,20 +53,15 @@ function pickModule(mod, dir) {
   // orientations: horizontal (north) or vertical (east). Collapse any N/S→north,
   // E/W→east; R toggles between the two (see rotateCW).
   if (mod.interior) dir = isHorizontal(dir) ? 'north' : 'east';
+  clearToolModes();
   ui.dragState = { mod, dir };
-  ui.snapTarget = null;
-  ui.swapTarget = null;
-  ui.runPreview = null;
-  ui.eraseMode = false;
-  ui.claimMode = false;
-  document.getElementById('btn-erase').classList.remove('active');
-  document.getElementById('btn-claim')?.classList.remove('active');
   canvas.style.cursor = 'copy';
   requestDraw();
 }
 
 function pickCustomAssembly(entry) {
   if (!framingEditable()) return;
+  clearToolModes();
   const bounds = customAssemblyBounds(entry, activeSystem());
   ui.dragState = {
     assembly: entry,
@@ -80,9 +75,6 @@ function pickCustomAssembly(entry) {
     },
     dir: ui.placeDir || 'north',
   };
-  ui.snapTarget = null;
-  ui.eraseMode = false;
-  document.getElementById('btn-erase').classList.remove('active');
   canvas.style.cursor = 'copy';
   requestDraw();
 }
@@ -135,6 +127,7 @@ function buildLibTabs() {
 
 function pickFixture(fixture) {
   if (!framingEditable()) return;
+  clearToolModes();
   ui.dragState = {
     fixture,
     mod: {
@@ -148,13 +141,6 @@ function pickFixture(fixture) {
     },
     dir: ui.placeDir || 'north',
   };
-  ui.snapTarget = null;
-  ui.swapTarget = null;
-  ui.runPreview = null;
-  ui.eraseMode = false;
-  ui.claimMode = false;
-  document.getElementById('btn-erase')?.classList.remove('active');
-  document.getElementById('btn-claim')?.classList.remove('active');
   canvas.style.cursor = 'copy';
   requestDraw();
 }
@@ -431,6 +417,11 @@ export function clearLevel2() {
       if (Array.isArray(a.modules)) {
         a.modules = a.modules.filter(m => m.level !== 'L2');
         if (a.modules.length === 0) stack.splice(i, 1);
+        continue;
+      }
+      if (Array.isArray(a.changes)) {
+        a.changes = a.changes.filter(c => c.entity?.level !== 'L2');
+        if (a.changes.length === 0) stack.splice(i, 1);
       }
     }
   };
@@ -481,7 +472,15 @@ function undoLast() {
     action.entity.x_mm = action.prevX;
     action.entity.y_mm = action.prevY;
   } else if (action.type === 'mirror') {
-    for (const c of action.changes) { c.entity.x_mm = c.prevX; c.entity.dir = c.prevDir; }
+    for (const c of action.changes) {
+      c.entity.x_mm = c.prevX;
+      c.entity.dir = c.prevDir;
+      if (c.prevConnections) c.entity.connections = c.prevConnections.map(x => ({ ...x }));
+    }
+    if (action.prevRoomNames !== undefined) {
+      if (action.prevRoomNames) doc.project.roomNames = { ...action.prevRoomNames };
+      else delete doc.project.roomNames;
+    }
   } else if (action.type === 'roomName') {
     if (!doc.project.roomNames) doc.project.roomNames = {};
     if (action.prevName) doc.project.roomNames[action.key] = action.prevName;
@@ -521,7 +520,15 @@ function redoLast() {
     action.entity.x_mm = action.nextX;
     action.entity.y_mm = action.nextY;
   } else if (action.type === 'mirror') {
-    for (const c of action.changes) { c.entity.x_mm = c.nextX; c.entity.dir = c.nextDir; }
+    for (const c of action.changes) {
+      c.entity.x_mm = c.nextX;
+      c.entity.dir = c.nextDir;
+      if (c.nextConnections) c.entity.connections = c.nextConnections.map(x => ({ ...x }));
+    }
+    if (action.nextRoomNames !== undefined) {
+      if (action.nextRoomNames) doc.project.roomNames = { ...action.nextRoomNames };
+      else delete doc.project.roomNames;
+    }
   } else if (action.type === 'roomName') {
     if (!doc.project.roomNames) doc.project.roomNames = {};
     if (action.nextName) doc.project.roomNames[action.key] = action.nextName;
@@ -531,7 +538,17 @@ function redoLast() {
   markModelChanged();
 }
 
+let _moveDrag = null; // lifted so clearToolModes() and window blur can revert mid-drag cleanly
+
+function cancelMoveDrag() {
+  if (!_moveDrag) return;
+  _moveDrag.entity.x_mm = _moveDrag.prevX;
+  _moveDrag.entity.y_mm = _moveDrag.prevY;
+  _moveDrag = null;
+}
+
 function clearToolModes() {
+  cancelMoveDrag();
   ui.dragState = null; ui.snapTarget = null; ui.swapTarget = null; ui.runPreview = null;
   ui.eraseMode = false; ui.claimMode = false; ui.moveMode = false; ui.measureMode = false;
   ui.measurePts = null;
@@ -564,32 +581,39 @@ function flipHorizontal() {
   if (!framingEditable()) return;
   const changes = computeHorizontalMirror(doc.entities, doc.activeLevel);
   if (!changes.length) return;
+  const midX = changes[0].midX;
+  const prevRoomNames = doc.project.roomNames ? { ...doc.project.roomNames } : null;
+  let nextRoomNames = null;
+  if (prevRoomNames) {
+    nextRoomNames = {};
+    for (const [k, v] of Object.entries(prevRoomNames)) {
+      const m = k.match(/^([^:]+):(-?\d+),(-?\d+)$/);
+      if (m) {
+        const rx = Math.round((2 * midX - Number(m[2]) * 300) / 300);
+        nextRoomNames[`${m[1]}:${rx},${m[3]}`] = v;
+      } else {
+        nextRoomNames[k] = v;
+      }
+    }
+    doc.project.roomNames = { ...nextRoomNames };
+  }
   for (const c of changes) {
     c.entity.x_mm = c.nextX;
     c.entity.dir = c.nextDir;
+    if (c.nextConnections) c.entity.connections = c.nextConnections.map(x => ({ ...x }));
   }
-  history.push({ type: 'mirror', changes });
+  history.push({ type: 'mirror', changes, prevRoomNames, nextRoomNames });
   future.length = 0;
   markModelChanged();
 }
 
 function toggleErase() {
   if (!framingEditable()) return; // framing locked after advancing
-  ui.eraseMode = !ui.eraseMode;
-  if (ui.eraseMode) {
-    ui.claimMode = false;
-    document.getElementById('btn-claim')?.classList.remove('active');
-  }
-  const btn = document.getElementById('btn-erase');
-  btn.classList.toggle('active', ui.eraseMode);
-  if (ui.eraseMode) {
-    ui.dragState = null;
-    ui.snapTarget = null;
-    ui.swapTarget = null;
-    canvas.style.cursor = 'not-allowed';
-  } else {
-    canvas.style.cursor = 'crosshair';
-  }
+  const next = !ui.eraseMode;
+  clearToolModes();
+  ui.eraseMode = next;
+  document.getElementById('btn-erase').classList.toggle('active', next);
+  canvas.style.cursor = next ? 'not-allowed' : 'crosshair';
   requestDraw();
 }
 
@@ -599,19 +623,13 @@ function toggleClaim() {
     const current = ui.claimOwner || '';
     const entered = window.prompt('Builder initials or name to assign to clicked walls (leave blank to unclaim):', current);
     if (entered === null) return; // cancelled
-    ui.claimOwner = entered.trim();
+    clearToolModes();
+    ui.claimOwner = entered.trim().slice(0, 60);
     ui.claimMode = true;
-    ui.eraseMode = false;
-    ui.dragState = null;
-    ui.snapTarget = null;
-    ui.swapTarget = null;
-    document.getElementById('btn-erase')?.classList.remove('active');
     document.getElementById('btn-claim')?.classList.add('active');
     canvas.style.cursor = 'pointer';
   } else {
-    ui.claimMode = false;
-    document.getElementById('btn-claim')?.classList.remove('active');
-    canvas.style.cursor = 'crosshair';
+    clearToolModes();
   }
   requestDraw();
 }
@@ -762,7 +780,6 @@ function wireCanvas() {
   }, { passive: false });
 
   let _runAnchor = null; // { x_mm, y_mm, mod, dir } while Shift+dragging a contiguous wall run
-  let _moveDrag = null;  // { entity, prevX, prevY, grabDx, grabDy } while Move-dragging a fixture/iwall
 
   // Touch pinch-zoom & two-finger pan support for tablets / iPads.
   let _touchState = null;
@@ -798,6 +815,7 @@ function wireCanvas() {
     }
   }, { passive: false });
   canvas.addEventListener('touchend', (e) => { if (e.touches.length < 2) _touchState = null; });
+  canvas.addEventListener('touchcancel', () => { _touchState = null; });
 
   function computeRunPositions(anchor, cursorX_mm, cursorY_mm) {
     const { mod, dir } = anchor;
@@ -830,13 +848,13 @@ function wireCanvas() {
       canvas.style.cursor = 'grabbing';
       return;
     }
-    // Move mode: drag a fixture or interior wall to reposition it.
+    // Move mode: drag any placed fixture to reposition it (walls keep structural T-junction integrity).
     if (e.button === 0 && ui.moveMode && framingEditable()) {
       const rect = canvas.getBoundingClientRect();
       const idx = findModuleAt(e.clientX - rect.left, e.clientY - rect.top);
       if (idx >= 0) {
         const ent = doc.entities[idx];
-        if (ent.kind === 'fixture' || ent.kind === 'iwall') {
+        if (ent.kind === 'fixture') {
           const mx = pxToMm((e.clientX - rect.left) - view.offsetX);
           const my = pxToMm((e.clientY - rect.top) - view.offsetY);
           _moveDrag = { entity: ent, prevX: ent.x_mm, prevY: ent.y_mm, grabDx: mx - ent.x_mm, grabDy: my - ent.y_mm };
@@ -980,11 +998,11 @@ function wireCanvas() {
   });
 
   let _suppressNextClick = false;
-  canvas.addEventListener('mouseup', (e) => {
+  window.addEventListener('mouseup', (e) => {
     if (_moveDrag && e.button === 0) {
       const md = _moveDrag;
       _moveDrag = null;
-      canvas.style.cursor = 'move';
+      canvas.style.cursor = ui.moveMode ? 'move' : 'crosshair';
       if (md.entity.x_mm !== md.prevX || md.entity.y_mm !== md.prevY) {
         history.push({ type: 'move', entity: md.entity, prevX: md.prevX, prevY: md.prevY, nextX: md.entity.x_mm, nextY: md.entity.y_mm });
         future.length = 0;
@@ -993,6 +1011,12 @@ function wireCanvas() {
       _suppressNextClick = true;
       return;
     }
+    if ((e.button === 1 || e.button === 0) && ui.isPanning) {
+      ui.isPanning = false;
+      canvas.style.cursor = ui.spaceDown ? 'grab' : (ui.dragState ? 'copy' : (ui.moveMode ? 'move' : (ui.claimMode ? 'pointer' : 'crosshair')));
+    }
+  });
+  canvas.addEventListener('mouseup', (e) => {
     if (_runAnchor && e.button === 0) {
       const anchor = _runAnchor;
       const positions = ui.runPreview || [];
@@ -1028,7 +1052,7 @@ function wireCanvas() {
   });
 
   canvas.addEventListener('dblclick', (e) => {
-    if (!framingEditable() || ui.dragState || ui.eraseMode || ui.claimMode) return;
+    if (!framingEditable() || ui.dragState || ui.eraseMode || ui.claimMode || ui.moveMode || ui.measureMode) return;
     const rect = canvas.getBoundingClientRect();
     const mx = pxToMm((e.clientX - rect.left) - view.offsetX);
     const my = pxToMm((e.clientY - rect.top) - view.offsetY);
@@ -1260,7 +1284,10 @@ function wireCanvas() {
 // =====================================================
 const HOTKEYS = [
   { key: 'Escape', ctrl: false, shift: false, action: () => {
-      closePanelInfo();
+      if (document.getElementById('panel-info-modal')?.classList.contains('open')) {
+        closePanelInfo();
+        return;
+      }
       clearToolModes();
       requestDraw();
   }},
@@ -1274,17 +1301,17 @@ const HOTKEYS = [
   { key: 't', ctrl: false, shift: false, action: () => { ui.blockingMode = 'T'; requestDraw(); }},
 ];
 
+const OPEN_MODAL_SEL = '#options-modal.open, #foundation-modal.open, #export-modal.open, #custom-save-modal.open, #panel-info-modal.open, #filename-prompt.open';
+
 function wireHotkeys() {
   document.addEventListener('keydown', (e) => {
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const home = document.getElementById('home-view');
+    const homeOpen = !!(home && home.style.display !== 'none');
+    const modalOpen = !!document.querySelector(OPEN_MODAL_SEL);
     if (e.code === 'Space' && !ui.spaceDown) {
-      // Never hijack Space when a button/link has focus, or while home/modal is open.
-      if (tag === 'BUTTON' || tag === 'A') return;
-      const home = document.getElementById('home-view');
-      if (home && home.style.display !== 'none') return;
-      if (document.querySelector('#options-modal.open, #foundation-modal.open, #export-modal.open, #custom-save-modal.open')) return;
-      if (!framingEditable()) return;
+      if (tag === 'BUTTON' || tag === 'A' || homeOpen || modalOpen || !framingEditable()) return;
       e.preventDefault();
       ui.spaceDown = true;
       canvas.style.cursor = 'grab';
@@ -1295,6 +1322,7 @@ function wireHotkeys() {
       if (e.key.toLowerCase() === hk.key.toLowerCase() &&
           modKey === hk.ctrl &&
           !!e.shiftKey === hk.shift) {
+        if (hk.key !== 'Escape' && (homeOpen || modalOpen)) return;
         e.preventDefault();
         hk.action();
         return;
@@ -1302,10 +1330,11 @@ function wireHotkeys() {
     }
   });
   const releaseSpace = () => {
+    if (_moveDrag) { cancelMoveDrag(); requestDraw(); }
     if (!ui.spaceDown && !ui.isPanning) return;
     ui.spaceDown = false;
     ui.isPanning = false;
-    canvas.style.cursor = ui.dragState ? 'copy' : (ui.eraseMode ? 'not-allowed' : (ui.claimMode ? 'pointer' : 'crosshair'));
+    canvas.style.cursor = ui.dragState ? 'copy' : (ui.eraseMode ? 'not-allowed' : (ui.moveMode ? 'move' : (ui.claimMode ? 'pointer' : 'crosshair')));
   };
   document.addEventListener('keyup', (e) => {
     if (e.code === 'Space') releaseSpace();

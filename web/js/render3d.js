@@ -387,7 +387,7 @@ export function init3d() {
     if (ui.activeTrade !== '3d') return;
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (document.querySelector('#options-modal.open, #foundation-modal.open, #export-modal.open, #custom-save-modal.open')) return;
+    if (document.querySelector('#options-modal.open, #foundation-modal.open, #export-modal.open, #custom-save-modal.open, #panel-info-modal.open, #filename-prompt.open')) return;
     if (e.key === 'Escape') {
       if (_walkthrough) setWalkthrough(false);
       hideInspectCard();
