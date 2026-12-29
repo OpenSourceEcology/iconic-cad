@@ -1,0 +1,929 @@
+{
+  "schema": "iconic.builder/1",
+  "portfolio": {
+    "format": "iconic-tutor-portfolio-v1",
+    "builder": "Anonymous",
+    "records": {
+      "cad": {
+        "name": "Challenge: Framing QA",
+        "walls": 22,
+        "date": "2026-12-29T17:05:08.114Z"
+      }
+    },
+    "feedback": ""
+  },
+  "bench": {
+    "part": {
+      "schema": "ose.part/1",
+      "id": "side-stud-left",
+      "name": "Left side stud",
+      "units": "in",
+      "material": "2×6 lumber, actual 1½ × 5½",
+      "use": "Joins two wall panels. Bolts pass through the three holes.",
+      "source": {
+        "label": "OSE standard wall panel card",
+        "url": "https://github.com/OpenSourceEcology/iconic-cad/blob/main/web/data/card_templates/standard.json"
+      },
+      "parameters": {
+        "length": {
+          "label": "Stud length",
+          "value": 91.5,
+          "min": 84,
+          "max": 120
+        },
+        "bolt_hole": {
+          "label": "Bolt hole diameter",
+          "value": 0.5,
+          "min": 0.25,
+          "max": 0.75
+        }
+      },
+      "base": {
+        "id": "blank",
+        "name": "Stud",
+        "type": "block",
+        "size": [
+          1.5,
+          5.5,
+          "=length"
+        ]
+      },
+      "cuts": [
+        {
+          "id": "bolt_low",
+          "name": "Lower bolt hole",
+          "type": "hole",
+          "through": "X",
+          "at": {
+            "y": 2.75,
+            "z": 24
+          },
+          "diameter": "=bolt_hole"
+        },
+        {
+          "id": "bolt_mid",
+          "name": "Middle bolt hole",
+          "type": "hole",
+          "through": "X",
+          "at": {
+            "y": 2.75,
+            "z": "=length/2"
+          },
+          "diameter": "=bolt_hole"
+        },
+        {
+          "id": "bolt_high",
+          "name": "Upper bolt hole",
+          "type": "hole",
+          "through": "X",
+          "at": {
+            "y": 2.75,
+            "z": "=length-24"
+          },
+          "diameter": "=bolt_hole"
+        },
+        {
+          "id": "pin",
+          "name": "Centering pin hole",
+          "type": "hole",
+          "through": "X",
+          "at": {
+            "y": 2.75,
+            "z": "=length/2+3"
+          },
+          "diameter": 1
+        }
+      ]
+    },
+    "drawing": {
+      "schema": "ose.drawing/1",
+      "part_id": "side-stud-left",
+      "units": "in",
+      "title": {
+        "name": "Left side stud",
+        "drawn_by": "",
+        "date": "",
+        "revision": "A"
+      },
+      "views": [
+        "front",
+        "side",
+        "top"
+      ],
+      "lines": {
+        "X": [
+          [
+            "X:blank.min"
+          ],
+          [
+            "X:blank.max"
+          ]
+        ],
+        "Y": [
+          [
+            "Y:blank.min"
+          ],
+          [
+            "Y:bolt_low",
+            "Y:bolt_mid",
+            "Y:bolt_high",
+            "Y:pin"
+          ],
+          [
+            "Y:blank.max"
+          ]
+        ],
+        "Z": [
+          [
+            "Z:blank.min"
+          ],
+          [
+            "Z:bolt_low"
+          ],
+          [
+            "Z:bolt_mid"
+          ],
+          [
+            "Z:pin"
+          ],
+          [
+            "Z:bolt_high"
+          ],
+          [
+            "Z:blank.max"
+          ]
+        ]
+      },
+      "dimensions": [],
+      "notes": []
+    }
+  },
+  "village": {
+    "format": "iconic-village",
+    "version": 1,
+    "asset_id": "vcs_cabin_13x13_two_story",
+    "source_revision": "acd52501469f0fb2cd6b00ad7dd29d6c32d3c839fcccb99aa620321dd26f08a7",
+    "name": "A village of twelve",
+    "site": {
+      "width": 140,
+      "depth": 120
+    },
+    "gap": 10,
+    "setback": 0,
+    "step": 0,
+    "palette": "all",
+    "notes": "",
+    "shared": "",
+    "instances": [],
+    "features": [
+      {
+        "id": "feat-1",
+        "type": "custom:home-1",
+        "x": 70.5,
+        "y": 59.5,
+        "rotation": 0
+      }
+    ],
+    "customHomes": [
+      {
+        "id": "home-1",
+        "name": "Challenge: Framing QA",
+        "short": "Challenge:",
+        "w": 20.1,
+        "d": 17,
+        "h": 8,
+        "walls": [
+          {
+            "x0": 15,
+            "y0": 5029,
+            "z0": 0,
+            "x1": 1234,
+            "y1": 5180,
+            "z1": 2438,
+            "interior": false
+          },
+          {
+            "x0": 1234,
+            "y0": 5029,
+            "z0": 0,
+            "x1": 2454,
+            "y1": 5180,
+            "z1": 2438,
+            "interior": false,
+            "opening": {
+              "kind": "window",
+              "horizontal": true,
+              "width": 914.4,
+              "height": 1219.1999999999998,
+              "sill": 609.5999999999999
+            }
+          },
+          {
+            "x0": 2454,
+            "y0": 5029,
+            "z0": 0,
+            "x1": 3673,
+            "y1": 5180,
+            "z1": 2438,
+            "interior": false
+          },
+          {
+            "x0": 3673,
+            "y0": 5029,
+            "z0": 0,
+            "x1": 4892,
+            "y1": 5180,
+            "z1": 2438,
+            "interior": false,
+            "opening": {
+              "kind": "window",
+              "horizontal": true,
+              "width": 914.4,
+              "height": 1219.1999999999998,
+              "sill": 609.5999999999999
+            }
+          },
+          {
+            "x0": 4892,
+            "y0": 5029,
+            "z0": 0,
+            "x1": 6111,
+            "y1": 5180,
+            "z1": 2438,
+            "interior": false
+          },
+          {
+            "x0": 15,
+            "y0": 2,
+            "z0": 0,
+            "x1": 1234,
+            "y1": 152,
+            "z1": 2438,
+            "interior": false
+          },
+          {
+            "x0": 1234,
+            "y0": 2,
+            "z0": 0,
+            "x1": 2454,
+            "y1": 152,
+            "z1": 2438,
+            "interior": false,
+            "opening": {
+              "kind": "window",
+              "horizontal": true,
+              "width": 914.4,
+              "height": 1219.1999999999998,
+              "sill": 609.5999999999999
+            }
+          },
+          {
+            "x0": 2454,
+            "y0": 2,
+            "z0": 0,
+            "x1": 3673,
+            "y1": 152,
+            "z1": 2438,
+            "interior": false,
+            "opening": {
+              "kind": "door",
+              "horizontal": true,
+              "width": 965.1999999999999,
+              "height": 2108.2,
+              "sill": 0
+            }
+          },
+          {
+            "x0": 3673,
+            "y0": 2,
+            "z0": 0,
+            "x1": 4892,
+            "y1": 152,
+            "z1": 2438,
+            "interior": false,
+            "opening": {
+              "kind": "window",
+              "horizontal": true,
+              "width": 914.4,
+              "height": 1219.1999999999998,
+              "sill": 609.5999999999999
+            }
+          },
+          {
+            "x0": 4892,
+            "y0": 2,
+            "z0": 0,
+            "x1": 6111,
+            "y1": 152,
+            "z1": 2438,
+            "interior": false
+          },
+          {
+            "x0": 15,
+            "y0": 3810,
+            "z0": 0,
+            "x1": 166,
+            "y1": 5029,
+            "z1": 2438,
+            "interior": false
+          },
+          {
+            "x0": 15,
+            "y0": 2591,
+            "z0": 0,
+            "x1": 166,
+            "y1": 3810,
+            "z1": 2438,
+            "interior": false
+          },
+          {
+            "x0": 15,
+            "y0": 1372,
+            "z0": 0,
+            "x1": 166,
+            "y1": 2591,
+            "z1": 2438,
+            "interior": false,
+            "opening": {
+              "kind": "window",
+              "horizontal": false,
+              "width": 914.4,
+              "height": 1219.1999999999998,
+              "sill": 609.5999999999999
+            }
+          },
+          {
+            "x0": 15,
+            "y0": 152,
+            "z0": 0,
+            "x1": 166,
+            "y1": 1372,
+            "z1": 2438,
+            "interior": false
+          },
+          {
+            "x0": 5960,
+            "y0": 3810,
+            "z0": 0,
+            "x1": 6111,
+            "y1": 5029,
+            "z1": 2438,
+            "interior": false
+          },
+          {
+            "x0": 5960,
+            "y0": 2591,
+            "z0": 0,
+            "x1": 6111,
+            "y1": 3810,
+            "z1": 2438,
+            "interior": false
+          },
+          {
+            "x0": 5960,
+            "y0": 1372,
+            "z0": 0,
+            "x1": 6111,
+            "y1": 2591,
+            "z1": 2438,
+            "interior": false,
+            "opening": {
+              "kind": "window",
+              "horizontal": false,
+              "width": 914.4,
+              "height": 1219.1999999999998,
+              "sill": 609.5999999999999
+            }
+          },
+          {
+            "x0": 5960,
+            "y0": 152,
+            "z0": 0,
+            "x1": 6111,
+            "y1": 1372,
+            "z1": 2438,
+            "interior": false
+          },
+          {
+            "x0": 2454,
+            "y0": 3810,
+            "z0": 0,
+            "x1": 2543,
+            "y1": 5029,
+            "z1": 2438,
+            "interior": true,
+            "opening": {
+              "kind": "door",
+              "horizontal": false,
+              "width": 965.1999999999999,
+              "height": 2108.2,
+              "sill": 0
+            }
+          },
+          {
+            "x0": 2454,
+            "y0": 2591,
+            "z0": 0,
+            "x1": 2543,
+            "y1": 3810,
+            "z1": 2438,
+            "interior": true
+          },
+          {
+            "x0": 2454,
+            "y0": 1372,
+            "z0": 0,
+            "x1": 2543,
+            "y1": 2591,
+            "z1": 2438,
+            "interior": true
+          },
+          {
+            "x0": 2454,
+            "y0": 152,
+            "z0": 0,
+            "x1": 2543,
+            "y1": 1372,
+            "z1": 2438,
+            "interior": true
+          }
+        ],
+        "roof": {
+          "style": "gable",
+          "pitch": 6
+        },
+        "source": {
+          "version": 2,
+          "units": "mm",
+          "levels": [
+            {
+              "id": "L1",
+              "name": "Level 1",
+              "z_mm": 0
+            }
+          ],
+          "layers": [
+            {
+              "id": "structural",
+              "name": "Structural",
+              "color": "#4fc3f7",
+              "visible": true
+            },
+            {
+              "id": "foundation",
+              "name": "Foundation",
+              "color": "#a1887f",
+              "visible": true
+            },
+            {
+              "id": "electrical",
+              "name": "Electrical",
+              "color": "#ffd54f",
+              "visible": true
+            },
+            {
+              "id": "plumbing",
+              "name": "Plumbing",
+              "color": "#80cbc4",
+              "visible": true
+            },
+            {
+              "id": "hvac",
+              "name": "HVAC",
+              "color": "#81c784",
+              "visible": true
+            },
+            {
+              "id": "solar",
+              "name": "Solar / PV",
+              "color": "#ff8a65",
+              "visible": true
+            }
+          ],
+          "project": {
+            "challenge": "trapped_room",
+            "name": "Challenge: Framing QA",
+            "system": "seh",
+            "stories": 1,
+            "climate": {
+              "iecc_zone": 5,
+              "frost_mm": 750,
+              "snow_psf": 30,
+              "wind_mph": 115,
+              "seismic_class": "B"
+            },
+            "roof": {
+              "style": "gable",
+              "pitch": 6
+            }
+          },
+          "entities": [
+            {
+              "id": "wall_0",
+              "kind": "wall",
+              "module": "wall_4x8_2x6_16oc",
+              "system": "seh",
+              "direction": "north",
+              "x_mm": 0,
+              "y_mm": 0,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_1",
+              "kind": "wall",
+              "module": "window_4x8_2x6_36x48",
+              "system": "seh",
+              "direction": "north",
+              "x_mm": 1219.2,
+              "y_mm": 0,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "aperture": {
+                "type": "window",
+                "ro_w_in": 36,
+                "ro_h_in": 48,
+                "sill_in": 24,
+                "header_nominal": "2x8",
+                "header_plies": 2
+              },
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_2",
+              "kind": "wall",
+              "module": "wall_4x8_2x6_16oc",
+              "system": "seh",
+              "direction": "north",
+              "x_mm": 2438.4,
+              "y_mm": 0,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_3",
+              "kind": "wall",
+              "module": "window_4x8_2x6_36x48",
+              "system": "seh",
+              "direction": "north",
+              "x_mm": 3657.6,
+              "y_mm": 0,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "aperture": {
+                "type": "window",
+                "ro_w_in": 36,
+                "ro_h_in": 48,
+                "sill_in": 24,
+                "header_nominal": "2x8",
+                "header_plies": 2
+              },
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_4",
+              "kind": "wall",
+              "module": "wall_4x8_2x6_16oc",
+              "system": "seh",
+              "direction": "north",
+              "x_mm": 4876.8,
+              "y_mm": 0,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_5",
+              "kind": "wall",
+              "module": "wall_4x8_2x6_16oc",
+              "system": "seh",
+              "direction": "south",
+              "x_mm": 0,
+              "y_mm": 5027.61,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_6",
+              "kind": "wall",
+              "module": "window_4x8_2x6_36x48",
+              "system": "seh",
+              "direction": "south",
+              "x_mm": 1219.2,
+              "y_mm": 5027.61,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "aperture": {
+                "type": "window",
+                "ro_w_in": 36,
+                "ro_h_in": 48,
+                "sill_in": 24,
+                "header_nominal": "2x8",
+                "header_plies": 2
+              },
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_7",
+              "kind": "wall",
+              "module": "door_4x8_2x6_38x83",
+              "system": "seh",
+              "direction": "south",
+              "x_mm": 2438.4,
+              "y_mm": 5027.61,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "aperture": {
+                "type": "door",
+                "ro_w_in": 38,
+                "ro_h_in": 83,
+                "sill_in": 0,
+                "header_nominal": "2x8",
+                "header_plies": 2,
+                "swing": "in"
+              },
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_8",
+              "kind": "wall",
+              "module": "window_4x8_2x6_36x48",
+              "system": "seh",
+              "direction": "south",
+              "x_mm": 3657.6,
+              "y_mm": 5027.61,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "aperture": {
+                "type": "window",
+                "ro_w_in": 36,
+                "ro_h_in": 48,
+                "sill_in": 24,
+                "header_nominal": "2x8",
+                "header_plies": 2
+              },
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_9",
+              "kind": "wall",
+              "module": "wall_4x8_2x6_16oc",
+              "system": "seh",
+              "direction": "south",
+              "x_mm": 4876.8,
+              "y_mm": 5027.61,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_10",
+              "kind": "wall",
+              "module": "wall_4x8_2x6_16oc",
+              "system": "seh",
+              "direction": "west",
+              "x_mm": 0,
+              "y_mm": 150.81,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_11",
+              "kind": "wall",
+              "module": "wall_4x8_2x6_16oc",
+              "system": "seh",
+              "direction": "west",
+              "x_mm": 0,
+              "y_mm": 1370.01,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_12",
+              "kind": "wall",
+              "module": "window_4x8_2x6_36x48",
+              "system": "seh",
+              "direction": "west",
+              "x_mm": 0,
+              "y_mm": 2589.21,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "aperture": {
+                "type": "window",
+                "ro_w_in": 36,
+                "ro_h_in": 48,
+                "sill_in": 24,
+                "header_nominal": "2x8",
+                "header_plies": 2
+              },
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_13",
+              "kind": "wall",
+              "module": "wall_4x8_2x6_16oc",
+              "system": "seh",
+              "direction": "west",
+              "x_mm": 0,
+              "y_mm": 3808.41,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_14",
+              "kind": "wall",
+              "module": "wall_4x8_2x6_16oc",
+              "system": "seh",
+              "direction": "east",
+              "x_mm": 5945.19,
+              "y_mm": 150.81,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_15",
+              "kind": "wall",
+              "module": "wall_4x8_2x6_16oc",
+              "system": "seh",
+              "direction": "east",
+              "x_mm": 5945.19,
+              "y_mm": 1370.01,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_16",
+              "kind": "wall",
+              "module": "window_4x8_2x6_36x48",
+              "system": "seh",
+              "direction": "east",
+              "x_mm": 5945.19,
+              "y_mm": 2589.21,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "aperture": {
+                "type": "window",
+                "ro_w_in": 36,
+                "ro_h_in": 48,
+                "sill_in": 24,
+                "header_nominal": "2x8",
+                "header_plies": 2
+              },
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "wall_17",
+              "kind": "wall",
+              "module": "wall_4x8_2x6_16oc",
+              "system": "seh",
+              "direction": "east",
+              "x_mm": 5945.19,
+              "y_mm": 3808.41,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 150.8125
+            },
+            {
+              "id": "iwall_flaw_0",
+              "kind": "iwall",
+              "module": "idoor_4x8_2x4_38x83",
+              "system": "seh",
+              "direction": "east",
+              "x_mm": 2438.4,
+              "y_mm": 150.81,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "aperture": {
+                "type": "door",
+                "ro_w_in": 38,
+                "ro_h_in": 83,
+                "sill_in": 0,
+                "header_nominal": "2x4",
+                "header_plies": 1
+              },
+              "depth_mm": 88.89999999999999,
+              "connections": [
+                {
+                  "target_id": "wall_2",
+                  "blocking": "T",
+                  "contact_x_mm": 2482.85,
+                  "contact_y_mm": 150.8125
+                }
+              ]
+            },
+            {
+              "id": "iwall_flaw_1",
+              "kind": "iwall",
+              "module": "iwall_4x8_2x4_16oc",
+              "system": "seh",
+              "direction": "east",
+              "x_mm": 2438.4,
+              "y_mm": 1370.01,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 88.89999999999999
+            },
+            {
+              "id": "iwall_flaw_2",
+              "kind": "iwall",
+              "module": "iwall_4x8_2x4_16oc",
+              "system": "seh",
+              "direction": "east",
+              "x_mm": 2438.4,
+              "y_mm": 2589.21,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 88.89999999999999
+            },
+            {
+              "id": "iwall_flaw_3",
+              "kind": "iwall",
+              "module": "iwall_4x8_2x4_16oc",
+              "system": "seh",
+              "direction": "east",
+              "x_mm": 2438.4,
+              "y_mm": 3808.41,
+              "level": "L1",
+              "layer": "structural",
+              "width_mm": 1219.1999999999998,
+              "height_mm": 2438.3999999999996,
+              "depth_mm": 88.89999999999999
+            },
+            {
+              "id": "foundation_22",
+              "kind": "foundation",
+              "layer": "foundation",
+              "level": "L1",
+              "params": {
+                "slab_thickness_mm": 101.6,
+                "beam_w_mm": 304.8,
+                "beam_d_mm": 457.2,
+                "skirt_depth_mm": 750,
+                "skirt_thickness_mm": 50.8
+              }
+            }
+          ],
+          "missionComplete": true
+        }
+      }
+    ],
+    "paths": [],
+    "conversation": [
+      {
+        "role": "assistant",
+        "content": "Let’s design a village of twelve two-story cabins. Begin with the site, then try a courtyard or rows. I’ll help you check placement and think through shared spaces. Ask me to show any icon set as you need it."
+      }
+    ]
+  },
+  "homeId": "home-1"
+}
