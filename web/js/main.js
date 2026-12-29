@@ -20,6 +20,9 @@ try {
   init3d();
 } catch (e) {
   console.warn('3D preview unavailable (no WebGL?):', e);
+  document.getElementById('preview-container').textContent = '3D requires WebGL. You can still edit your plan.';
+  document.getElementById('canvas3d-wrap').prepend('WebGL is unavailable. Return to Framing for your plan.');
+  document.querySelectorAll('#view3d-layer-controls :is(button,input,select)').forEach(el => el.disabled = true);
 }
 initUI();
 referenceTools(document.getElementById('canvas-wrap'), document.getElementById('design-canvas'), view, doc, draw2d);

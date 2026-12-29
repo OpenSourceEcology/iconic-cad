@@ -22,7 +22,7 @@ export const ASSEMBLY_STAGE_DEFS = [
     id: 'opening_frame',
     title: 'Kings, Jacks & Sill',
     why: 'Frame the rough opening and transfer header loads around windows and doors so glass never bears weight.',
-    match: (m) => ['king', 'jack', 'sill', 'lower_cripple', 'top_cripple'].includes(m.role),
+    match: (m) => ['king', 'jack', 'sill', 'subheader', 'sill_block', 'block', 'lower_cripple', 'top_cripple'].includes(m.role),
   },
   {
     id: 'header',

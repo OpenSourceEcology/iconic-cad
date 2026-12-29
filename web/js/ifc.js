@@ -14,6 +14,7 @@
 //       (type 'window') or IfcDoor (every other aperture type) whose box is the
 //       rough opening through the full wall depth; OverallWidth/OverallHeight
 //       are the rough-opening size.
+//   optional roof decks -> IfcSlab       PredefinedType ROOF
 //   foundation (derived by foundation_geom.js, the same pieces fcstd.js writes)
 //       slab  -> IfcSlab                 PredefinedType BASESLAB
 //       beam  -> IfcFooting              PredefinedType STRIP_FOOTING
@@ -31,6 +32,7 @@
 // id), the header timestamp is fixed, and no IfcOwnerHistory is written, so
 // exporting the same layout twice gives byte-identical files.
 // =====================================================
+import {roofPieces} from './roof_export.js';
 import { doc } from './state.js';
 import { IN_TO_MM } from './constants.js';
 import { getModuleBBox, isHorizontal } from './geometry.js';
@@ -114,7 +116,7 @@ const heightOf = mod => panelHeightMM(enumerateMembers(mod)) || mod.height_mm;
 // state = { project: {name, system}, levels: [{id, name}], entities: [...] } in
 // the in-memory shape (entity.mod is the module object, entity.dir the
 // direction). Returns the IFC4 file as a string.
-export function buildIfc(state, { timestamp = DEFAULT_TIMESTAMP } = {}) {
+export function buildIfc(state, { timestamp = DEFAULT_TIMESTAMP, includeRoof = false } = {}) {
   const entities = state.entities || [];
   const framing = entities.filter(e => FRAMING.has(e.kind) && e.mod);
   if (framing.length === 0) throw new Error('Place some modules first.');
@@ -298,6 +300,18 @@ export function buildIfc(state, { timestamp = DEFAULT_TIMESTAMP } = {}) {
     }
   }
 
+  if (includeRoof) {
+    for (const p of roofPieces(state,minx,miny).filter(p=>!p.role)) {
+      const st = storeys[p.level];
+      const rotation = add('IFCAXIS2PLACEMENT3D',[point(p.corner),dir([0,-p.s,p.c]),dir([1,0,0])].join(','));
+      const placement = add('IFCLOCALPLACEMENT',st.placement + ',' + rotation);
+      const ref = add('IFCSLAB',id(p.name) + ',$,' + str(p.name) + ",'Concept roof deck',$," +
+        placement + ',' + boxShape(p.dx,p.dy,p.dz) + ',$,.ROOF.');
+      st.items.push(ref);
+      pset(p.name,PSET_NAME,[['Kind','Concept roof'],['Style',p.style],['RisePer12',['IFCREAL',p.pitch]]],ref);
+    }
+  }
+
   for (const lv of levelIds) {
     if (storeys[lv].items.length) {
       add('IFCRELCONTAINEDINSPATIALSTRUCTURE', id('rel:contains:' + lv) + ',$,$,$,' + list(storeys[lv].items) + ',' + storeys[lv].ref);
@@ -312,10 +326,10 @@ export function buildIfc(state, { timestamp = DEFAULT_TIMESTAMP } = {}) {
 }
 
 // UI entry: build from the live document and download it.
-export function exportIfc(filename = ifcFilename(doc.project && doc.project.name)) {
+export function exportIfc(filename = ifcFilename(doc.project && doc.project.name), includeRoof = false) {
   if (isManifestSystemActive()) { alert(`IFC export is disabled for ${manifestSystemNames().notice}.`); return; }
   let text;
-  try { text = buildIfc(doc); }
+  try { text = buildIfc(doc, {includeRoof}); }
   catch (err) { alert(err.message); return; }
   const url = URL.createObjectURL(new Blob([text], { type: 'application/x-step' }));
   const a = document.createElement('a');

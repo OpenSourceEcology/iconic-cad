@@ -16,6 +16,7 @@ import { panelHeightMM, designIdFor, inFrac, esc } from './designs.js';
 import { regionForLevel } from './region.js';
 import { foundationSolids } from './foundation_geom.js';
 import { isManifestSystem } from './systems.js';
+import { getModuleBBox, isHorizontal } from './geometry.js';
 import { getFixtureBBox } from './fixtures.js';
 import { generateFloorJoists, generateRoofFraming } from './roof_floor.js';
 import { openPanelInfo } from './panel_info.js';
@@ -31,7 +32,7 @@ let _rafId = null;
 
 // Spherical state (Z-up: polar=0 → top, polar=PI/2 → equator)
 const _target        = new THREE.Vector3();
-let _azimuth         = 0;
+let _azimuth         = -1.05;
 let _polar           = Math.PI * 5 / 12;  // 75° from top ≈ 15° above horizontal
 let _radius          = 5000;
 let _azimuthSpeed    = DEFAULT_SPEED;
@@ -278,6 +279,42 @@ const _walkPos = new THREE.Vector3(0, 0, 1650);
 let _walkYaw = 0;
 let _walkPitch = 0;
 const _walkKeys = new Set();
+let walkingPlan = [], originX = 0, originY = 0;
+
+// Keep the eye point away from solid wall faces while allowing open doors.
+function walkable(x,y) {
+  const clearance = 165;
+  for (const {panel,group,w,h} of walkingPlan) {
+    if (!group.visible) continue;
+    const dx = Math.abs(x + originX - panel.x_mm - w/2);
+    const dy = Math.abs(originY - y - panel.y_mm - h/2);
+    if (dx > w/2 + clearance || dy > h/2 + clearance) continue;
+    const a = panel.mod.aperture;
+    if (a && (a.type === 'sliding' || a.type === 'door' || a.type === 'double_door') &&
+        (group.userData.open || _visualMode === 'framing' || a.type === 'sliding') &&
+        (isHorizontal(panel.dir) ? dx : dy) < a.ro_w_in * IN_TO_MM/2 - clearance) continue;
+    return false;
+  }
+  return true;
+}
+
+function enterHouse() {
+  const region = regionForLevel('L1');
+  const entry = walkingPlan.find(({panel}) => panel.kind === 'wall' && ['door','double_door'].includes(panel.mod.aperture?.type));
+  let best = Infinity;
+  _walkPos.set(_target.x,_target.y,1650);
+  for (const r of region.rects) {
+    const y = originY - r.y_mm - r.h_mm/2;
+    for (let x = r.x_mm-originX+200; x < r.x_mm-originX+r.w_mm; x += 400) {
+      const dist = Math.hypot(x-_target.x,y-_target.y);
+      if (dist >= best || !walkable(x,y)) continue;
+      best = dist;
+      _walkPos.set(x,y,1650);
+    }
+  }
+  _walkYaw = entry ? Math.atan2(originY-entry.panel.y_mm-entry.h/2-_walkPos.y,
+    entry.panel.x_mm+entry.w/2-originX-_walkPos.x) : 0;
+}
 const _raycaster = new THREE.Raycaster();
 const _pointerNdc = new THREE.Vector2();
 let _dragMoved = false;
@@ -324,7 +361,7 @@ function updateSunAndEnvironment() {
   if (_hemiLight) {
     _hemiLight.color.setHex(daylight ? 0xeef6ff : 0xf2f7ff);
     _hemiLight.groundColor.setHex(daylight ? 0x6f7d65 : 0x3b4252);
-    _hemiLight.intensity = daylight ? 0.85 : 0.95;
+    _hemiLight.intensity = daylight ? 1.45 : 0.95;
   }
   if (_sunLight) {
     // Map sunHour (6..18) -> solar elevation & azimuth; respect project northDeg
@@ -356,7 +393,7 @@ function updateSunAndEnvironment() {
     sc.updateProjectionMatrix();
   }
   if (_fillLight) {
-    _fillLight.intensity = daylight ? 0.22 : 0.35;
+    _fillLight.intensity = daylight ? 0.55 : 0.35;
   }
   const sunLbl = document.getElementById('v3d-sun-label');
   if (sunLbl) sunLbl.textContent = formatSunHour(_sunHour);
@@ -404,13 +441,13 @@ export function setWalkthrough(on) {
   _walkthrough = !!on;
   const btn = document.getElementById('v3d-walkthrough');
   if (btn) {
-    btn.textContent = _walkthrough ? 'Exit Walkthrough' : 'Walkthrough (WASD)';
+    btn.textContent = _walkthrough ? 'Exit walk · click a hinged door' : 'Walkthrough (WASD)';
     btn.style.background = _walkthrough ? '#2e7d32' : '#16213e';
     btn.style.color = _walkthrough ? '#fff' : '#ffd54f';
   }
   if (_walkthrough) {
-    _walkPos.set(_target.x, _target.y, 1650);
-    _walkYaw = 0;
+    stopSequence(true);
+    enterHouse();
     _walkPitch = 0;
   } else {
     _walkKeys.clear();
@@ -472,15 +509,18 @@ export function setRenderMode(mode) {
   rebuildModel3D();
 }
 
-function updateCamera() {
+function updateCamera(frameSeconds = 0) {
   if (_walkthrough) {
-    const speed = 110;
+    const speed = 1800 * frameSeconds;
+    const oldX = _walkPos.x, oldY = _walkPos.y;
     const fx = Math.cos(_walkYaw), fy = Math.sin(_walkYaw);
     const rx = Math.sin(_walkYaw), ry = -Math.cos(_walkYaw);
     if (_walkKeys.has('w') || _walkKeys.has('arrowup'))    { _walkPos.x += fx * speed; _walkPos.y += fy * speed; }
     if (_walkKeys.has('s') || _walkKeys.has('arrowdown'))  { _walkPos.x -= fx * speed; _walkPos.y -= fy * speed; }
     if (_walkKeys.has('d') || _walkKeys.has('arrowright')) { _walkPos.x += rx * speed; _walkPos.y += ry * speed; }
     if (_walkKeys.has('a') || _walkKeys.has('arrowleft'))  { _walkPos.x -= rx * speed; _walkPos.y -= ry * speed; }
+    if (_walkPos.x !== oldX && !walkable(_walkPos.x,oldY)) _walkPos.x = oldX;
+    if (_walkPos.y !== oldY && !walkable(_walkPos.x,_walkPos.y)) _walkPos.y = oldY;
     camera.position.copy(_walkPos);
     camera.up.set(0, 0, 1);
     camera.lookAt(
@@ -503,7 +543,10 @@ function updateCamera() {
 
 function startLoop() {
   if (_rafId !== null || !renderer || !scene || !_previewEnabled) return;
+  let last = performance.now();
   const tick = () => {
+    const now = performance.now(), elapsed = Math.min(.08,(now-last)/1000);
+    last = now;
     _rafId = requestAnimationFrame(tick);
     if (_dragStartX === null) {
       // Damp azimuth speed toward DEFAULT_SPEED, preserve direction.
@@ -511,7 +554,19 @@ function startLoop() {
       _azimuthSpeed += (DEFAULT_SPEED * sign - _azimuthSpeed) * 0.008;
     }
     _azimuth += _azimuthSpeed;
-    updateCamera();
+    updateCamera(elapsed);
+    for (const wall of modelRoot.children) {
+      if (wall.userData.reveal && now >= wall.userData.reveal) {
+        wall.visible = true;
+        delete wall.userData.reveal;
+      }
+      if (wall.userData.open == null) continue;
+      for (const hinge of wall.children) {
+        if (!hinge.userData.swing) continue;
+        const end = wall.userData.open ? hinge.userData.swing * Math.PI/2 : 0;
+        hinge.rotation.z += (end-hinge.rotation.z) * (1-Math.exp(-9*elapsed));
+      }
+    }
     renderer.render(scene, camera);
   };
   _rafId = requestAnimationFrame(tick);
@@ -531,7 +586,83 @@ export function set3dPreviewEnabled(on) {
   }
 }
 
+let playTimer;
+const stageNames = ['Foundation','Exterior','Partitions','Upper floor','Roof','Complete'];
+function showBuildStep() {
+  const control = document.getElementById('build-step');
+  if (!control || !modelRoot) return;
+  const step = ui.activeTrade === '3d' ? Number(control.value) : 6;
+  document.getElementById('build-label').textContent = stageNames[step-1];
+  for (const obj of modelRoot.children) {
+    delete obj.userData.reveal;
+    obj.visible = (obj.userData.stage || 6) <= step;
+  }
+  hideInspectCard();
+}
+
+export function stopSequence(reset = false) {
+  clearInterval(playTimer);
+  playTimer = null;
+  document.getElementById('build-play').textContent = 'Play sequence';
+  if (reset) document.getElementById('build-step').value = '6';
+  showBuildStep();
+}
+
+function setupSequence() {
+  const step = document.getElementById('build-step');
+  const play = document.getElementById('build-play');
+  step.oninput = () => { setWalkthrough(false); stopSequence(); };
+  play.onclick = () => {
+    if (playTimer) return stopSequence();
+    setWalkthrough(false);
+    if (step.value === '6') step.value = '1';
+    play.textContent = 'Pause';
+    showBuildStep();
+    playTimer = setInterval(() => {
+      do {
+        step.stepUp();
+      } while (step.value !== '6' && !modelRoot.children.some(o => o.userData.stage === Number(step.value)));
+      showBuildStep();
+      const walls = modelRoot.children.filter(o => o.userData.stage === Number(step.value) && o.userData.entityId);
+      walls.forEach((wall,i) => {
+        wall.visible = false;
+        wall.userData.reveal = performance.now() + i * 1250 / walls.length;
+      });
+      if (step.value === '6') stopSequence();
+    }, 1500);
+  };
+  document.getElementById('save-blender').onclick = async () => {
+    const { cyclesScene } = await import('./cycles.js');
+    const surfaces = new Map([[matSiding,'Siding'],[matDoorWood,'Timber'],[matLumber,'Timber'],
+      [matIWallLumber,'Timber'],[matStandingSeam,'Metal roof'],[matGlass,'Glass'],[matConcrete,'Concrete'],[matEPS,'Skirt']]);
+    const source = cyclesScene(modelRoot,camera,_sunLight,_sceneMinZ-8,m => surfaces.get(m) || 'Finish');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([source],{type:'text/plain'}));
+    link.download = 'iconic-home.py';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),5000);
+  };
+  document.getElementById('save-still').onclick = () => {
+    const size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio();
+    const scale = 3200 / Math.max(size.x, size.y);
+    try {
+      renderer.setPixelRatio(1);
+      renderer.setSize(Math.round(size.x*scale),Math.round(size.y*scale),false);
+      renderer.render(scene, camera);
+      const link = document.createElement('a');
+      link.download = 'iconic-home.png';
+      link.href = renderer.domElement.toDataURL('image/png');
+      link.click();
+    } finally {
+      renderer.setPixelRatio(ratio);
+      renderer.setSize(size.x,size.y,false);
+      renderer.render(scene, camera);
+    }
+  };
+}
+
 export function init3d() {
+  setupSequence();
   const previewContainer = document.getElementById('preview-container');
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -551,7 +682,7 @@ export function init3d() {
   _sunLight.castShadow = true;
   _sunLight.shadow.mapSize.set(2048, 2048);
   _sunLight.shadow.bias = -0.0008;
-  _sunLight.shadow.normalBias = 25;
+  _sunLight.shadow.normalBias = 8;
   scene.add(_sunLight);
   scene.add(_sunLight.target);
   _fillLight = new THREE.DirectionalLight(0x9ec5ff, 0.25);
@@ -604,6 +735,11 @@ export function init3d() {
       for (const h of hits) {
         let cur = h.object;
         while (cur && !cur.userData?.entityId) cur = cur.parent;
+        if (!cur?.visible) continue;
+        if (_walkthrough && cur.children.some(child => child.userData.swing)) {
+          cur.userData.open = !cur.userData.open;
+          return;
+        }
         if (cur?.userData?.entityId) {
           const ent = doc.entities.find(x => x.id === cur.userData.entityId);
           if (ent && (ent.kind === 'wall' || ent.kind === 'iwall')) {
@@ -669,6 +805,7 @@ function addBoxTo(group, sx, sy, sz, px, py, pz, mat, withEdges = false, castSha
     edges.position.set(px, py, pz);
     group.add(edges);
   }
+  return m;
 }
 
 function addFinishedAperture3D(group, mod, dir, D, O) {
@@ -715,6 +852,7 @@ function addFinishedAperture3D(group, mod, dir, D, O) {
     const leafT = 46;
     const isDouble = a.type === 'double_door';
     const leafW = isDouble ? (roW - 36) / 2 : (roW - 28);
+    const leafStart = group.children.length;
     if (isDouble) {
       box(leafW, leafT, roH - 20, gx - leafW / 2 - 4, D / 2, gz, matDoorWood);
       box(leafW, leafT, roH - 20, gx + leafW / 2 + 4, D / 2, gz, matDoorWood);
@@ -729,6 +867,21 @@ function addFinishedAperture3D(group, mod, dir, D, O) {
         box(leafW * 0.56, leafT + 8, roH * 0.24, gx, D / 2, sillZ + roH * 0.72, matGlass, false);
       }
       box(30, leafT + 48, 30, gx + leafW * 0.36, D / 2, sillZ + 940, matHardware);
+    }
+    const leaves = group.children.slice(leafStart);
+    const hinges = [];
+    for (const side of isDouble ? [-1,1] : [-1]) {
+      const pivot = new THREE.Group();
+      const x = gx + side * (roW/2 - 14);
+      pivot.position.set(horiz ? x : D/2, horiz ? D/2 : -x, 0);
+      pivot.userData.swing = -side;
+      group.add(pivot);
+      hinges.push(pivot);
+    }
+    for (const leaf of leaves) {
+      const pivot = hinges[Number(isDouble && (horiz ? leaf.position.x : -leaf.position.y) > gx)];
+      leaf.position.sub(pivot.position);
+      pivot.add(leaf);
     }
   } else if (a.type === 'garage') {
     // Sectional garage door with horizontal panel seams and top lite row
@@ -881,9 +1034,11 @@ function buildFoundation3D(foundation, minX, minY) {
 
 // Rebuild the scene from the document. Disposes prior geometry (no leak).
 export function rebuildModel3D() {
+  if (!modelRoot) return;
   if (!_previewEnabled) { _dirty = true; return; }
   modelRoot.traverse(obj => { if ((obj.isMesh || obj.isLineSegments) && obj.geometry) obj.geometry.dispose(); });
   modelRoot.clear();
+  walkingPlan = [];
 
   _framingTransparent = _renderMode === 'foundation-review';
 
@@ -898,6 +1053,7 @@ export function rebuildModel3D() {
 
   const minX = Math.min(...placed.map(p => p.x_mm));
   const minY = Math.min(...placed.map(p => p.y_mm));
+  originX = minX; originY = minY;
   // L2 sits directly on top of the Story-1 walls (no joist gap modelled yet): the
   // L2 base Z = the tallest L1 wall top. Derived from the real L1 panels, not the
   // doc floor-to-floor constant, so the standin floor + L2 walls land flush on
@@ -912,7 +1068,9 @@ export function rebuildModel3D() {
   for (const p of placed) {
     const grp = buildWall3D(p.mod, p.dir, p.x_mm - minX, p.y_mm - minY, zForLevel(p.level));
     grp.userData.entityId = p.id;
+    grp.userData.stage = p.level === 'L2' ? 4 : p.kind === 'iwall' ? 3 : 2;
     modelRoot.add(grp);
+    if (p.level !== 'L2') walkingPlan.push({panel:p, group:grp, ...getModuleBBox(p.mod,p.dir)});
   }
 
   // Non-structural interior fixture scale blocks (toggleable in 3D Preview)
@@ -933,6 +1091,7 @@ export function rebuildModel3D() {
     }
   }
 
+  const beforeFloor = modelRoot.children.length;
   // L2 floor standin + parametric 2x12 floor joists (with stair cutout) in 3D Preview.
   const l2 = doc.levels.find(l => l.id === 'L2');
   if (l2 && _showFloor) {
@@ -972,6 +1131,7 @@ export function rebuildModel3D() {
     }
   }
 
+  for (const object of modelRoot.children.slice(beforeFloor)) object.userData.stage = 4;
   // Parametric conceptual roof framing OR sloped standing-seam finished roof with fascia.
   if (_showRoof && _renderMode !== 'foundation-review' && (ui.activeTrade === '3d' || _visualMode === 'finished')) {
     const l2Walls = placed.filter(p => p.level === 'L2');
@@ -983,58 +1143,41 @@ export function rebuildModel3D() {
         ? (p.mod.height_mm || 96 * IN_TO_MM)
         : panelHeightMM(enumerateMembers(p.mod))));
       const topZ = zForLevel(topLevel) + topH;
-      if (_visualMode === 'finished') {
-        const b = topRegion.bbox_mm;
-        const ovh = 460; // 18" eaves overhang
-        const spanX = (b.maxX - b.minX) + ovh * 2;
-        const spanY = (b.maxY - b.minY) + ovh * 2;
-        const cx = ((b.minX + b.maxX) / 2) - minX;
-        const cy = -(((b.minY + b.maxY) / 2) - minY);
-        const pitch = 0.22; // ~2.6:12 modern shed/mono-slope eco-home roof
-        const rise = spanY * Math.tan(pitch);
-        const slopeLen = Math.hypot(spanY, rise);
-        const roofGroup = new THREE.Group();
-        roofGroup.position.set(cx, cy, topZ + rise / 2 + 120);
-        // Standing-seam metal roof deck sloped north-to-south
-        const deckGeom = new THREE.BoxGeometry(spanX, slopeLen, 90);
-        const deckMesh = new THREE.Mesh(deckGeom, matStandingSeam);
-        deckMesh.rotation.x = -pitch;
-        deckMesh.castShadow = true;
-        deckMesh.receiveShadow = true;
-        roofGroup.add(deckMesh);
-        // Perimeter fascia trim along eaves and rakes
-        const fasciaH = 190;
-        const fasciaT = 42;
-        const frontBackZ = -40;
-        const fFront = new THREE.Mesh(new THREE.BoxGeometry(spanX + fasciaT * 2, fasciaT, fasciaH), matFascia);
-        fFront.position.set(0, -spanY / 2, -rise / 2 + frontBackZ);
-        fFront.castShadow = true;
-        roofGroup.add(fFront);
-        const fBack = new THREE.Mesh(new THREE.BoxGeometry(spanX + fasciaT * 2, fasciaT, fasciaH), matFascia);
-        fBack.position.set(0, spanY / 2, rise / 2 + frontBackZ);
-        fBack.castShadow = true;
-        roofGroup.add(fBack);
-        for (const sx of [-1, 1]) {
-          const rake = new THREE.Mesh(new THREE.BoxGeometry(fasciaT, slopeLen, fasciaH), matFascia);
-          rake.position.set(sx * (spanX / 2), 0, frontBackZ);
-          rake.rotation.x = -pitch;
-          rake.castShadow = true;
-          roofGroup.add(rake);
+      const roof = generateRoofFraming(topRegion, topZ, doc.project.roof);
+      const finished = _visualMode === 'finished';
+      const group = new THREE.Group();
+      group.userData.stage = 5;
+      modelRoot.add(group);
+      for (const piece of [...roof.rafters, ...roof.decks]) {
+        const material = piece.role ? (finished ? matFascia : matRafter) : (finished ? matStandingSeam : matRoof);
+        const mesh = addBoxTo(group, piece.dx, piece.dy, piece.dz,
+          piece.cx - minX, minY - piece.cy, piece.cz, material);
+        mesh.rotation.x = piece.angle;
+      }
+      if (finished && roof.decks.length === 2) {
+        const d = roof.decks[0];
+        const y = (roof.bounds.minY + roof.bounds.maxY) / 2;
+        addBoxTo(group,d.dx+25,170,56,d.cx-minX,minY-y,d.cz+roof.rise/2+9,matFascia);
+        for (const sign of [-1,1]) {
+          addBoxTo(group,52,135,240,d.cx-minX+sign*(d.dx-36)/2,minY-y,d.cz+roof.rise/2-97,matFascia);
         }
-        // Subtle clerestory / wedge fill along high side so roof meets walls cleanly
-        const highFill = new THREE.Mesh(new THREE.BoxGeometry(b.maxX - b.minX, 140, Math.max(120, rise * 0.72)), matSiding);
-        highFill.position.set(0, (b.maxY - b.minY) / 2 - 70, -rise * 0.14);
-        highFill.castShadow = true;
-        roofGroup.add(highFill);
-        modelRoot.add(roofGroup);
-      } else if (ui.activeTrade === '3d') {
-        const { rafters, deck } = generateRoofFraming(topRegion, topZ);
-        for (const rf of rafters) {
-          addBoxTo(modelRoot, rf.dx, rf.dy, rf.dz, rf.cx - minX, -(rf.cy - minY), rf.cz, matRafter);
-        }
-        if (deck) {
-          addBoxTo(modelRoot, deck.dx, deck.dy, deck.dz, deck.cx - minX, -(deck.cy - minY), deck.cz, matRoof);
-        }
+      }
+      if (finished && roof.bounds) {
+        // Extrude the end profile across the enclosed footprint to close the loft.
+        const b = roof.bounds, d = b.maxY-b.minY;
+        const eave = roof.rise * (roof.run * roof.decks.length - d) / (2*roof.run);
+        const profile = new THREE.Shape();
+        profile.moveTo(0,0);
+        profile.lineTo(d,0);
+        profile.lineTo(d, 110 + (roof.decks.length === 2 ? eave : roof.rise-eave));
+        if (roof.decks.length === 2) profile.lineTo(d/2, 110 + roof.rise);
+        profile.lineTo(0,110 + eave);
+        profile.closePath();
+        const loft = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, {depth:b.maxX-b.minX, bevelEnabled:false}), matSiding);
+        loft.rotation.set(Math.PI/2,0,Math.PI/2,'ZXY');
+        loft.position.set(b.minX-minX,minY-b.maxY,topZ);
+        loft.castShadow = true;
+        group.add(loft);
       }
     }
   }
@@ -1042,7 +1185,10 @@ export function rebuildModel3D() {
   // Foundation: a single derived entity (params only). Geometry is recomputed
   // here from the L1 silhouette + params, exactly like the floor standin — so a
   // regenerate is free. Rendered SOLID in both modes; only the framing ghosts.
+  const beforeFoundation = modelRoot.children.length;
   if (foundation) buildFoundation3D(foundation, minX, minY);
+  for (const object of modelRoot.children.slice(beforeFoundation)) object.userData.stage = 1;
+  showBuildStep();
 
   const box    = new THREE.Box3().setFromObject(modelRoot);
   const center = new THREE.Vector3(); box.getCenter(center);
@@ -1053,11 +1199,11 @@ export function rebuildModel3D() {
   _sceneExtent = maxDim;
   _sceneMinZ = Number.isFinite(box.min.z) ? Math.min(0, box.min.z) : 0;
 
-  _minRadius = maxDim * 3.25;
+  _minRadius = maxDim * 1.2;
   _maxRadius = maxDim * 12;
 
   if (!hasFitted) {
-    _radius = _minRadius;
+    _radius = maxDim * 2.35;
     hasFitted = true;
   } else {
     _radius = Math.max(_minRadius, Math.min(_radius, _maxRadius));
@@ -1089,7 +1235,7 @@ export function setViewport(tab) {
 
 export function resize3d() {
   const wrap = document.getElementById('canvas3d-wrap');
-  if (!wrap || wrap.clientWidth === 0) return;
+  if (!renderer || !wrap || wrap.clientWidth === 0) return;
   renderer.setSize(wrap.clientWidth, wrap.clientHeight);
   camera.aspect = wrap.clientWidth / wrap.clientHeight;
   camera.updateProjectionMatrix();

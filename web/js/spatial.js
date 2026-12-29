@@ -175,16 +175,19 @@ export function detectRooms(entities, level = 'L1', cell_mm = REGION_CELL_MM) {
 
   // Connected components of remaining interior cells (grid === 0)
   const rooms = [];
+  const labels = new Uint32Array(grid.length);
   let roomIdx = 0;
   for (let sy = 0; sy < rows; sy++) {
     for (let sx = 0; sx < cols; sx++) {
       if (grid[at(sx, sy)] !== 0) continue;
+      const members = [];
       const comp = [at(sx, sy)];
       grid[at(sx, sy)] = 3;
       let count = 0, sumX = 0, sumY = 0;
       let minCx = sx, maxCx = sx, minCy = sy, maxCy = sy;
       while (comp.length) {
         const i = comp.pop();
+        members.push(i);
         const cx = i % cols, cy = (i / cols) | 0;
         count++;
         sumX += originX + (cx + 0.5) * cell_mm;
@@ -210,6 +213,8 @@ export function detectRooms(entities, level = 'L1', cell_mm = REGION_CELL_MM) {
       const minY_mm = originY + minCy * cell_mm;
       const maxY_mm = originY + (maxCy + 1) * cell_mm;
       roomIdx++;
+      // Label the actual footprint, including irregular rooms.
+      for (const i of members) labels[i] = roomIdx;
       rooms.push({
         id: `room_${level}_${roomIdx}`,
         cx_mm: sumX / count,
@@ -220,6 +225,41 @@ export function detectRooms(entities, level = 'L1', cell_mm = REGION_CELL_MM) {
         sqFt,
       });
     }
+  }
+  function roomAt(x, y) {
+    const col = Math.floor((x - originX) / cell_mm), row = Math.floor((y - originY) / cell_mm);
+    if (col >= 0 && col < cols && row >= 0 && row < rows) return rooms[labels[at(col, row)] - 1];
+  }
+  for (const room of rooms) Object.assign(room, { neighbors: [], entry: false, reachable: false });
+  for (const e of levelEnts) {
+    if (!['door','double_door','sliding'].includes(e.mod.aperture?.type)) continue;
+    const {w, h} = getModuleBBox(e.mod, e.dir);
+    const x = e.x_mm + w / 2, y = e.y_mm + h / 2;
+    const dx = isHorizontal(e.dir) ? 0 : w / 2 + cell_mm;
+    const dy = isHorizontal(e.dir) ? h / 2 + cell_mm : 0;
+    const a = roomAt(x - dx, y - dy), b = roomAt(x + dx, y + dy);
+    if (e.kind === 'wall' && !!a !== !!b) (a || b).entry = true;
+    if (e.kind === 'iwall' && a && b && a !== b) {
+      a.neighbors.push(b.id);
+      b.neighbors.push(a.id);
+    }
+  }
+  const byId = new Map(rooms.map(r => [r.id, r]));
+  const queue = rooms.filter(r => r.entry);
+  while (queue.length) {
+    const r = queue.pop();
+    if (r.reachable) continue;
+    r.reachable = true;
+    for (const id of r.neighbors) queue.push(byId.get(id));
+  }
+  const uses = { kitchen_run:'Kitchen', kitchen_island:'Kitchen', bath_tub:'Bathroom',
+    toilet_vanity:'Bathroom', queen_bed:'Bedroom', twin_bed:'Bedroom', sofa:'Living room', desk:'Study' };
+  for (const e of entities) {
+    if (e.kind !== 'fixture' || (e.level || 'L1') !== level || !e.mod) continue;
+    const {w, h} = getModuleBBox(e.mod, e.dir);
+    const room = roomAt(e.x_mm + w / 2, e.y_mm + h / 2);
+    const use = uses[e.fixtureType];
+    if (room && use && !room.use) room.use = use;
   }
   return rooms;
 }

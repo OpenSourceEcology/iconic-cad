@@ -25,6 +25,7 @@ export function markModelChanged({ skipAutosave = false } = {}) {
       foundationCleared = true;
     }
   }
+  ui.repairPreview = null;
   invalidateRegion(); // walls changed → drop the cached build region (before 3D rebuild reads it)
   invalidateSpatial();
   updateBOM();

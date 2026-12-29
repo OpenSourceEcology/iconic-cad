@@ -175,6 +175,10 @@ function onGo() {
   }
 
   doc.project = {
+    ...(wasEdit && doc.project?.planner ? {planner:doc.project.planner} : {}),
+    ...(wasEdit && doc.project?.roof ? { roof: doc.project.roof } : {}),
+    ...(wasEdit && doc.project?.challenge ? { challenge: doc.project.challenge } : {}),
+    ...(wasEdit && doc.project?.workshopId ? { workshopId: doc.project.workshopId } : {}),
     ...(doc.project && doc.project.roomNames ? { roomNames: doc.project.roomNames } : {}),
     ...([90, 180, 270].includes(doc.project?.northDeg) ? { northDeg: doc.project.northDeg } : {}),
     name: (form.name || '').trim() || 'Untitled Eco Home',

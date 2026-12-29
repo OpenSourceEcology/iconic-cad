@@ -6,7 +6,8 @@
 import { ALL_MODULES, IN_TO_MM, WALL_DEPTH } from './constants.js';
 import { generateRectShell } from './shells.js';
 import { placedWallEntity } from './placement.js';
-import { analyzeDesign, solarEstimate } from './advisor.js';
+import { analyzeDesign, solarEstimate, southWallDir } from './advisor.js';
+import { detectRooms } from './spatial.js';
 import { computeRegion } from './region.js';
 import { esc } from './designs.js';
 
@@ -34,12 +35,13 @@ export const FLAW_CHALLENGES = [
         activeLevel: 'L1',
         project: {
           name: 'Challenge: Open Shell',
+          challenge: 'open_shell',
           system: 'seh',
           stories: 1,
           northDeg: 0,
           climate: { iecc_zone: 5, frost_mm: 750, snow_psf: 30, wind_mph: 115, seismic_class: 'B' },
         },
-        entities: entities.map(e => ({ ...e, mod: e.mod.id })),
+        entities: entities.map(({ mod, dir, ...e }) => ({ ...e, module: mod.id, direction: dir })),
       };
     },
     evaluate(entities, project = {}) {
@@ -68,12 +70,13 @@ export const FLAW_CHALLENGES = [
         activeLevel: 'L1',
         project: {
           name: 'Challenge: Missing Egress',
+          challenge: 'no_egress',
           system: 'seh',
           stories: 1,
           northDeg: 0,
           climate: { iecc_zone: 5, frost_mm: 750, snow_psf: 30, wind_mph: 115, seismic_class: 'B' },
         },
-        entities: entities.map(e => ({ ...e, mod: e.mod.id })),
+        entities: entities.map(({ mod, dir, ...e }) => ({ ...e, module: mod.id, direction: dir })),
       };
     },
     evaluate(entities, project = {}) {
@@ -105,6 +108,7 @@ export const FLAW_CHALLENGES = [
       // Add an interior partition running north-to-south with no interior door
       if (iWall) {
         const partX = Math.round(2 * PANEL_4FT_MM * 100) / 100;
+        const plainNorthHost = entities.find(e => e.dir === 'north' && Math.abs(e.x_mm - partX) < 1);
         for (let r = 0; r < 4; r++) {
           entities.push(placedWallEntity({
             mod: iWall,
@@ -115,7 +119,8 @@ export const FLAW_CHALLENGES = [
             level: 'L1',
             layer: 'structural',
             id: `iwall_flaw_${r}`,
-            connections: [],
+            connections: r === 0 ? [{ target_id: plainNorthHost.id, blocking: 'T',
+              contact_x_mm: partX + iWall.depth_mm / 2, contact_y_mm: WALL_DEPTH }] : [],
             props: {},
           }));
         }
@@ -127,24 +132,26 @@ export const FLAW_CHALLENGES = [
         activeLevel: 'L1',
         project: {
           name: 'Challenge: Framing QA',
+          challenge: 'trapped_room',
           system: 'seh',
           stories: 1,
           northDeg: 0,
           climate: { iecc_zone: 5, frost_mm: 750, snow_psf: 30, wind_mph: 115, seismic_class: 'B' },
         },
-        entities: entities.map(e => ({ ...e, mod: e.mod.id })),
+        entities: entities.map(({ mod, dir, ...e }) => ({ ...e, module: mod.id, direction: dir })),
       };
     },
     evaluate(entities, project = {}) {
       const checks = analyzeDesign(entities, project);
       const hasMixed = checks.some(c => c.code === 'mixed_oc');
-      const hasNoIntDoor = checks.some(c => c.code === 'no_interior_door');
+      const rooms = detectRooms(entities);
+      const linked = rooms.length >= 2 && rooms.every(r => r.reachable) && rooms.some(r => r.neighbors.length);
       const hasErrors = checks.some(c => c.severity === 'error');
       const hasWarnings = checks.some(c => c.severity === 'warn');
       return [
-        { id: 'fix_oc', label: 'Standardize exterior stud spacing', done: !hasMixed && entities.length > 0, hint: 'Swap the 24″ OC north exterior panel back to 16″ OC.' },
-        { id: 'fix_idoor', label: 'Add an interior door between rooms', done: !hasNoIntDoor && entities.length > 0, hint: 'Open Interior tab, pick Int Door, and click a partition panel.' },
-        { id: 'zero_issues', label: 'Pass all Design Advisor checks', done: !hasErrors && !hasWarnings && entities.length > 0, hint: 'Check BOM/Design Advisor for any remaining warnings.' },
+        { id: 'fix_oc', label: 'Standardize exterior stud spacing', done: !hasMixed && entities.some(e => e.kind === 'wall' && !e.mod.aperture && e.mod.stud_spacing_mm), hint: 'Swap the 24″ OC north exterior panel back to 16″ OC.' },
+        { id: 'fix_idoor', label: 'Add an interior door between rooms', done: !!linked, hint: 'Open Interior tab, pick Int Door, and click a partition panel.' },
+        { id: 'zero_issues', label: 'Pass all Design Advisor checks', done: !hasErrors && !hasWarnings && checks.length > 0, hint: 'Check BOM/Design Advisor for any remaining warnings.' },
       ];
     },
   },
@@ -164,9 +171,9 @@ export function evaluateFreeMission(entities, project = {}) {
   return [
     { id: 'shell', label: 'Close a 4-wall shell', done: !!region.isEnclosed, hint: 'Connect exterior walls into a closed perimeter.' },
     { id: 'door', label: 'Include an entry door', done: hasDoor, hint: 'Swap any exterior 4′ wall for a Door from the Doors tab.' },
-    { id: 'south_win', label: 'Add south-facing passive solar window(s)', done: (solar?.southWindows || 0) >= 1, hint: 'Place at least 1 Window on the south wall for winter sun.' },
+    { id: 'south_win', label: 'Add south-facing passive solar window(s)', done: (solar?.southWindows || 0) >= 1, hint: `Place a Window on the ${southWallDir(project.northDeg)} plan edge facing true south.` },
     { id: 'interior', label: 'Furnish rooms with fixtures', done: hasFixtures, hint: 'Add kitchen, bath, or bed fixtures from the Fixtures tab.' },
-    { id: 'foundation', label: 'Generate foundation & preview 3D', done: hasFoundation, hint: 'Click NEXT TRADE → at the bottom to generate your foundation and enter 3D Preview.' },
+    { id: 'foundation', label: 'Generate foundation', done: hasFoundation, hint: 'Click NEXT TRADE → at the bottom to generate your foundation and enter 3D Preview.' },
   ];
 }
 
@@ -195,7 +202,11 @@ export function getActiveChallenge() {
   return _activeChallenge;
 }
 
-export function renderMissionHud(entities, project, onPlaceInVillage) {
+export function missionPassed(entities, project) {
+  return (_activeChallenge ? _activeChallenge.evaluate : evaluateFreeMission)(entities, project).every(item => item.done);
+}
+
+export function renderMissionHud(entities, project, onPlaceInVillage, coach) {
   const hud = document.getElementById('mission-hud');
   if (!hud) return;
   const items = _activeChallenge
@@ -232,10 +243,25 @@ export function renderMissionHud(entities, project, onPlaceInVillage) {
         ? `<button type="button" id="mission-handoff-village" style="margin-top:7px;width:100%;padding:6px 8px;background:#2e7d32;border:1px solid #66bb6a;border-radius:4px;color:#fff;font-size:10px;font-weight:bold;cursor:pointer;font-family:'Space Mono',monospace;">✓ Mission Complete! Place in Village ↗</button>`
         : '')
     ));
+  if (nextTodo && !_hudCollapsed) coach?.(hud, nextTodo.id);
+  if (!_hudCollapsed) {
+    const base = new URL(resolveVillageUrl(), location.href);
+    if (['http:', 'https:'].includes(base.protocol)) {
+      const guide = document.createElement('a');
+      const panels = entities.filter(e => ['wall','iwall'].includes(e.kind)).length;
+      guide.href = new URL('academy.html#guide=' + (nextTodo?.id || 'complete') + '&panels=' + panels, base).href;
+      guide.textContent = 'Ask Tutor ↗';
+      guide.style.cssText = 'display:inline-block;font-size:11px;color:#9fd8ff;margin:7px 0 0 5px';
+      guide.target = '_blank';
+      guide.rel = 'noopener';
+      hud.append(guide);
+    }
+  }
   hud.style.display = (entities.length > 0 || _activeChallenge) ? 'block' : 'none';
   document.getElementById('mission-hud-toggle')?.addEventListener('click', () => {
+    document.getElementById('mission-hud')?.querySelector('.repair-action + .repair-action')?.click();
     _hudCollapsed = !_hudCollapsed;
-    renderMissionHud(entities, project, onPlaceInVillage);
+    renderMissionHud(entities, project, onPlaceInVillage, coach);
   });
   if (allDone && onPlaceInVillage) {
     document.getElementById('mission-handoff-village')?.addEventListener('click', onPlaceInVillage);

@@ -97,41 +97,51 @@ export function generateFloorJoists(region, entities, deckBaseZ) {
 }
 
 // Generate 2x10 roof rafters @ 24" OC + sheathing cap over the top enclosed story.
-export function generateRoofFraming(topRegion, topZ) {
+export function roofOptions(roof) {
+  const style = ['flat','gable','shed'].includes(roof?.style) ? roof.style : 'shed';
+  const pitch = Number.isFinite(roof?.pitch) ? Math.max(0, Math.min(12, roof.pitch)) : 3;
+  return { style, pitch: style === 'flat' ? 0 : pitch };
+}
+
+export function generateRoofFraming(topRegion, topZ, options) {
   const b = trimmedBounds(topRegion);
-  if (!b) return { rafters: [], deck: null };
+  if (!b) return { rafters: [], decks: [], deck: null };
+  const {style, pitch} = roofOptions(options);
   const { minX, minY, maxX, maxY } = b;
-  const W = (maxX - minX) + 2 * EAVE_MM;
-  const D = (maxY - minY) + 2 * EAVE_MM;
+  const width = maxX - minX + 2 * EAVE_MM;
+  const depth = maxY - minY + 2 * EAVE_MM;
+  const count = style === 'gable' ? 2 : 1;
+  const run = depth / count, rise = run * pitch / 12;
+  const length = Math.hypot(run, rise);
   const x0 = minX - EAVE_MM, y0 = minY - EAVE_MM;
-  const rafters = [];
-  const zCenter = topZ + RAFTER_2X10_MM / 2;
-
-  // Fascia boards (north & south)
-  rafters.push({ role: 'fascia', dx: W, dy: JOIST_THICK_MM, dz: RAFTER_2X10_MM, cx: x0 + W / 2, cy: y0 + JOIST_THICK_MM / 2, cz: zCenter });
-  rafters.push({ role: 'fascia', dx: W, dy: JOIST_THICK_MM, dz: RAFTER_2X10_MM, cx: x0 + W / 2, cy: y0 + D - JOIST_THICK_MM / 2, cz: zCenter });
-
-  const rxStart = x0 + JOIST_THICK_MM / 2;
-  const rxEnd = x0 + W - JOIST_THICK_MM / 2;
-  const rxs = [];
-  for (let x = rxStart; x < rxEnd - 1; x += RAFTER_OC_MM) rxs.push(x);
-  rxs.push(rxEnd);
-  for (const cx of rxs) {
-    rafters.push({ role: 'rafter', dx: JOIST_THICK_MM, dy: D - 2 * JOIST_THICK_MM, dz: RAFTER_2X10_MM, cx, cy: y0 + D / 2, cz: zCenter });
+  const rafters = [], decks = [];
+  const base = topZ + RAFTER_2X10_MM / 2;
+  const cx = (minX + maxX) / 2;
+  for (let side = 0; side < 2; side++) {
+    rafters.push({role:'fascia', dx:width, dy:JOIST_THICK_MM, dz:RAFTER_2X10_MM,
+      cx, cy:y0 + (side ? depth - JOIST_THICK_MM/2 : JOIST_THICK_MM/2),
+      cz:base + (!side && style === 'shed' ? rise : 0), angle:0});
   }
-
-  return {
-    rafters,
-    deck: { dx: W, dy: D, dz: ROOF_OSB_MM, cx: x0 + W / 2, cy: y0 + D / 2, cz: topZ + RAFTER_2X10_MM + ROOF_OSB_MM / 2 },
-  };
+  for (let i = 0; i < count; i++) {
+    const angle = Math.atan(pitch / 12) * (count === 2 && i === 0 ? -1 : 1);
+    const cy = y0 + run * (i + 0.5), cz = base + rise / 2;
+    const last = width - JOIST_THICK_MM;
+    for (let step = 0; step <= Math.ceil(last / RAFTER_OC_MM); step++) {
+      rafters.push({role:'rafter', dx:JOIST_THICK_MM, dy:length, dz:RAFTER_2X10_MM,
+        cx:x0 + JOIST_THICK_MM/2 + Math.min(step * RAFTER_OC_MM,last), cy, cz, angle});
+    }
+    decks.push({dx:width, dy:length, dz:ROOF_OSB_MM, cx, cy,
+      cz:cz + (RAFTER_2X10_MM + ROOF_OSB_MM) / (2*Math.cos(angle)), angle});
+  }
+  return {rafters, decks, deck:decks[0], rise, run, bounds:b};
 }
 
 // Material count estimate for conceptual floor joists (if 2-story) + roof rafters & sheathing.
-export function floorRoofEstimate(l1Region, topRegion, stories = 1) {
+export function floorRoofEstimate(l1Region, topRegion, stories = 1, options) {
   if (!l1Region || !l1Region.isEnclosed) return null;
   const sheetAreaMM2 = (4 * 12 * IN_TO_MM) * (8 * 12 * IN_TO_MM); // 4x8 sheet
-  const roof = generateRoofFraming(topRegion || l1Region, 0);
-  const roofArea = roof.deck ? roof.deck.dx * roof.deck.dy : 0;
+  const roof = generateRoofFraming(topRegion || l1Region, 0, options);
+  const roofArea = roof.decks.reduce((n,d) => n + d.dx*d.dy, 0);
   const roofSheets = Math.ceil(roofArea / sheetAreaMM2);
   const rafterCount = roof.rafters.length;
 

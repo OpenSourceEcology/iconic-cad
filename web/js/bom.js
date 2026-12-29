@@ -85,12 +85,12 @@ export function stockKeyFor(m, is2x4, plateLenFt) { // eslint-disable-line no-un
 // The ONE adapter that knows about "members". Everything downstream is generic.
 // For a structural framing entity it expands the member list into stock line
 // items; other (future) layers return their own items or nothing.
-export function lineItemsForEntity(entity) {
+export function lineItemsForEntity(entity, prices = pricingData) {
   const items = [];
   if (entity.kind !== 'wall' && entity.kind !== 'iwall') return items; // ignore non-framing layers
   const mod = entity.mod;
   const is2x4 = !!mod.interior;
-  const s = pricingData && pricingData.module_specs[mod.id];
+  const s = prices?.module_specs?.[mod.id];
   const plateCuts = [], blockCuts = {};
 
   for (const m of enumerateMembers(mod)) {
@@ -140,10 +140,10 @@ export function framingBreakdown(placed) {
 // Generic aggregate: sum every source's line items by material_key. This is THE
 // summation — the build-summary cut/pick sheet (render_summary.js) re-renders
 // this, it does not re-sum. Pure over the entity list.
-export function aggregateLineItems(entities) {
+export function aggregateLineItems(entities, prices = pricingData) {
   const agg = {};
   for (const e of entities) {
-    for (const li of lineItemsForEntity(e)) agg[li.material_key] = (agg[li.material_key] || 0) + li.qty;
+    for (const li of lineItemsForEntity(e,prices)) agg[li.material_key] = (agg[li.material_key] || 0) + li.qty;
   }
   return agg;
 }
@@ -279,15 +279,16 @@ export function updateBOM() {
   const fe = foundationEstimate(placed);
   const l1Reg = computeRegion(placed.filter(e => (e.level || 'L1') === 'L1'));
   const topReg = doc.project?.stories === 2 ? computeRegion(placed.filter(e => e.level === 'L2')) : l1Reg;
-  const frEst = floorRoofEstimate(l1Reg, topReg.isEnclosed ? topReg : l1Reg, doc.project?.stories || 1);
+  const frEst = floorRoofEstimate(l1Reg, topReg.isEnclosed ? topReg : l1Reg, doc.project?.stories || 1, doc.project?.roof);
   const costPerSqFt = sqFt > 1 ? totalCost / sqFt : 0;
   const modCount = wallEnts.length;
   const checks = analyzeDesign(placed, doc.project || {});
   const northDeg = doc.project?.northDeg || 0;
   const solar = solarEstimate(placed, l1Reg, northDeg);
   const checkIcon = sev => sev === 'error' ? '<span style="color:#ff5252;">✕</span>' : (sev === 'warn' ? '<span style="color:#ffb300;">!</span>' : '<span style="color:#66bb6a;">✓</span>');
+  const goals = {shell_open_l1:'shell',no_entry_door:'door',no_windows:'two_windows',no_interior_door:'fix_idoor',mixed_oc:'fix_oc'};
   const checkRows = checks.map(c =>
-    `<tr><td colspan="2" title="${esc(c.detail)}" style="padding:2px 0;font-size:10px;line-height:1.35;">${checkIcon(c.severity)} ${esc(c.title)}</td></tr>`
+    `<tr><td colspan="2" title="${esc(c.detail)}" style="padding:2px 0;font-size:10px;line-height:1.35;">${checkIcon(c.severity)} ${esc(c.title)}${goals[c.code] ? ` <button type="button" class="repair-action" data-advice="${goals[c.code]}">Review</button>` : ''}</td></tr>`
   ).join('');
   const compassLbl = { 0: 'N ↑', 90: 'N →', 180: 'N ↓', 270: 'N ←' }[northDeg] || 'N ↑';
 

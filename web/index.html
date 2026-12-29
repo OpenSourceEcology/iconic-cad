@@ -200,6 +200,17 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
   overflow: hidden;
   min-height: 0;
 }
+.build-controls { margin:7px 0; border-block:1px solid #314866; padding:6px 0; }
+.build-controls label { display:flex; align-items:center; justify-content:space-between; margin:4px 0; }
+.build-controls :is(select, input[type=number],button) { background:#183252;color:#def;border:1px solid #486383;border-radius:4px;padding:3px;font:inherit; }
+.build-controls input[type=number] { width:56px; }
+.build-controls input[type=range] { width:100%; accent-color:#8edcc1; }
+.build-controls button { cursor:pointer; font-size:10px; }
+#build-label {color:#8edcc1;}
+.panel-guide,.advisor-note { padding:7px 0; font-size:11px; line-height:1.5; color:#cfe8ff; }
+.panel-guide summary { cursor:pointer; color:#8edcc1; }
+.panel-guide p { margin-top:6px; }
+.repair-action { margin:6px 4px 0 0; padding:5px 7px; border:1px solid #489884; background:#173d40; color:#bcffda; border-radius:4px; cursor:pointer; font:inherit; font-size:11px; }
 #canvas3d-wrap { display: none; background: #111828; }
 #design-canvas {
   position: absolute;
@@ -751,6 +762,8 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
   z-index: 20;
 }
 </style>
+<link rel="stylesheet" href="css/economics.css">
+<link rel="stylesheet" href="css/field_log.css">
 </head>
 <body>
 
@@ -887,7 +900,7 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="fnd-show-skirt" checked> Skirt</label>
     </div>
     <!-- Conceptual roof & layer controls shown in 3D PREVIEW trade. -->
-    <div id="view3d-layer-controls" style="display:none; position:absolute; top:8px; right:8px; width:196px; background:rgba(15,25,40,0.92); padding:8px 10px; border-radius:6px; font-size:11px; color:#b0c4d8; z-index:10; user-select:none; border:1px solid #2a3a5c;">
+    <div id="view3d-layer-controls" style="max-height:calc(100% - 32px); overflow:auto; display:none; position:absolute; top:8px; right:8px; width:196px; background:rgba(15,25,40,0.92); padding:8px 10px; border-radius:6px; font-size:11px; color:#b0c4d8; z-index:10; user-select:none; border:1px solid #2a3a5c;">
       <div style="font-size:9px; text-transform:uppercase; letter-spacing:0.8px; color:#7fa3c9; margin-bottom:4px;">3D Style</div>
       <div class="v3d-seg" style="display:flex; gap:3px; margin-bottom:6px;">
         <button type="button" id="v3d-mode-framing" class="v3d-seg-btn" style="flex:1; padding:3px 4px; font-size:10px; border-radius:3px; border:1px solid #3a5a8a; background:#16213e; color:#cfe8ff; cursor:pointer; font-family:'Space Mono',monospace;">Framing</button>
@@ -908,6 +921,16 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-floor" checked> L2 joists &amp; deck <span style="color:#789; font-weight:normal;">(est.)</span></label>
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-stair" checked> L2 stair zone</label>
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-fixtures" checked> Fixtures</label>
+      <div class="build-controls">
+        <label>Roof shape <select id="roof-style"><option value="shed">Shed</option><option value="gable">Gable</option><option value="flat">Flat</option></select></label>
+        <label>Rise per 12 <input id="roof-pitch" type="number" min="0" max="12" step="0.5" value="3"></label>
+        <small>Concept only · rectangular footprint</small>
+        <label for="build-step">Build sequence <output id="build-label">Complete</output></label>
+        <input type="range" id="build-step" min="1" max="6" value="6">
+        <button type="button" id="build-play">Play sequence</button>
+        <button type="button" id="save-still">Save 3D view</button>
+        <button type="button" id="save-blender" title="Open this script in Blender 4.5 and run it. Press F12 to render.">Blender Cycles scene (.py)</button>
+      </div>
       <button type="button" id="v3d-walkthrough" style="margin-top:5px; width:100%; padding:4px 6px; background:#16213e; color:#ffd54f; border:1px solid #6a5a2a; border-radius:3px; cursor:pointer; font-size:10px; font-family:'Space Mono',monospace; font-weight:bold;">Walkthrough (WASD)</button>
       <button type="button" id="v3d-fit" style="margin-top:4px; width:100%; padding:3px 6px; background:#16213e; color:#9fd8ff; border:1px solid #3a5a8a; border-radius:3px; cursor:pointer; font-size:10px; font-family:'Space Mono',monospace;">Reset Camera</button>
     </div>
@@ -954,6 +977,7 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
       <button class="panel-toggle active" id="btn-toggle-bom"><span class="tgl-off"></span><span class="tgl-on"></span></button>
       <div class="sidebar-title" style="font-size:16px;">BOM ESTIMATOR</div>
     </div>
+    <button type="button" id="wall-budget-launch" aria-label="Build budget, comparison and cutting patterns" hidden>Build budget</button>
     <div id="bom-content">Place modules to see estimate</div>
   </div>
 </div>
@@ -994,6 +1018,7 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
     </div>
     <button class="export-modal-close" id="btn-export-modal-close">✕</button>
     <h2>// EXPORT MENU //</h2>
+    <label style="font-size:12px;color:#cfe8ff"><input id="export-roof" type="checkbox"> Include conceptual roof · FreeCAD framing and deck, IFC deck only</label>
 
     <div class="export-row">
       <div class="export-row-info">
@@ -1032,6 +1057,7 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
       </div>
       <div class="export-row-actions">
         <button class="btn-modal-export" id="btn-modal-fab">Export</button>
+        <button class="btn-modal-export" id="btn-field-log">Workshop log</button>
       </div>
     </div>
 
@@ -1169,6 +1195,67 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
 </div>
 <style>#panel-info-modal.open { display: flex !important; } #toolbar button.active { background: #2e7d32; border-color: #66bb6a; color: #fff; }</style>
 
+<dialog id="wall-budget" aria-labelledby="wall-title">
+  <button type="button" id="wall-close" style="float:right">Close</button>
+  <h2 id="wall-title">Build budget</h2>
+  <p>Try a brief or enter numbers directly. A week means five 8-hour workdays. Adjust the sample rates before comparing layouts.</p>
+  <div class="brief">
+    <input id="wall-brief" aria-label="Budget brief" placeholder="$35,000, four volunteers, three weeks, two bedrooms and a greenhouse">
+    <button type="button" id="wall-apply">Use brief</button>
+  </div>
+  <p role="status" id="wall-read"></p>
+  <form id="wall-inputs">
+    <label>Scope<select name="whole"><option value="0">Wall framing</option><option value="1">Whole build</option></select></label>
+    <label>Budget ($)<input type="number" name="budget" value="2500" min="0" step="0.01" required></label>
+    <label>Crew size<input type="number" name="crew" value="4" min="1" required></label>
+    <label>Days available<input type="number" name="days" value="5" min="1" required></label>
+    <label>Hours / panel<input type="number" name="hours" value="2" min="0.01" step="0.01" required></label>
+    <label>Pay / hour ($)<input type="number" name="rate" value="0" min="0" step="0.01" required></label>
+    <label>Min. bedrooms<input type="number" name="beds" value="0" min="0" required></label>
+    <label>Greenhouse<select name="green"><option value="0">No</option><option value="1">Include</option></select></label>
+    <details id="build-rates" hidden>
+      <summary>Whole-build rates and allowances</summary>
+      <div class="build-grid">
+        <label>Concrete $/m³<input name="concrete" type="number" min="0" step="0.01" required></label>
+        <label>Skirt $/ft²<input name="insulation" type="number" min="0" step="0.01" required></label>
+        <label>Roof $/ft²<input name="roof" type="number" min="0" step="0.01" value="6" required></label>
+        <label>Upper deck $/ft²<input name="floor" type="number" min="0" step="0.01" value="4" required></label>
+        <label>Door or window $<input name="opening" type="number" min="0" step="0.01" value="250" required></label>
+        <label>Finish + MEP $/ft²<input name="finish" type="number" min="0" step="0.01" value="12" required></label>
+        <label>Grow equipment $<input name="growing" type="number" min="0" step="0.01" value="900" required></label>
+        <label>Site + other $<input name="site" type="number" min="0" step="0.01" value="0" required></label>
+        <label>Extra hours / ft²<input name="extraHours" type="number" min="0" step="0.01" value="0.25" required></label>
+      </div>
+      <p>Concrete and skirt start at catalog rates. Other rates are examples. Enter additional person-hours only for work outside installed prices. Site, fees, transport, equipment and contingency are excluded unless added.</p>
+    </details>
+  </form>
+  <p id="wall-scope"></p>
+  <p id="wall-message" role="status"></p>
+  <p id="build-breakdown"></p>
+  <div id="wall-results">
+    <button id="budget-save">Save rates in project</button><button id="budget-remove" hidden>Remove saved rates</button>
+    <p id="budget-sharing" role="status">Saved rates travel in layout files and links. Village uses saved whole-build estimates for imported dwellings.</p>
+    <button id="wall-pin">Pin current</button> <button id="wall-unpin">Unpin</button>
+    Compare edits until you reload. Both designs use the rates above.
+    <h3>Largest starters within budget and time
+      <select id="wall-type" aria-label="Starter type">
+        <option value="plans">Furnished plans</option>
+        <option value="shells">Rectangular shells</option>
+        <option value="all">All starters</option>
+      </select>
+    </h3>
+    <div style="overflow:auto">
+      <table>
+        <thead><tr><th>Design</th><th>Wall stock</th><th>Boards</th><th>Beds</th><th>ft²</th><th>Labor h</th><th>Days</th><th>Total</th><th>Action</th></tr></thead>
+        <tbody id="wall-comparison"></tbody>
+      </table>
+    </div>
+    <p id="wall-zero">No matching starters. Adjust your limits or layout type. Greenhouses and bedrooms need a furnished plan. Starters offer up to two separate bedrooms.</p>
+    <details id="wall-cuts"><summary></summary><div id="wall-patterns"></div></details>
+  </div>
+</dialog>
 <script type="module" src="js/main.js"></script>
+<script type="module" src="js/economics_ui.js"></script>
+<script type="module" src="js/field_log_ui.js"></script>
 </body>
 </html>

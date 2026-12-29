@@ -64,7 +64,8 @@ export function findSnap(cursorX_mm, cursorY_mm, mod, dir) {
               continue;
             }
             bestDist = dist;
-            bestSnap = snapOrigin;
+            const type = isHorizontal(p.dir) === isHorizontal(dir) ? 'Straight run' : 'Corner';
+            bestSnap = {...snapOrigin,joint:{...ppAbs,label:type+' · '+p.id+' · '+pp.label+' to '+dp.label}};
           }
         }
       }

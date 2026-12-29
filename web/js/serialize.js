@@ -35,6 +35,8 @@ export function serializeDoc(doc, includeMeta) {
       level: p.level,
       layer: p.layer,
       width_mm: p.mod.width_mm,
+      height_mm: p.mod.height_mm,
+      ...(p.mod.aperture ? { aperture: p.mod.aperture } : {}),
       depth_mm: p.mod.depth_mm,
       ...(p.owner ? { owner: p.owner } : {}),
       ...(p.connections && p.connections.length > 0 ? { connections: p.connections } : {}),

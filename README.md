@@ -19,6 +19,8 @@ Browser-based drag-and-snap wall layout tool that compiles directly to 3D FreeCA
 
 **Construction systems:** New layouts default to the SEH panelized system. The project setup modal also offers two manifest systems, whose palettes are baked from external part libraries: the VCS-12 demonstrator (`web/data/systems/vcs12.json`, from [vcs-library](https://github.com/OpenSourceEcology/vcs-library)) and OBI modules (`web/data/systems/obi.json`, the full-height exterior walls of the [Open Building Institute](https://www.openbuildinginstitute.org/library-modules/) module library from [obi-library](https://github.com/OpenSourceEcology/obi-library)). Manifest systems enable exterior wall placement only and disable interior walls, BOM pricing, foundation trade flow, fab cards, and CAD export paths.
 
+See the [builder workflow](docs/builder-workflow.md) for guided repairs, budget comparisons, 3D views, Village and workshop evidence.
+
 ## Quick start
 
 > **Just want the layout tool + FreeCAD export?** Do steps 1, 4, 5, 6 only. The

@@ -10,6 +10,7 @@
 //
 // Library BREPs live in assets/lib/<module>__<dir>.brp (rotation already baked).
 // =====================================================
+import {roofPieces} from './roof_export.js';
 import { doc } from './state.js';
 import { IN_TO_MM } from './constants.js';
 import { getModuleBBox } from './geometry.js';
@@ -40,12 +41,12 @@ const g15 = (v) => (+v.toPrecision(15)).toString();
 
 // Inject a global translation into a BREP by appending OCCT Locations and
 // repointing the top shape (proven equivalent to shape.translate in FreeCAD).
-// Translation ONLY — the Y-mirror that makes the export match the Y-up world is
+// Roof boxes also rotate about X. The Y-mirror that makes the export match the Y-up world is
 // baked into the library solids at build time (scripts/bake_geometry.py), so we
 // never inject a det-(-1) mirror Location here. A runtime mirror reverses the
 // top-shape orientation flag, which FreeCAD's GUI refuses to render (the solids
 // load but draw invisible). Plain translation keeps the geometry forward/clean.
-function translateBrep(text, tx, ty, tz) {
+function translateBrep(text, tx, ty, tz, angle = 0) {
   const lines = text.split('\n');
   const li = lines.findIndex(l => l.startsWith('Locations '));
   const n = parseInt(lines[li].split(/\s+/)[1], 10);
@@ -62,6 +63,11 @@ function translateBrep(text, tx, ty, tz) {
     '              1               0               0 ' + g15(tx) + ' ',
     '              0               1               0 ' + g15(ty) + ' ',
     '              0               0               1 ' + g15(tz) + ' '];
+  if (angle) {
+    const c = g15(Math.cos(angle)), s = g15(Math.sin(angle));
+    elem[2] = `0 ${c} ${-s} ${g15(ty)} `;
+    elem[3] = `0 ${s} ${c} ${g15(tz)} `;
+  }
   let newcount, newtop, insert;
   if (toploc === 0) { insert = elem; newcount = n + 1; newtop = n + 1; }
   else { insert = elem.concat(['2 ' + toploc + ' 1 ' + (n + 1) + ' 1 0']); newcount = n + 2; newtop = n + 2; }
@@ -74,13 +80,13 @@ function translateBrep(text, tx, ty, tz) {
 
 // Box BREP at corner (tx,ty,tz) with dims (dx,dy,dz) — for blocking pieces.
 let BOX_TEMPLATE = null;
-export function boxBrep(dx, dy, dz, tx, ty, tz, template = BOX_TEMPLATE) {
+export function boxBrep(dx, dy, dz, tx, ty, tz, template = BOX_TEMPLATE, angle = 0) {
   let s = template;
   for (const [tok, val] of [['1111', dx], ['222', dy], ['3333', dz]]) {
     s = s.split(`${tok}.00000000000000000`).join(val.toFixed(17));
     s = s.split(`${tok}.000000000000000`).join(val.toFixed(15));
   }
-  return translateBrep(s, tx, ty, tz);
+  return translateBrep(s, tx, ty, tz, angle);
 }
 
 // ---- blocking (ported verbatim from compile_from_json.create_blocking) ------
@@ -294,7 +300,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // Folder label for a level-aware trade: 'L1' -> 'Level_1', 'L2' -> 'Level_2'.
 const levelLabel = lvl => `Level_${String(lvl).replace(/^L/, '')}`;
 
-export async function exportFcstd(filename = 'house.FCStd') {
+export async function exportFcstd(filename = 'house.FCStd', includeRoof = false) {
   if (isManifestSystemActive()) { alert(`FreeCAD export is disabled for ${manifestSystemNames().notice}.`); return; }
   // Framing entities; the foundation is the derived entity (params only).
   const ents = doc.entities.filter(e => e.kind === 'wall' || e.kind === 'iwall');
@@ -422,6 +428,18 @@ export async function exportFcstd(filename = 'house.FCStd') {
       ];
       groups.push({ name: 'Foundation', label: 'Foundation', children: fndChildren });
     }
+  }
+
+  if (includeRoof) {
+    const pieces = roofPieces(doc,minx,miny);
+    for (const p of pieces) {
+      const z = ez(p);
+      const [x,y,base] = p.corner;
+      const brep = boxBrep(p.dx,p.dy,p.dz,x,y,z+base,BOX_TEMPLATE,p.angle);
+      bounds.maxZ = Math.max(bounds.maxZ,z+p.cz+(Math.abs(p.s)*p.dy+p.c*p.dz)/2);
+      parts.push({name:p.name,label:p.name,brep});
+    }
+    groups.push({name:'ConceptRoof',label:'Concept roof',children:pieces.map(p=>p.name)});
   }
 
   // Vendored locally (web/vendor/) so offline shop/site deployments can export

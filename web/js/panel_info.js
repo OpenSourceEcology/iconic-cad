@@ -18,7 +18,15 @@ async function loadThree() {
 }
 
 const WIKI_BASE = 'https://wiki.opensourceecology.org/wiki';
-const TUTOR_BASE = 'https://opensourceecology.github.io/iconic-tutor';
+function coachUrl(mod) {
+  const here=globalThis.location;
+  const local=['localhost','127.0.0.1'].includes(here?.hostname);
+  const base=local ? 'http://127.0.0.1:4173/' : 'https://opensourceecology.github.io/iconic-tutor/';
+  const url=new URL('coach.html',base);
+  url.searchParams.set('panel',mod.id);
+  url.hash='coach-scrubber';
+  return url.href;
+}
 
 export function panelSummaryData(mod) {
   const wIn = Math.round((mod.width_mm || 0) / IN_TO_MM);
@@ -59,7 +67,7 @@ export function panelSummaryData(mod) {
     links: [
       { label: 'OSE Seed Eco-Home 4 Wiki ↗', url: wikiTopic },
       { label: '301 ICHL Icon Registry ↗', url: `${WIKI_BASE}/Registry_for_the_301_ICHL_Icons` },
-      { label: 'Learn Framing in Iconic Tutor ↗', url: `${TUTOR_BASE}/coach.html` },
+      { label: 'Learn Framing in Iconic Tutor ↗', url: coachUrl(mod) },
     ],
   };
 }
@@ -290,6 +298,40 @@ export function openPanelInfo(mod) {
     `<div style="font-size:11px;color:#8fb8dd;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:2px;">Framing Breakdown</div>` +
     cutListHtml +
     `<div style="border-top:1px solid #2a3a5c;padding-top:10px;margin-top:8px;">${linksHtml}</div>`;
+  if (steps.length) {
+    const guide = document.createElement('details');
+    guide.className = 'panel-guide';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Ask about this panel';
+    const answer = document.createElement('p');
+    answer.setAttribute('aria-live','polite');
+    guide.append(summary);
+    const a = mod.aperture;
+    const questions = [
+      ['What changes at an opening?', a ?
+        `This ${a.type.replaceAll('_',' ')} has a ${a.ro_w_in}″ × ${a.ro_h_in}″ rough opening. Compare the jack studs at its sides with the full-height studs. The header spans the gap.` :
+        'This panel has no opening. Compare its continuous studs with the shorter pieces around a window.'],
+      ['What should I count?', info.cuts.map(c => c.qty + ' × ' + c.desc).join(' · ')],
+      ...steps.map(step => [step.title,step.why]),
+    ];
+    for (const [label, text] of questions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'repair-action';
+      button.textContent = label;
+      button.onclick = () => {
+        answer.textContent = text;
+        const i = steps.findIndex(s => s.title === label);
+        if (i < 0) return;
+        const slider = document.getElementById('panel-scrub-slider');
+        slider.value = i;
+        slider.dispatchEvent(new Event('input'));
+      };
+      guide.append(button);
+    }
+    guide.append(answer);
+    body.querySelector('h2').after(guide);
+  }
   modal.classList.add('open');
 
   if (steps.length) {

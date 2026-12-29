@@ -18,7 +18,8 @@
 import { doc, ui } from './state.js';
 import { regionForLevel } from './region.js';
 import { switchTab } from './ui.js';
-import { setRenderMode, resize3d, setFoundationLayerVisible, setPreviewLayerVisible, setWalkthrough, toggleWalkthrough, hideInspectCard, fitCamera, setEnvMode, setSunHour, setVisualMode } from './render3d.js';
+import { roofOptions } from './roof_floor.js';
+import { stopSequence, setRenderMode, resize3d, setFoundationLayerVisible, setPreviewLayerVisible, setWalkthrough, toggleWalkthrough, hideInspectCard, fitCamera, setEnvMode, setSunHour, setVisualMode } from './render3d.js';
 import { openFoundationModal } from './foundation.js';
 import { markModelChanged } from './app.js';
 import { shellEnclosed } from './export_gate.js';
@@ -118,6 +119,7 @@ function applyLayout(trade) {
   const layerCtrl = document.getElementById('fnd-layer-controls');
   if (layerCtrl) layerCtrl.style.display = inFoundation ? '' : 'none';
   if (trade !== '3d') {
+    stopSequence(true);
     setWalkthrough(false);
     hideInspectCard();
   }
@@ -274,6 +276,24 @@ export function initTrades() {
   });
 
   // 3D Preview style, environment, sun-angle & layer toggles
+  const roofStyle = document.getElementById('roof-style');
+  const roofPitch = document.getElementById('roof-pitch');
+  function syncRoof() {
+    const roof = roofOptions(doc.project.roof);
+    roofStyle.value = roof.style;
+    roofPitch.value = roof.pitch;
+    roofPitch.disabled = roof.style === 'flat';
+  }
+  function changeRoof() {
+    const pitch = roofPitch.disabled ? 3 : roofPitch.valueAsNumber;
+    doc.project.roof = roofOptions({style:roofStyle.value,pitch});
+    syncRoof();
+    markModelChanged();
+  }
+  roofStyle.onchange = roofPitch.onchange = changeRoof;
+  window.addEventListener('iconic:project', syncRoof);
+  window.addEventListener('iconic:loaded', syncRoof);
+  syncRoof();
   document.getElementById('v3d-mode-framing')?.addEventListener('click', () => setVisualMode('framing'));
   document.getElementById('v3d-mode-finished')?.addEventListener('click', () => setVisualMode('finished'));
   document.getElementById('v3d-env-daylight')?.addEventListener('click', () => setEnvMode('daylight'));

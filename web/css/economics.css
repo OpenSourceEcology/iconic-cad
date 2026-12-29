@@ -1,0 +1,49 @@
+#wall-budget-launch, #wall-budget :is(button, input, select) {
+  color: #d4efff;
+  border: 1px solid #426489;
+  background: #142943;
+  font: inherit;
+  border-radius: 5px;
+  padding: 5px 8px;
+}
+#wall-budget-launch { width: 100%; margin: 3px 0 8px; }
+#wall-budget-launch, #wall-budget :is(button, select, summary) { cursor: pointer; }
+#wall-budget-launch:hover, #wall-budget button:hover { background: #254e77; }
+#wall-budget button:disabled { opacity: .5; cursor: default; }
+#wall-budget {
+  background: #0e1a2d;
+  color: #c6d6ec;
+  border: 1px solid #416080;
+  border-radius: 12px;
+  width: min(820px, 95vw);
+  padding: 22px;
+  margin: auto;
+  font: 14px/1.45 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+#wall-budget::backdrop { background: #030b1dcc; }
+#wall-budget h2 { color: white; }
+#wall-budget p, #wall-budget h3 { margin: 12px 0; }
+#wall-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px,1fr)); gap: 10px; }
+#wall-inputs input { display: block; width: 100%; margin-top: 4px; }
+#wall-message { color: #ffdf9c; font-weight: 600; }
+#wall-budget table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+#wall-budget :is(td,th) { padding: 6px; text-align: right; border-bottom: 1px solid #29405c; }
+#wall-budget th:first-child { text-align: left; }
+#wall-comparison tr:first-child { background: #1d3752; color: white; }
+#wall-cuts { margin-top: 15px; }
+#wall-cuts summary { color: #8bd7ff; }
+#wall-patterns { white-space: pre-wrap; margin-top: 8px; font: 13px/1.55 monospace; }
+#wall-budget .brief { display:flex; gap:8px; flex-wrap:wrap; }
+#wall-brief { flex:1; min-width:200px; }
+#wall-budget input::placeholder { color:#aac6df; }
+#wall-budget #wall-inputs, #wall-budget .build-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px;
+}
+#wall-budget #wall-inputs select { display:block; width:100%; margin-top:4px; }
+#wall-budget #build-rates { grid-column:1/-1; padding:10px; background:#162940; border-radius:6px; }
+#wall-budget .build-grid { margin-top:10px; }
+#wall-budget :is(#wall-scope,#build-breakdown,#wall-read) { font-size:13px; color:#b4c8df; }
+#wall-budget #build-breakdown:empty, #wall-budget #wall-read:empty { display:none; }
+#wall-budget { width:min(920px,95vw); }

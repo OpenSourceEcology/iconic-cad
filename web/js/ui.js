@@ -1,3 +1,4 @@
+import { canSwap, suggestRepair } from './repairs.js';
 // =====================================================
 // UI — sidebar, toolbar, tab switching, hotkeys, and canvas event handlers.
 // All DOM wiring lives here; initUI() attaches listeners (module scope means
@@ -28,7 +29,7 @@ import { footprintDimensions, findRoomAt, roomNameKey } from './spatial.js';
 import { FIXTURES, placedFixtureEntity, getFixtureBBox, fixtureIconSVG } from './fixtures.js';
 import { serializeDoc } from './serialize.js';
 import { buildShareUrl, encodeSharePayload } from './share.js';
-import { renderMissionHud, resolveVillageUrl } from './challenges.js';
+import { setActiveChallenge, missionPassed, renderMissionHud, resolveVillageUrl } from './challenges.js';
 import { autoAssignCrew, computeHorizontalMirror } from './advisor.js';
 import { openPanelInfo, closePanelInfo } from './panel_info.js';
 import { activeSystem, isManifestSystemActive, manifestPaletteModules, manifestSystemNames } from './systems.js';
@@ -896,23 +897,7 @@ function wireCanvas() {
     const idx = findModuleAt(px_x, px_y, { wallsOnly: true });
     if (idx < 0) return -1;
     const target = doc.entities[idx];
-    if (!target || !target.mod) return -1;
-    if (!!target.mod.interior !== !!dragMod.interior) return -1;
-    if (Math.abs(target.mod.width_mm - dragMod.width_mm) > 2) return -1;
-    if (Math.abs(target.mod.depth_mm - dragMod.depth_mm) > 1) return -1;
-    if (target.mod.id === dragMod.id) return -1;
-    // Do not swap an exterior wall into an aperture if an interior wall is bolted to it.
-    if (dragMod.aperture && !dragMod.interior) {
-      const hasHostedInterior = doc.entities.some(
-        e => e.kind === 'iwall' && e.level === target.level &&
-          Array.isArray(e.connections) && e.connections.some(c => c.target_id === target.id)
-      );
-      if (hasHostedInterior) return -1;
-    }
-    // Interior doors require a host T-junction connection (cannot float).
-    if (dragMod.interior && dragMod.aperture) {
-      if (!Array.isArray(target.connections) || target.connections.length === 0) return -1;
-    }
+    if (!canSwap(doc.entities, target, dragMod)) return -1;
     return idx;
   }
 
@@ -1161,17 +1146,7 @@ function wireCanvas() {
         const swapIdx = findSwapCandidate(e.clientX - rect.left, e.clientY - rect.top, ui.dragState.mod);
         if (swapIdx >= 0 && doc.entities[swapIdx]) {
           const target = doc.entities[swapIdx];
-          const prevMod = target.mod;
-          const nextMod = ui.dragState.mod;
-          if (prevMod.id !== nextMod.id) {
-            const prevAssembly = target.props?.assembly;
-            target.mod = nextMod;
-            if (target.props && target.props.assembly) delete target.props.assembly;
-            history.push({ type: 'swap', entity: target, prevMod, nextMod, prevAssembly });
-            future.length = 0;
-            ui.swapTarget = null;
-            markModelChanged();
-          }
+          swapPanel(target, ui.dragState.mod);
           return;
         }
       }
@@ -1355,6 +1330,60 @@ function wireHotkeys() {
 // =====================================================
 // INIT
 // =====================================================
+function swapPanel(target, nextMod) {
+  const prevMod = target.mod, prevAssembly = target.props?.assembly;
+  target.mod = nextMod;
+  if (prevAssembly) delete target.props.assembly;
+  history.push({ type: 'swap', entity: target, prevMod, nextMod, prevAssembly });
+  future.length = 0;
+  ui.swapTarget = null;
+  markModelChanged();
+}
+
+function addCoach(hud, goal, preview = false) {
+  if (!framingEditable() || doc.activeLevel !== 'L1') return;
+  const proposal = () => {
+    const fix = suggestRepair(doc.entities, doc.project, goal);
+    if (!fix) return;
+    if (fix.panels?.some(p => wouldOverlap(p.x_mm,p.y_mm,getModuleBBox(p.mod,p.dir),p.mod,p.dir))) return;
+    return fix;
+  };
+  const fix = proposal();
+  if (!fix) return;
+  const button = document.createElement('button');
+  button.className = 'repair-action';
+  button.textContent = 'Preview correction';
+  hud.append(button);
+  button.onclick = () => {
+    ui.repairPreview = fix.panels || [fix.panel];
+    requestDraw();
+    button.textContent = fix.panels?.length > 1 ? 'Fill gap · ' + fix.panels.length + ' panels' : 'Apply ' + fix.panel.mod.label;
+    const cancel = button.cloneNode();
+    cancel.textContent = 'Cancel';
+    hud.append(cancel);
+    cancel.onclick = () => {
+      ui.repairPreview = null;
+      requestDraw();
+      cancel.remove();
+      button.remove();
+      addCoach(hud, goal);
+    };
+    button.onclick = () => {
+      if (!framingEditable() || doc.activeLevel !== 'L1') return;
+      const fresh = proposal();
+      if (!fresh || fresh.target !== fix.target) return;
+      if (fresh.target) return swapPanel(fresh.target, fresh.panel.mod);
+      for (const p of fresh.panels) p.id = 'wall_' + ui.nextId++;
+      doc.entities.push(...fresh.panels);
+      history.push({ type:'placeMany', modules:fresh.panels });
+      future.length = 0;
+      markModelChanged();
+    };
+  };
+  if (preview) button.click();
+  return true;
+}
+
 export function initUI() {
   try { ui.libMode = localStorage.getItem('iconic.libMode') || ui.libMode; } catch (e) { /* ignore */ }
   buildDirSelector();
@@ -1391,7 +1420,15 @@ export function initUI() {
   const handoffToVillage = async () => {
     if (doc.entities.length === 0) { alert('Place at least one module before sending to Village.'); return; }
     try {
-      const token = await encodeSharePayload(serializeDoc(doc, false));
+      const payload = { ...serializeDoc(doc, false), missionComplete: missionPassed(doc.entities, doc.project) };
+      if (doc.project.planner?.whole) {
+        const {getCatalog} = await import('./bom.js');
+        const {measureBuild,estimateWork} = await import('./economics.js');
+        const plan = measureBuild(doc.entities, doc.project.stories, getCatalog(), doc.project);
+        const work = estimateWork(plan, doc.project.planner);
+        if (!work.partial) payload.buildEstimate = {usd:work.total, personHours:work.labor};
+      }
+      const token = await encodeSharePayload(payload);
       const base = resolveVillageUrl();
       const url = `${base}#importHome=${token}`;
       window.open(url, '_blank', 'noopener');
@@ -1400,9 +1437,31 @@ export function initUI() {
     }
   };
 
+  document.getElementById('bom-content').addEventListener('click', event => {
+    const button = event.target.closest('[data-advice]');
+    if (!button) return;
+    if (!framingEditable() || doc.activeLevel !== 'L1') {
+      alert('Return to unlocked Level 1 Framing to review a correction.');
+      return;
+    }
+    const hud = document.getElementById('mission-hud');
+    hud.querySelectorAll('.repair-action, .advisor-note').forEach(el => el.remove());
+    ui.repairPreview = null;
+    requestDraw();
+    const note = document.createElement('div');
+    note.className = 'advisor-note';
+    note.textContent = button.closest('td').title;
+    hud.append(note);
+    if (!addCoach(hud, button.dataset.advice, true)) {
+      note.append(' No compatible single-panel correction found.');
+    }
+  });
   document.getElementById('btn-place-village')?.addEventListener('click', handoffToVillage);
-  window.addEventListener('iconic:model', () => renderMissionHud(doc.entities, doc.project, handoffToVillage));
-  window.addEventListener('iconic:loaded', () => renderMissionHud(doc.entities, doc.project, handoffToVillage));
+  window.addEventListener('iconic:model', () => {
+    setActiveChallenge(doc.project.challenge);
+    renderMissionHud(doc.entities, doc.project, handoffToVillage, addCoach);
+  });
+  window.addEventListener('iconic:loaded', () => renderMissionHud(doc.entities, doc.project, handoffToVillage, addCoach));
 
   // Toolbar
   document.getElementById('btn-clear').addEventListener('click', clearAll);
@@ -1552,11 +1611,11 @@ export function initUI() {
     if (!houseExportReady() && !window.confirm(
       'No completed foundation yet — this FreeCAD export will be FRAMING-ONLY, ' +
       'not a full house (no foundation/floor system). Export anyway?')) return;
-    promptFilename('house.FCStd', (f) => closeAndExport(() => exportFcstd(f)));
+    promptFilename('house.FCStd', (f) => closeAndExport(() => exportFcstd(f, document.getElementById('export-roof').checked).catch(e => alert(e.message))));
   });
   document.getElementById('btn-modal-ifc').addEventListener('click', () =>
     isManifestSystemActive() ? showSystemDisabled('IFC export') :
-    promptFilename(ifcFilename(doc.project && doc.project.name), (f) => closeAndExport(() => exportIfc(f))));
+    promptFilename(ifcFilename(doc.project && doc.project.name), (f) => closeAndExport(() => exportIfc(f, document.getElementById('export-roof').checked))));
   document.getElementById('btn-modal-export-json').addEventListener('click', () =>
     isManifestSystemActive() ? showSystemDisabled('Export menu paths') :
     promptFilename('layout.json', (f) => closeAndExport(() => exportJSON(f))));

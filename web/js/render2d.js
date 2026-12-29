@@ -405,17 +405,18 @@ export function draw2d() {
       const rx = view.offsetX + mmToPx(rm.cx_mm);
       const ry = view.offsetY + mmToPx(rm.cy_mm);
       const customName = roomNames[roomNameKey(doc.activeLevel, rm)];
-      if (customName) {
+      if (customName || rm.use) {
         ctx.fillStyle = '#fff';
         ctx.font = 'bold 12px "Space Mono", monospace';
-        ctx.fillText(customName, rx, ry - 18);
+        ctx.fillText(customName || rm.use, rx, ry - 18);
       }
       ctx.fillStyle = 'rgba(220, 238, 255, 0.78)';
       ctx.font = 'bold 11px "Space Mono", monospace';
       ctx.fillText(`${fmtFtIn(rm.width_ft)} × ${fmtFtIn(rm.depth_ft)}`, rx, ry - 4);
       ctx.fillStyle = 'rgba(159, 216, 255, 0.65)';
       ctx.font = '10px "Space Mono", monospace';
-      ctx.fillText(`${Math.round(rm.sqFt)} sq ft`, rx, ry + 10);
+      if (rooms.length > 1 && !rm.reachable) ctx.fillStyle = '#ffd54f';
+      ctx.fillText(`${Math.round(rm.sqFt)} sq ft${rooms.length > 1 && !rm.reachable ? ' · No entry route' : ''}`, rx, ry + 10);
     }
     ctx.restore();
   } else if (activeEnts.some(e => e.kind === 'wall')) {
@@ -433,6 +434,21 @@ export function draw2d() {
       ctx.fill();
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  for (const preview of ui.repairPreview || []) {
+    if (doc.activeLevel !== 'L1') break;
+    const r = entityPlanRect(preview);
+    const x = view.offsetX + mmToPx(r.x0), y = view.offsetY + mmToPx(r.y0);
+    const w = mmToPx(r.w_mm), h = mmToPx(r.h_mm);
+    ctx.save();
+    ctx.fillStyle = 'rgba(52,211,153,.6)';
+    ctx.fillRect(x,y,w,h);
+    ctx.strokeStyle = '#bcffda';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6,3]);
+    ctx.strokeRect(x-4,y-4,w+8,h+8);
     ctx.restore();
   }
 
@@ -484,7 +500,11 @@ export function draw2d() {
     ctx.strokeStyle = '#4fc3f7';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+    const joint = ui.snapTarget.joint;
+    const contact = ui.snapTarget.connection;
+    const jointX = joint?.x ?? contact?.contact_x_mm ?? ui.snapTarget.x_mm;
+    const jointY = joint?.y ?? contact?.contact_y_mm ?? ui.snapTarget.y_mm;
+    ctx.arc(view.offsetX + mmToPx(jointX),view.offsetY + mmToPx(jointY),8,0,Math.PI*2);
     ctx.stroke();
 
     const bb = getModuleBBox(ui.dragState.mod, ui.dragState.dir);
@@ -593,7 +613,7 @@ export function draw2d() {
     status.textContent = `Click to swap wall with ${ui.dragState.mod.label}`;
   } else if (ui.dragState) {
     status.textContent = ui.snapTarget
-      ? `Snap: (${ui.snapTarget.x_mm.toFixed(0)}, ${ui.snapTarget.y_mm.toFixed(0)}) mm · R rotate · Esc cancel`
+      ? `Snap: ${ui.snapTarget.connection ? "T-junction · " + ui.snapTarget.connection.blocking : ui.snapTarget.joint?.label || ui.dragState.dir} · (${ui.snapTarget.x_mm.toFixed(0)}, ${ui.snapTarget.y_mm.toFixed(0)}) mm · R rotate · Esc cancel`
       : `Placing ${ui.dragState.mod.label} (${ui.dragState.dir}) · R rotate · Space+drag pan`;
   } else {
     const modCount = placed.filter(e => e.kind !== 'foundation').length;

@@ -1,0 +1,36 @@
+#field-log {
+  width: min(1050px,96vw);
+  background: #101f34;
+  color: #deebfc;
+  margin: auto;
+  border: 1px solid #507397;
+  border-radius: 12px;
+  padding: 20px;
+  font: 14px/1.4 system-ui, sans-serif;
+  user-select: text;
+}
+#field-log::backdrop { background: #020913bb; }
+#field-log p { color:#b5c8df; margin: 8px 0; }
+#field-log :is(button,textarea,input,select) {
+  font: inherit;
+  background:#193351;
+  color: #ebf6ff;
+  border: 1px solid #45678c;
+  border-radius: 5px;
+  padding: 5px 8px;
+}
+#field-log :is(textarea,input:not([type=checkbox],[hidden]),select) { display: block; width: 100%; }
+#field-log :is(button,select) { cursor: pointer; }
+#field-log button:hover { background:#315e88; }
+#field-log button:disabled { opacity: .5; cursor: default; }
+#field-log :is(#field-save,#field-download) { background:#226346; }
+#field-log :is(label,fieldset) { display: block; margin: 6px 0; }
+#field-log fieldset { border: 1px solid #45678c; border-radius: 6px; padding: 8px 12px; }
+#field-log #field-status { color: #ffdf93; }
+#field-checks label { display:inline-block; margin-right: 10px; }
+#field-main:not([hidden]) { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: 18px; }
+#field-images { display:grid; grid-template-columns: 1fr auto; gap: 5px; align-items:center; }
+#field-images a { color: #9bd6ff; }
+#field-images img { width: 72px; vertical-align: middle; margin-right: 6px; }
+#field-card svg { width: 100%; height:auto; }
+@media (max-width:750px) { #field-main:not([hidden]) { display:block; } }

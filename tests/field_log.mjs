@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import JSZip from '../web/vendor/jszip.min.mjs';
+import { fieldPanels, fieldPacket, readFieldPacket, validateReview } from '../web/js/field_log.js';
+import { generateStarterPlan } from '../web/js/shells.js';
+import { CARD_TEMPLATES } from '../web/js/render_fab.js';
+import { applyLoadedData } from '../web/js/load.js';
+import { doc } from '../web/js/state.js';
+
+const project = { ...generateStarterPlan('ecohome'), version:2, units:'mm',
+  project:{ name:'Workshop', workshopId:'a'.repeat(32), system:'seh', stories:1 } };
+const panels = fieldPanels(project);
+assert.equal(panels.length,37);
+assert.equal(panels[0].label, 'P-01');
+assert.equal(panels[0].tag, 'A-1');
+assert.equal(new Set(panels.map(p => p.key)).size, panels.length);
+const changed = structuredClone(project);
+changed.entities[0].x_mm += 100;
+assert.notEqual(fieldPanels(changed)[0].key, panels[0].key);
+changed.project.workshopId = 'b'.repeat(32);
+assert.notEqual(fieldPanels(changed)[1].key, panels[1].key);
+const jpeg = Uint8Array.of(255,216,255,217);
+const log = { builder:'R', done:['studs'], notes:'Check', proposal:'Review dimensions',
+  decision:'reviewed', reviewer:'F', feedback:'Looks clear', updated:'2026-12-29',
+  photos:[{ blob:new Blob([jpeg]),stage:'studs',attached:'2026-12-29' }] };
+assert.throws(() => validateReview({...log, reviewer:' r '}), /peer other than/);
+assert.throws(() => validateReview({...log, feedback:''}), /feedback/);
+assert.throws(() => validateReview({...log, builder:''}), /builder/);
+const templates = Object.fromEntries(CARD_TEMPLATES.map(name =>
+  [name, JSON.parse(readFileSync(new URL('../web/data/card_templates/' + name + '.json', import.meta.url)))]));
+const logs = new Map([[panels[0].key,log],['stale',log]]);
+await assert.rejects(fieldPacket(changed, fieldPanels(changed), logs, templates), /Save a panel/);
+const zip = await JSZip.loadAsync(await fieldPacket(project,panels,logs,templates));
+const manifest = JSON.parse(await zip.file('field-log.json').async('string'));
+assert.equal(manifest.panels.length,1);
+const panel = manifest.panels[0];
+assert.equal(panel.decision, 'reviewed');
+assert.equal(panel.evidence[0].stage,'studs');
+assert.deepEqual(await zip.file(panel.evidence[0].path).async('uint8array'), jpeg);
+assert.match(await zip.file(panel.drawing).async('string'), /P-01/);
+assert.match(await zip.file('README.txt').async('string'), /\[x\] Full Studs/);
+applyLoadedData(JSON.parse(await zip.file(manifest.layout).async('string')));
+assert.deepEqual(fieldPanels(doc).map(p => p.key), panels.map(p => p.key));
+const file = new Blob([await zip.generateAsync({type:'uint8array'})]);
+const imported = await readFieldPacket(file,doc,fieldPanels(doc));
+assert.equal(imported.records.size,1);
+assert.equal(imported.skipped,0);
+const restored = imported.records.get(panels[0].key);
+assert.equal(restored.decision,'reviewed');
+assert.deepEqual(restored.done,log.done);
+assert.deepEqual(new Uint8Array(await restored.photos[0].blob.arrayBuffer()),jpeg);
+await assert.rejects(readFieldPacket(file, changed,fieldPanels(changed)), /Different workshop/);
+changed.project.workshopId = project.project.workshopId;
+await assert.rejects(readFieldPacket(file,changed,fieldPanels(changed)), /No matching panels/);
+const mixed = new Blob([await fieldPacket(project,panels,new Map([[panels[0].key,log],[panels[2].key,log]]),templates)]);
+const partial = await readFieldPacket(mixed,changed,fieldPanels(changed));
+assert.equal(partial.skipped,1);
+assert.deepEqual([...partial.records.keys()],[panels[2].key]);
+panel.evidence[0].stage = 'bogus';
+zip.file('field-log.json',JSON.stringify(manifest));
+const bad = new Blob([await zip.generateAsync({type:'uint8array'})]);
+await assert.rejects(readFieldPacket(bad,doc,fieldPanels(doc)), /Invalid panel/);
+console.log('PASS workshop identity, peer review, archive round trip, evidence, changed panels and mismatched projects');

@@ -73,11 +73,11 @@ export function analyzeDesign(entities, project = {}) {
   // Partitioned rooms without interior door
   const l1Rooms = l1Region.isEnclosed ? detectRooms(entities, 'L1') : [];
   const hasIntDoor = entities.some(e => e.kind === 'iwall' && (e.level || 'L1') === 'L1' && e.mod?.aperture?.type === 'door');
-  if (l1Rooms.length > 1 && !hasIntDoor) {
+  if (l1Rooms.length > 1 && (!hasIntDoor || (hasEntryDoor && l1Rooms.some(r => !r.reachable)))) {
     checks.push({
       severity: 'warn',
       code: 'no_interior_door',
-      title: `${l1Rooms.length} partitioned rooms with no interior door`,
+      title: `${l1Rooms.filter(r => !r.reachable).length} rooms without a route to an entry`,
       detail: 'Swap an interior wall panel for an Int Door so every room is accessible.',
     });
   }

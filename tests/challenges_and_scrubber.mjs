@@ -1,3 +1,6 @@
+import { suggestRepair } from '../web/js/repairs.js';
+import { applyLoadedData } from '../web/js/load.js';
+import { doc } from '../web/js/state.js';
 import assert from 'node:assert/strict';
 import { ALL_MODULES } from '../web/js/constants.js';
 import { FLAW_CHALLENGES, findFlawChallenge, evaluateFreeMission, resolveVillageUrl } from '../web/js/challenges.js';
@@ -5,7 +8,7 @@ import { buildAssemblySteps } from '../web/js/assembly_steps.js';
 import { generateRectShell } from '../web/js/shells.js';
 
 function hydrate(raw) {
-  return raw.entities.map(e => ({ ...e, mod: ALL_MODULES.find(m => m.id === e.mod) }));
+  applyLoadedData(raw); return doc.entities;
 }
 
 // 1. All 3 flaw challenges start with uncompleted items
@@ -45,4 +48,20 @@ assert.equal(winSteps[winSteps.length - 1], 'fasteners');
 assert.equal(resolveVillageUrl('?villageUrl=https://example.com/v.html', 'http://localhost:8080/'), 'https://example.com/v.html');
 assert.equal(resolveVillageUrl('', 'http://127.0.0.1:8080/'), 'http://127.0.0.1:4173/village.html');
 
-console.log('PASS challenges_and_scrubber: all 5 assertions passed');
+for (const challenge of FLAW_CHALLENGES) {
+  const entities = hydrate(challenge.buildData());
+  if (challenge.id === 'trapped_room') {
+    const deleted = entities.filter(e => e.kind === 'wall');
+    assert.equal(challenge.evaluate(deleted).find(x => x.id === 'fix_idoor').done, false);
+  }
+  for (let i=0; i<6; i++) {
+    const goal = challenge.evaluate(entities, doc.project).find(x => !x.done);
+    if (!goal) break;
+    const repair = suggestRepair(entities, doc.project, goal.id);
+    assert.ok(repair, goal.id);
+    if (repair.target) repair.target.mod = repair.panel.mod;
+    else entities.push(repair.panel);
+  }
+  assert.ok(challenge.evaluate(entities,doc.project).every(x => x.done),challenge.id);
+}
+console.log('Challenge loading, evaluation, repairs, assembly and handoff passed.');

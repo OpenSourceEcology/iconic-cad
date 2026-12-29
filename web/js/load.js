@@ -4,6 +4,8 @@
 // io.js owns the FileReader + markModelChanged + events; this owns the model.
 // =====================================================
 import { doc, ui, ensureLevel2, resetDoc } from './state.js';
+import { budgetRecord } from './budget_record.js';
+import { roofOptions } from './roof_floor.js';
 import { ALL_MODULES } from './constants.js';
 import { canonicalSystemId, findSystemModule, setActiveSystem, systemIds } from './systems.js';
 import { findFixture, placedFixtureEntity } from './fixtures.js';
@@ -29,6 +31,14 @@ function record(value, label) {
 
 export function applyLoadedData(input) {
   record(input, 'layout');
+  if (input.schema === 'iconic.builder/1') {
+    const homes = input.village?.customHomes;
+    const source = Array.isArray(homes) && homes.find(h => h?.id === input.homeId)?.source;
+    if (!Array.isArray(source?.entities) || !source.entities.some(e => e?.kind === 'wall')) {
+      throw Error('No selected CAD home in this builder project. Send a CAD layout to Village before saving the project.');
+    }
+    input = source;
+  }
   if (['iconic.building/1','iconic.component/1','iconic.study-part/1','iconic.change/1','iconic.domus-openings/1'].includes(input.schema)) throw new Error('This is a Domus building file. Open it in the Domus editor at https://iconic-cad.goodancestor.com/domus/building');
   if (input.schema === 'iconic.reference/0.1') throw new Error('Use Plan reference to open .icref files');
   // Saved JSON shares no mutable references with the editing session (a
@@ -44,7 +54,12 @@ export function applyLoadedData(input) {
   if (!systemIds().includes(system)) {
     throw new Error(`Unknown construction system: ${system}`);
   }
+  const planner = budgetRecord(dp.planner);
   const project = {
+    ...(planner ? {planner} : {}),
+    ...(typeof dp.challenge === 'string' ? {challenge:dp.challenge.slice(0,50)} : {}),
+    ...(dp.roof ? {roof:roofOptions(dp.roof)} : {}),
+    ...(typeof dp.workshopId === 'string' && /^[a-f0-9]{32}$/.test(dp.workshopId) ? { workshopId: dp.workshopId } : {}),
     name: dp.name ?? 'Untitled Eco Home',
     system,
     stories: dp.stories ?? 1,
