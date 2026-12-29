@@ -253,3 +253,83 @@
 @media (prefers-reduced-motion: reduce) {
   .home-btn, .home-tr-btn, .home-fexp { transition: none; }
 }
+
+/* Keep the drawing clear. Progress sits between the preview and estimate. */
+#mission-hud {
+  flex: none;
+  padding: 10px;
+  margin-top: 10px;
+  color: #ddeeff;
+  border: 1px solid #344d70;
+  border-radius: 6px;
+  background: #0e1a31;
+}
+#mission-hud-toggle { min-width: 24px; min-height: 24px; }
+
+#home-view { overflow-y: auto; }
+.home-primary-buttons { bottom: 100px; }
+#home-challenges {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  background: #10192e;
+  border-top: 1px solid #2b405e;
+}
+#home-challenges span {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .14em;
+  color: #91b9db;
+  margin-right: 12px;
+}
+.home-challenge-btn {
+  font: 600 13px var(--home-wordmark-font-family);
+  color: #e0edff;
+  background: #1b2c48;
+  border: 1px solid #385476;
+  border-radius: 6px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.home-challenge-btn:hover, .home-challenge-btn:focus-visible {
+  border-color: var(--home-accent);
+  color: var(--home-accent);
+}
+@media (max-width: 1340px), (max-height: 630px) {
+  #home-view {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding-top: 22px;
+  }
+  #hero-media-layer { position: absolute; inset: 0; pointer-events: none; }
+  .home-wordmark-wrap, .home-topright, .home-primary-buttons, #home-challenges {
+    position: relative;
+    inset: auto;
+    transform: none;
+    white-space: normal;
+  }
+  .home-wordmark-wrap { order: -1; width: 95%; }
+  .home-wordmark { font-size: clamp(24px, 5vw, 54px); letter-spacing: .1em; }
+  .home-tagline { line-height: 1.6; letter-spacing: .06em; color: #99a7be; }
+  .home-topright { display: grid; grid-template-columns: repeat(2,1fr); width: min(94%,420px); }
+  .home-tr-btn { width: 100%; letter-spacing: .06em; }
+  .home-agpl { text-align: center; }
+  .home-primary-buttons { margin-top: auto; }
+  .home-btn { height: 82px; }
+  .home-btn-icon { display: none; }
+  .home-btn-name { margin: auto; font-size: 15px; }
+  #home-challenges { flex-wrap: wrap; }
+}
+@media (max-width: 700px) {
+  #home-challenges { flex-direction: column; }
+  #home-challenges span { margin: 0; }
+  .home-challenge-btn { width: min(94%,320px); }
+  .home-btn { height: auto; min-height: 54px; flex-direction: column; padding: 10px; gap: 2px; }
+}

@@ -223,7 +223,7 @@ export function renderMissionHud(entities, project, onPlaceInVillage, coach) {
       `<strong style="font-size:10px;letter-spacing:0.7px;color:${allDone ? '#81c784' : '#ffd54f'};">${esc(title)}</strong>` +
       `<div style="display:flex;align-items:center;gap:6px;">` +
         `<span style="font-size:10px;color:#9fd8ff;font-weight:bold;">${pct}%</span>` +
-        `<button type="button" id="mission-hud-toggle" style="background:none;border:none;color:#9ab;cursor:pointer;font-size:11px;padding:0 2px;">${_hudCollapsed ? '▾' : '▴'}</button>` +
+        `<button type="button" id="mission-hud-toggle" aria-label="Mission details" aria-expanded="${!_hudCollapsed}" style="background:none;border:none;color:#9ab;cursor:pointer;font-size:11px;padding:0 2px;">${_hudCollapsed ? '▾' : '▴'}</button>` +
       `</div>` +
     `</div>` +
     (_hudCollapsed ? '' : (

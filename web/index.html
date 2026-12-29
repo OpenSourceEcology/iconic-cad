@@ -10,7 +10,7 @@
     "three/addons/": "./vendor/three/addons/"
 }}
 </script>
-<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/home.css?v=challenges2">
 <link rel="stylesheet" href="css/options.css">
 <!-- Font experiments — CDN, client-side only, no backend required -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -331,6 +331,7 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
 
 /* Right sidebar */
 #right-sidebar {
+  overflow-y: auto;
   width: 260px;
   background: #16213e;
   padding: 12px;
@@ -679,25 +680,12 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
   overflow-y: hidden;
 }
 
-/* NEXT TRADE — large green bottom-center gate overlaying the build grid */
-#next-trade-wrap {
-  position: absolute;
-  left: 50%; bottom: 210px;
-  transform: translateX(-50%);
-  z-index: 50;
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  pointer-events: none;
-  transition: bottom 0.18s ease;
-}
-/* Foundation / 3D Preview hide the library tray — let the gate drop lower into
-   the freed space. */
-#next-trade-wrap.lowered { bottom: 30px; }
-#trade-actions { display: flex; align-items: center; gap: 10px; }
-/* EDIT / REGENERATE — red, sits left of NEXT TRADE on a locked trade */
+/* Keep trade controls in the trades sidebar so the plan remains editable. */
+#next-trade-wrap, #trade-actions { display: flex; flex-direction: column; gap: 8px; }
 #btn-edit-trade {
   pointer-events: auto;
-  padding: 16px 28px;
-  font-size: 15px; font-weight: bold; letter-spacing: 1.5px;
+  padding: 10px;
+  font-size: 13px; font-weight: bold; letter-spacing: 1.5px;
   border-radius: 8px; cursor: pointer;
   font-family: 'Space Mono', 'Courier New', monospace;
   background: #c62828; border: 1px solid #e53935; color: #fff;
@@ -706,8 +694,8 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
 #btn-edit-trade:hover { background: #d32f2f; }
 #btn-next-trade {
   pointer-events: auto;
-  padding: 16px 48px;
-  font-size: 18px; font-weight: bold; letter-spacing: 2px;
+  padding: 10px;
+  font-size: 13px; font-weight: bold; letter-spacing: 2px;
   border-radius: 8px;
   font-family: 'Space Mono', 'Courier New', monospace;
   background: #2a2f3a; border: 1px solid #3a3f4a; color: #667;
@@ -821,17 +809,12 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
 
   </div>
 
-  <!-- Fix-the-Flawed-Design interactive challenges -->
-  <div id="home-challenges" style="position:relative; z-index:2; margin-top:16px; display:flex; flex-direction:column; align-items:center; gap:8px;">
-    <div style="font-size:10px; letter-spacing:1.4px; color:#ffd54f; text-transform:uppercase; font-family:'Space Mono',monospace;">Fix-the-Flaw Interactive Challenges</div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; max-width:760px;">
-      <button type="button" class="home-challenge-btn" data-challenge="open_shell" style="padding:7px 12px; background:rgba(22,33,62,0.92); border:1px solid #6a5a2a; border-radius:5px; color:#ffe082; cursor:pointer; font-size:11px; font-family:'Space Mono',monospace;">1. Fix Open Shell</button>
-      <button type="button" class="home-challenge-btn" data-challenge="no_egress" style="padding:7px 12px; background:rgba(22,33,62,0.92); border:1px solid #6a5a2a; border-radius:5px; color:#ffe082; cursor:pointer; font-size:11px; font-family:'Space Mono',monospace;">2. Fix Missing Egress &amp; Solar</button>
-      <button type="button" class="home-challenge-btn" data-challenge="trapped_room" style="padding:7px 12px; background:rgba(22,33,62,0.92); border:1px solid #6a5a2a; border-radius:5px; color:#ffe082; cursor:pointer; font-size:11px; font-family:'Space Mono',monospace;">3. Fix Trapped Room &amp; Mixed OC</button>
-    </div>
-  </div>
-
-
+  <nav id="home-challenges" aria-label="Practice challenges">
+    <span>Practice</span>
+    <button type="button" class="home-challenge-btn" data-challenge="open_shell">Close the shell</button>
+    <button type="button" class="home-challenge-btn" data-challenge="no_egress">Add doors and daylight</button>
+    <button type="button" class="home-challenge-btn" data-challenge="trapped_room">Connect the rooms</button>
+  </nav>
 </div>
 <!-- END HOME VIEW -->
 
@@ -856,6 +839,15 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
     <div class="trade-arrow">&#x25BC;</div>
     <button id="btn-tab-3d" class="trade-btn">3D PREVIEW</button>
     <div id="trade-locked-hint">Finish prior trades!</div>
+  </div>
+  <div id="next-trade-wrap">
+    <div id="trade-actions">
+      <!-- EDIT (framing) / REGENERATE (foundation) — shown only when reviewing a
+           locked trade; un-generates everything ahead after a warning. -->
+      <button id="btn-edit-trade" style="display:none;">EDIT</button>
+      <button id="btn-next-trade">NEXT TRADE &#x2192;</button>
+    </div>
+    <div id="next-trade-hint"></div>
   </div>
   <input type="file" id="load-input" accept=".json" style="display:none;">
   <input type="file" id="custom-library-input" accept=".zip" multiple style="display:none;">
@@ -890,8 +882,7 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
       <div id="floor-warn">You must fill out Story 1 first.</div>
     </div>
     <div id="status">Click and drag modules from the library</div>
-    <!-- Live Auto-Checking Mission / Challenge HUD -->
-    <div id="mission-hud" style="display:none; position:absolute; left:10px; top:50px; width:240px; background:rgba(12,20,38,0.92); border:1px solid #3a5a8a; border-radius:6px; padding:8px 10px; color:#ddeeff; z-index:12; font-family:'Space Mono',monospace; box-shadow:0 4px 16px rgba(0,0,0,0.4);"></div>
+
   </div>
   <div id="canvas3d-wrap" style="position:relative;">
     <!-- Layer toggles shown during foundation review (trades.js controls display). -->
@@ -938,18 +929,6 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
     <div id="v3d-inspect-card" style="display:none; position:absolute; left:10px; bottom:10px; max-width:300px; background:rgba(12,20,36,0.94); border:1px solid #4fc3f7; border-radius:6px; padding:10px 12px; color:#ddeeff; font-size:11px; z-index:12; font-family:'Space Mono',monospace;"></div>
   </div>
 
-  <!-- NEXT TRADE gate — large green bottom-center overlay on the build grid.
-       Gray/disabled until the current trade's derived done-condition is met;
-       hidden on the terminal 3D PREVIEW trade. (trades.js) -->
-  <div id="next-trade-wrap">
-    <div id="trade-actions">
-      <!-- EDIT (framing) / REGENERATE (foundation) — shown only when reviewing a
-           locked trade; un-generates everything ahead after a warning. -->
-      <button id="btn-edit-trade" style="display:none;">EDIT</button>
-      <button id="btn-next-trade">NEXT TRADE &#x2192;</button>
-    </div>
-    <div id="next-trade-hint"></div>
-  </div>
   <!-- Transient notice (e.g. foundation cleared after a framing edit). -->
   <div id="trade-toast"></div>
 
@@ -972,7 +951,8 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
     </div>
     <div id="preview-container"></div>
   </div>
-  <div id="bom-panel" style="margin-top:8px; font-size:11px; color:#aaa; overflow-y:auto; flex:1;">
+  <section id="mission-hud" aria-label="Mission progress" style="display:none"></section>
+  <div id="bom-panel" style="min-height:145px; margin-top:8px; font-size:11px; color:#aaa; overflow-y:auto; flex:1;">
     <div class="panel-header">
       <button class="panel-toggle active" id="btn-toggle-bom"><span class="tgl-off"></span><span class="tgl-on"></span></button>
       <div class="sidebar-title" style="font-size:16px;">BOM ESTIMATOR</div>

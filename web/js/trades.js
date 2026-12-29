@@ -113,7 +113,6 @@ function applyLayout(trade) {
     setRenderMode('solid');
   }
   if (is3d) resize3d(); // viewport reclaims the hidden library tray
-  document.getElementById('next-trade-wrap')?.classList.toggle('lowered', is3d);
 
   // Show/hide the beam+skirt layer toggles in the 3D viewport.
   const layerCtrl = document.getElementById('fnd-layer-controls');
