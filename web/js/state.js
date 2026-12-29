@@ -99,6 +99,9 @@ export function resetDoc() {
   ui.eraseMode = false;
   ui.claimMode = false;
   ui.claimFilter = null;
+  ui.moveMode = false;
+  ui.measureMode = false;
+  ui.measurePts = null;
   ui.activeTrade = 'framing';
   ui.reachedTrade = 0;
   ui.foundationSilhouette = null;
@@ -121,6 +124,9 @@ export const ui = {
   claimMode: false,    // click walls to assign builder initials (entity.owner)
   claimOwner: '',      // active builder initials/name for Claim mode
   claimFilter: null,   // optional builder name to highlight on the 2D plan
+  moveMode: false,     // drag fixtures or interior walls to reposition
+  measureMode: false,  // click two points to measure clear distance
+  measurePts: null,    // { x1, y1, x2, y2, pinned } in mm
   spaceDown: false,    // Space+drag panning on trackpads/mice
   mouseCanvasX: 0,
   mouseCanvasY: 0,

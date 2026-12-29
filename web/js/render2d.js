@@ -505,9 +505,68 @@ export function draw2d() {
     ctx.restore();
   }
 
+  // Tape Measure overlay (Measure tool)
+  if (ui.measurePts) {
+    const { x1, y1, x2, y2 } = ui.measurePts;
+    const px1 = view.offsetX + mmToPx(x1), py1 = view.offsetY + mmToPx(y1);
+    const px2 = view.offsetX + mmToPx(x2), py2 = view.offsetY + mmToPx(y2);
+    const distMm = Math.hypot(x2 - x1, y2 - y1);
+    const distFt = distMm / (12 * IN_TO_MM);
+    ctx.save();
+    ctx.strokeStyle = '#ffd54f';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(px1, py1); ctx.lineTo(px2, py2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#ffd54f';
+    for (const [cx, cy] of [[px1, py1], [px2, py2]]) {
+      ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    const mx = (px1 + px2) / 2, my = (py1 + py2) / 2;
+    const lbl = `${fmtFtIn(distFt)} (${Math.round(distMm)} mm)`;
+    ctx.font = 'bold 11px "Space Mono", monospace';
+    const tw = ctx.measureText(lbl).width + 12;
+    ctx.fillStyle = 'rgba(12, 20, 36, 0.9)';
+    ctx.fillRect(mx - tw / 2, my - 22, tw, 18);
+    ctx.strokeStyle = '#ffd54f';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(mx - tw / 2, my - 22, tw, 18);
+    ctx.fillStyle = '#ffd54f';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, mx, my - 13);
+    ctx.restore();
+  }
+
+  // Compass badge (bottom-right of canvas)
+  {
+    const northDeg = doc.project?.northDeg || 0;
+    const cx = canvas.width - 34, cy = canvas.height - 34;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = 'rgba(15, 24, 48, 0.8)';
+    ctx.strokeStyle = '#3a5a8a';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.rotate((northDeg * Math.PI) / 180);
+    ctx.fillStyle = '#ffd54f';
+    ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(4, 2); ctx.lineTo(-4, 2); ctx.closePath(); ctx.fill();
+    ctx.font = 'bold 9px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('N', 0, 9);
+    ctx.restore();
+  }
+
   // Status
   const status = document.getElementById('status');
-  if (ui.claimMode) {
+  if (ui.measureMode) {
+    status.textContent = ui.measurePts && !ui.measurePts.pinned
+      ? 'Measure: click second point to pin distance · Esc to exit'
+      : 'Measure: click start point anywhere on the plan · Esc to exit';
+  } else if (ui.moveMode) {
+    status.textContent = 'Move mode: drag any fixture or interior wall to reposition · Esc to exit';
+  } else if (ui.claimMode) {
     status.textContent = ui.claimOwner
       ? `Claim mode (${ownerInitials(ui.claimOwner)}): click walls to assign/clear · Esc to exit`
       : 'Claim mode (unclaim): click walls to clear owner · Esc to exit';

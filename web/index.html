@@ -838,6 +838,9 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
       <button id="btn-clear" class="btn-clear">Clear</button>
       <button id="btn-undo">Undo</button>
       <button id="btn-redo">Redo</button>
+      <button id="btn-move" title="Drag fixtures or interior walls to reposition (M)">Move</button>
+      <button id="btn-measure" title="Click two points to measure clear distance (D)">Measure</button>
+      <button id="btn-flip-h" title="Mirror active level horizontally">Flip H</button>
       <button id="btn-erase" class="btn-erase">Erase</button>
       <button id="btn-claim" title="Click walls to assign builder initials for build packets">Claim</button>
       <button id="btn-fit" title="Center and fit layout in view">Fit</button>
@@ -1121,6 +1124,14 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
     <button type="button" id="fnd-go">GENERATE</button>
   </div>
 </div>
+
+<div id="panel-info-modal" style="display:none; position:fixed; inset:0; background:rgba(5,10,20,0.72); z-index:10000; align-items:center; justify-content:center;">
+  <div style="position:relative; background:#16213e; border:1px solid #4fc3f7; border-radius:8px; padding:20px 22px; width:min(460px, 92vw); max-height:82vh; overflow-y:auto; color:#ddeeff; font-family:'Space Mono','Courier New',monospace;">
+    <button type="button" id="btn-panel-info-close" style="position:absolute; top:10px; right:12px; background:none; border:none; color:#9ab; font-size:18px; cursor:pointer;" aria-label="Close">✕</button>
+    <div id="panel-info-body"></div>
+  </div>
+</div>
+<style>#panel-info-modal.open { display: flex !important; }</style>
 
 <script type="module" src="js/main.js"></script>
 </body>

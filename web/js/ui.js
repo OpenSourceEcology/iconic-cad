@@ -28,6 +28,8 @@ import { footprintDimensions, findRoomAt, roomNameKey } from './spatial.js';
 import { FIXTURES, placedFixtureEntity, getFixtureBBox } from './fixtures.js';
 import { serializeDoc } from './serialize.js';
 import { buildShareUrl } from './share.js';
+import { autoAssignCrew, computeHorizontalMirror } from './advisor.js';
+import { openPanelInfo, closePanelInfo } from './panel_info.js';
 import { activeSystem, isManifestSystemActive, manifestPaletteModules, manifestSystemNames } from './systems.js';
 import { showSystemDisabled } from './notices.js';
 import { saveCustomModuleFromDocument } from './custom_save.js';
@@ -223,7 +225,12 @@ function isoCard(mod) {
     `<div class="iso-text">` +
       `<div class="iso-label">${mod.label}</div>` +
       `<div class="iso-hint">${moduleHint(mod)}</div>` +
-    `</div>`;
+    `</div>` +
+    `<button type="button" class="iso-info-btn" title="How this panel is built" style="position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:50%;border:1px solid #3a5a8a;background:#16213e;color:#9fd8ff;font-size:10px;line-height:1;cursor:pointer;padding:0;">?</button>`;
+  item.querySelector('.iso-info-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openPanelInfo(mod);
+  });
   item.addEventListener('click',      () => pickModule(mod, ui.placeDir));
   item.addEventListener('mouseenter', () => cardHover(item, mod));
   item.addEventListener('mouseleave', () => cardLeave(item));
@@ -468,6 +475,13 @@ function undoLast() {
     }
   } else if (action.type === 'claim') {
     action.entity.owner = action.prevOwner;
+  } else if (action.type === 'bulkClaim') {
+    for (const c of action.changes) c.entity.owner = c.prevOwner;
+  } else if (action.type === 'move') {
+    action.entity.x_mm = action.prevX;
+    action.entity.y_mm = action.prevY;
+  } else if (action.type === 'mirror') {
+    for (const c of action.changes) { c.entity.x_mm = c.prevX; c.entity.dir = c.prevDir; }
   } else if (action.type === 'roomName') {
     if (!doc.project.roomNames) doc.project.roomNames = {};
     if (action.prevName) doc.project.roomNames[action.key] = action.prevName;
@@ -501,12 +515,61 @@ function redoLast() {
     }
   } else if (action.type === 'claim') {
     action.entity.owner = action.nextOwner;
+  } else if (action.type === 'bulkClaim') {
+    for (const c of action.changes) c.entity.owner = c.nextOwner;
+  } else if (action.type === 'move') {
+    action.entity.x_mm = action.nextX;
+    action.entity.y_mm = action.nextY;
+  } else if (action.type === 'mirror') {
+    for (const c of action.changes) { c.entity.x_mm = c.nextX; c.entity.dir = c.nextDir; }
   } else if (action.type === 'roomName') {
     if (!doc.project.roomNames) doc.project.roomNames = {};
     if (action.nextName) doc.project.roomNames[action.key] = action.nextName;
     else delete doc.project.roomNames[action.key];
   }
   history.push(action);
+  markModelChanged();
+}
+
+function clearToolModes() {
+  ui.dragState = null; ui.snapTarget = null; ui.swapTarget = null; ui.runPreview = null;
+  ui.eraseMode = false; ui.claimMode = false; ui.moveMode = false; ui.measureMode = false;
+  ui.measurePts = null;
+  for (const id of ['btn-erase', 'btn-claim', 'btn-move', 'btn-measure']) {
+    document.getElementById(id)?.classList.remove('active');
+  }
+  canvas.style.cursor = 'crosshair';
+}
+
+function toggleMove() {
+  if (!framingEditable()) return;
+  const next = !ui.moveMode;
+  clearToolModes();
+  ui.moveMode = next;
+  document.getElementById('btn-move')?.classList.toggle('active', next);
+  canvas.style.cursor = next ? 'move' : 'crosshair';
+  requestDraw();
+}
+
+function toggleMeasure() {
+  const next = !ui.measureMode;
+  clearToolModes();
+  ui.measureMode = next;
+  document.getElementById('btn-measure')?.classList.toggle('active', next);
+  canvas.style.cursor = next ? 'crosshair' : 'crosshair';
+  requestDraw();
+}
+
+function flipHorizontal() {
+  if (!framingEditable()) return;
+  const changes = computeHorizontalMirror(doc.entities, doc.activeLevel);
+  if (!changes.length) return;
+  for (const c of changes) {
+    c.entity.x_mm = c.nextX;
+    c.entity.dir = c.nextDir;
+  }
+  history.push({ type: 'mirror', changes });
+  future.length = 0;
   markModelChanged();
 }
 
@@ -699,6 +762,42 @@ function wireCanvas() {
   }, { passive: false });
 
   let _runAnchor = null; // { x_mm, y_mm, mod, dir } while Shift+dragging a contiguous wall run
+  let _moveDrag = null;  // { entity, prevX, prevY, grabDx, grabDy } while Move-dragging a fixture/iwall
+
+  // Touch pinch-zoom & two-finger pan support for tablets / iPads.
+  let _touchState = null;
+  canvas.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      const [t0, t1] = e.touches;
+      _touchState = {
+        dist: Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY),
+        mx: (t0.clientX + t1.clientX) / 2,
+        my: (t0.clientY + t1.clientY) / 2,
+      };
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 2 && _touchState) {
+      e.preventDefault();
+      const [t0, t1] = e.touches;
+      const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+      const mx = (t0.clientX + t1.clientX) / 2;
+      const my = (t0.clientY + t1.clientY) / 2;
+      const rect = canvas.getBoundingClientRect();
+      const cx = mx - rect.left, cy = my - rect.top;
+      const oldZoom = view.zoom;
+      if (_touchState.dist > 10) {
+        view.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, view.zoom * (dist / _touchState.dist)));
+      }
+      const scale = view.zoom / oldZoom;
+      view.offsetX = cx - (cx - view.offsetX) * scale + (mx - _touchState.mx);
+      view.offsetY = cy - (cy - view.offsetY) * scale + (my - _touchState.my);
+      _touchState = { dist, mx, my };
+      requestDraw();
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchend', (e) => { if (e.touches.length < 2) _touchState = null; });
 
   function computeRunPositions(anchor, cursorX_mm, cursorY_mm) {
     const { mod, dir } = anchor;
@@ -730,6 +829,22 @@ function wireCanvas() {
       ui.panStartY = e.clientY;
       canvas.style.cursor = 'grabbing';
       return;
+    }
+    // Move mode: drag a fixture or interior wall to reposition it.
+    if (e.button === 0 && ui.moveMode && framingEditable()) {
+      const rect = canvas.getBoundingClientRect();
+      const idx = findModuleAt(e.clientX - rect.left, e.clientY - rect.top);
+      if (idx >= 0) {
+        const ent = doc.entities[idx];
+        if (ent.kind === 'fixture' || ent.kind === 'iwall') {
+          const mx = pxToMm((e.clientX - rect.left) - view.offsetX);
+          const my = pxToMm((e.clientY - rect.top) - view.offsetY);
+          _moveDrag = { entity: ent, prevX: ent.x_mm, prevY: ent.y_mm, grabDx: mx - ent.x_mm, grabDy: my - ent.y_mm };
+          canvas.style.cursor = 'grabbing';
+          e.preventDefault();
+          return;
+        }
+      }
     }
     // Shift+left-drag starts a contiguous multi-panel wall run for plain walls.
     if (e.button === 0 && e.shiftKey && framingEditable() && ui.dragState &&
@@ -797,6 +912,29 @@ function wireCanvas() {
       return;
     }
 
+    if (_moveDrag) {
+      const mx = pxToMm(ui.mouseCanvasX - view.offsetX);
+      const my = pxToMm(ui.mouseCanvasY - view.offsetY);
+      const grid = 76.2; // 3" grid
+      const nx = Math.round((mx - _moveDrag.grabDx) / grid) * grid;
+      const ny = Math.round((my - _moveDrag.grabDy) / grid) * grid;
+      const ent = _moveDrag.entity;
+      if (doc.activeLevel === 'L2' && !regionForLevel('L1').containsFootprint(ent.mod, ent.dir, nx, ny)) {
+        return;
+      }
+      ent.x_mm = Math.round(nx * 100) / 100;
+      ent.y_mm = Math.round(ny * 100) / 100;
+      requestDraw();
+      return;
+    }
+
+    if (ui.measureMode && ui.measurePts && !ui.measurePts.pinned) {
+      ui.measurePts.x2 = pxToMm(ui.mouseCanvasX - view.offsetX);
+      ui.measurePts.y2 = pxToMm(ui.mouseCanvasY - view.offsetY);
+      requestDraw();
+      return;
+    }
+
     if (_runAnchor) {
       const mx = pxToMm(ui.mouseCanvasX - view.offsetX);
       const my = pxToMm(ui.mouseCanvasY - view.offsetY);
@@ -843,6 +981,18 @@ function wireCanvas() {
 
   let _suppressNextClick = false;
   canvas.addEventListener('mouseup', (e) => {
+    if (_moveDrag && e.button === 0) {
+      const md = _moveDrag;
+      _moveDrag = null;
+      canvas.style.cursor = 'move';
+      if (md.entity.x_mm !== md.prevX || md.entity.y_mm !== md.prevY) {
+        history.push({ type: 'move', entity: md.entity, prevX: md.prevX, prevY: md.prevY, nextX: md.entity.x_mm, nextY: md.entity.y_mm });
+        future.length = 0;
+        markModelChanged();
+      }
+      _suppressNextClick = true;
+      return;
+    }
     if (_runAnchor && e.button === 0) {
       const anchor = _runAnchor;
       const positions = ui.runPreview || [];
@@ -901,6 +1051,18 @@ function wireCanvas() {
   canvas.addEventListener('click', (e) => {
     if (_suppressNextClick) { _suppressNextClick = false; return; }
     if (ui.spaceDown) return; // pan release, not placement
+    if (ui.measureMode) {
+      const rect = canvas.getBoundingClientRect();
+      const mx = pxToMm((e.clientX - rect.left) - view.offsetX);
+      const my = pxToMm((e.clientY - rect.top) - view.offsetY);
+      if (!ui.measurePts || ui.measurePts.pinned) {
+        ui.measurePts = { x1: mx, y1: my, x2: mx, y2: my, pinned: false };
+      } else {
+        ui.measurePts = { ...ui.measurePts, x2: mx, y2: my, pinned: true };
+      }
+      requestDraw();
+      return;
+    }
     if (!framingEditable()) return; // framing locked after advancing — read-only
     if (ui.claimMode) {
       const rect = canvas.getBoundingClientRect();
@@ -1098,15 +1260,16 @@ function wireCanvas() {
 // =====================================================
 const HOTKEYS = [
   { key: 'Escape', ctrl: false, shift: false, action: () => {
-      ui.dragState = null; ui.snapTarget = null; ui.swapTarget = null; ui.eraseMode = false; ui.claimMode = false;
-      document.getElementById('btn-erase').classList.remove('active');
-      document.getElementById('btn-claim')?.classList.remove('active');
-      canvas.style.cursor = 'crosshair'; requestDraw();
+      closePanelInfo();
+      clearToolModes();
+      requestDraw();
   }},
   { key: 'z', ctrl: true,  shift: false, action: undoLast },
   { key: 'z', ctrl: true,  shift: true,  action: redoLast },
   { key: 'r', ctrl: false, shift: false, action: rotateCW },
   { key: 'f', ctrl: false, shift: false, action: fitView2D },
+  { key: 'm', ctrl: false, shift: false, action: toggleMove },
+  { key: 'd', ctrl: false, shift: false, action: toggleMeasure },
   { key: 'c', ctrl: false, shift: false, action: () => { ui.blockingMode = 'C'; requestDraw(); }},
   { key: 't', ctrl: false, shift: false, action: () => { ui.blockingMode = 'T'; requestDraw(); }},
 ];
@@ -1190,13 +1353,36 @@ export function initUI() {
   document.getElementById('btn-clear').addEventListener('click', clearAll);
   document.getElementById('btn-undo').addEventListener('click', undoLast);
   document.getElementById('btn-redo').addEventListener('click', redoLast);
+  document.getElementById('btn-move')?.addEventListener('click', toggleMove);
+  document.getElementById('btn-measure')?.addEventListener('click', toggleMeasure);
+  document.getElementById('btn-flip-h')?.addEventListener('click', flipHorizontal);
   document.getElementById('btn-erase').addEventListener('click', toggleErase);
   document.getElementById('btn-claim')?.addEventListener('click', toggleClaim);
   document.getElementById('btn-fit')?.addEventListener('click', fitView2D);
   document.getElementById('btn-rotate').addEventListener('click', rotateCW);
+  document.getElementById('btn-panel-info-close')?.addEventListener('click', closePanelInfo);
+  document.getElementById('panel-info-modal')?.addEventListener('click', (e) => {
+    if (e.target === document.getElementById('panel-info-modal')) closePanelInfo();
+  });
   window.addEventListener('iconic:fit2d', () => requestAnimationFrame(fitView2D));
   window.addEventListener('iconic:loaded', () => requestAnimationFrame(fitView2D));
   window.addEventListener('iconic:redraw', () => requestDraw());
+  window.addEventListener('iconic:auto-crew', () => {
+    if (!framingEditable()) { alert('Unlock Framing to assign crew claims.'); return; }
+    const raw = window.prompt('Enter builder names/initials separated by commas (e.g. Alice, Bob, Sam, Jo):', 'Alice, Bob, Sam');
+    if (!raw) return;
+    const names = raw.split(',').map(s => s.trim()).filter(Boolean);
+    const changes = autoAssignCrew(doc.entities, names);
+    if (!changes.length) return;
+    for (const c of changes) c.entity.owner = c.nextOwner;
+    history.push({ type: 'bulkClaim', changes });
+    future.length = 0;
+    markModelChanged();
+  });
+  window.addEventListener('iconic:rotate-compass', () => {
+    doc.project.northDeg = ((doc.project.northDeg || 0) + 90) % 360;
+    markModelChanged();
+  });
 
   // Load input (hidden file picker)
   document.getElementById('load-input').addEventListener('change', loadLayout);

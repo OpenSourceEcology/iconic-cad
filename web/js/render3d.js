@@ -18,6 +18,7 @@ import { foundationSolids } from './foundation_geom.js';
 import { isManifestSystem } from './systems.js';
 import { getFixtureBBox } from './fixtures.js';
 import { generateFloorJoists, generateRoofFraming } from './roof_floor.js';
+import { openPanelInfo } from './panel_info.js';
 
 // One revolution every ~35 s at 60 fps.
 const DEFAULT_SPEED = 2 * Math.PI / (35 * 60);
@@ -183,9 +184,11 @@ function showInspectCard(entity) {
       `<button type="button" id="v3d-inspect-close" style="background:none;border:none;color:#9ab;cursor:pointer;font-size:13px;">✕</button>` +
     `</div>` +
     `<div style="color:#9ab;margin-bottom:6px;">${wIn}″ × ${hIn}″ · ${esc(entity.level || 'L1')} · ${esc(entity.dir)}${entity.owner ? ` · Owner: <strong style="color:#ffd54f;">${esc(entity.owner)}</strong>` : ''}</div>` +
-    (cutRows ? `<div style="border-top:1px solid #2a3a5c;padding-top:4px;font-size:10px;line-height:1.45;color:#cfe8ff;">${cutRows}</div>` : '');
+    (cutRows ? `<div style="border-top:1px solid #2a3a5c;padding-top:4px;font-size:10px;line-height:1.45;color:#cfe8ff;">${cutRows}</div>` : '') +
+    `<button type="button" id="v3d-inspect-learn" style="margin-top:8px;width:100%;padding:4px 6px;background:#0f1830;border:1px solid #3a5a8a;border-radius:4px;color:#9fd8ff;cursor:pointer;font-size:10px;font-family:inherit;">How to build this panel ↗</button>`;
   card.style.display = 'block';
   document.getElementById('v3d-inspect-close')?.addEventListener('click', hideInspectCard);
+  document.getElementById('v3d-inspect-learn')?.addEventListener('click', () => openPanelInfo(mod));
 }
 
 // Render mode: 'solid' (default — framing + foundation solid, the 3D PREVIEW

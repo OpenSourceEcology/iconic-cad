@@ -55,6 +55,7 @@ export function applyLoadedData(input) {
       wind_mph: dc.wind_mph ?? 115,
       seismic_class: dc.seismic_class ?? 'B',
     },
+    ...([90, 180, 270].includes(dp.northDeg) ? { northDeg: dp.northDeg } : {}),
     ...(dp.roomNames && typeof dp.roomNames === 'object' && !Array.isArray(dp.roomNames)
       ? { roomNames: { ...dp.roomNames } }
       : {}),

@@ -18,6 +18,7 @@ import { inFrac, ownerInitials, ownerColor, esc } from './designs.js';
 import { isManifestSystemActive, manifestSystemNames } from './systems.js';
 import { footprintDimensions, totalLivingSqFt, fmtFtIn } from './spatial.js';
 import { floorRoofEstimate } from './roof_floor.js';
+import { analyzeDesign, solarEstimate } from './advisor.js';
 
 let pricingData = null;
 
@@ -281,6 +282,14 @@ export function updateBOM() {
   const frEst = floorRoofEstimate(l1Reg, topReg.isEnclosed ? topReg : l1Reg, doc.project?.stories || 1);
   const costPerSqFt = sqFt > 1 ? totalCost / sqFt : 0;
   const modCount = wallEnts.length;
+  const checks = analyzeDesign(placed, doc.project || {});
+  const northDeg = doc.project?.northDeg || 0;
+  const solar = solarEstimate(placed, l1Reg, northDeg);
+  const checkIcon = sev => sev === 'error' ? '<span style="color:#ff5252;">✕</span>' : (sev === 'warn' ? '<span style="color:#ffb300;">!</span>' : '<span style="color:#66bb6a;">✓</span>');
+  const checkRows = checks.map(c =>
+    `<tr><td colspan="2" title="${esc(c.detail)}" style="padding:2px 0;font-size:10px;line-height:1.35;">${checkIcon(c.severity)} ${esc(c.title)}</td></tr>`
+  ).join('');
+  const compassLbl = { 0: 'N ↑', 90: 'N →', 180: 'N ↓', 270: 'N ←' }[northDeg] || 'N ↑';
 
   // Swarm-build claim breakdown
   const claims = new Map();
@@ -322,6 +331,14 @@ export function updateBOM() {
       ${claimRows ? `
       <tr><td colspan="2" style="border-top:1px solid #333; padding-top:4px; color:#667; font-weight:bold;">Builder Claims <span style="color:#557; font-weight:normal;">(click to filter)</span></td></tr>
       ${claimRows}` : ''}
+      <tr><td colspan="2" style="padding-top:4px;"><button type="button" id="btn-auto-crew" style="width:100%;padding:4px 6px;background:#16213e;border:1px solid #3a5a8a;border-radius:4px;color:#9fd8ff;cursor:pointer;font-size:10px;font-family:inherit;font-weight:bold;">Auto-Assign Crew…</button></td></tr>
+      ${solar ? `
+      <tr><td colspan="2" style="border-top:1px solid #333; padding-top:4px; color:#667; font-weight:bold; display:flex; justify-content:space-between; align-items:center;"><span>Solar &amp; Compass</span><button type="button" id="btn-rotate-compass" style="padding:1px 5px;background:#0f1830;border:1px solid #3a5a8a;border-radius:3px;color:#ffd54f;cursor:pointer;font-size:10px;font-family:inherit;">${compassLbl}</button></td></tr>
+      <tr><td>South windows</td><td style="text-align:right">${solar.southWindows} / ${solar.totalWindows}</td></tr>
+      <tr><td>Roof PV (est.)</td><td style="text-align:right">${solar.pvPanels}× (~${solar.pvKw} kW)</td></tr>` : ''}
+      ${checkRows ? `
+      <tr><td colspan="2" style="border-top:1px solid #333; padding-top:4px; color:#667; font-weight:bold;">Design Check</td></tr>
+      ${checkRows}` : ''}
       <tr><td colspan="2" style="border-top:1px solid #333; padding-top:6px; color:#4fc3f7; font-weight:bold;">Est. cost</td></tr>
       <tr><td colspan="2" style="text-align:right; font-size:14px; color:#4fc3f7; font-weight:bold;">$${totalCost.toFixed(2)}</td></tr>
       ${costPerSqFt > 0 ? `<tr><td style="color:#789;">Est. $/sq ft</td><td style="text-align:right; color:#789;">$${costPerSqFt.toFixed(2)}/sf</td></tr>` : ''}
@@ -335,5 +352,11 @@ export function updateBOM() {
       updateBOM();
       window.dispatchEvent(new Event('iconic:redraw'));
     });
+  });
+  document.getElementById('btn-auto-crew')?.addEventListener('click', () => {
+    window.dispatchEvent(new Event('iconic:auto-crew'));
+  });
+  document.getElementById('btn-rotate-compass')?.addEventListener('click', () => {
+    window.dispatchEvent(new Event('iconic:rotate-compass'));
   });
 }

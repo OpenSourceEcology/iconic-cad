@@ -13,7 +13,7 @@
 // =====================================================
 import { enumerateMembers } from './members.js';
 import { IN_TO_MM, STUD_THICK, LUMBER_DEPTH } from './constants.js';
-import { doc } from './state.js';
+import { doc, ui } from './state.js';
 import { cutListGrouped } from './bom.js';
 import { shellEnclosed } from './export_gate.js';
 import {
@@ -571,7 +571,12 @@ function buildSheets(panels, templates) {
 // Zero-arg, reads `doc` itself. async because the authored card half loads from
 // the template JSON.
 export async function exportFabDrawings(filename) {
-  const panels = doc.entities.filter(e => e.kind === 'wall' || e.kind === 'iwall');
+  let panels = doc.entities.filter(e => e.kind === 'wall' || e.kind === 'iwall');
+  const filterOwner = ui.claimFilter || null;
+  if (filterOwner) {
+    const owned = panels.filter(e => e.owner === filterOwner);
+    if (owned.length > 0) panels = owned;
+  }
   if (panels.length === 0) { alert('Place modules first.'); return; }
 
   const templates = await loadCardTemplates();
@@ -579,13 +584,15 @@ export async function exportFabDrawings(filename) {
 
   // Fab drawings are always a framing-only pack; warn if the shell isn't closed.
   const banner = framingPackBanner();
+  if (filterOwner) banner.label = `BUILDER PACKET · ${filterOwner.toUpperCase()} (${panels.length} PANELS)`;
 
+  const title = filterOwner ? `Iconic CAD — Fab Drawings (${filterOwner})` : 'Iconic CAD — Fab Drawings';
   if (panels.length === 1) {
     downloadText(sheets[0].sections[0].svg, `fab-${sheets[0].label}.svg`, 'image/svg+xml');
   } else {
-    downloadText(buildBookHTML(sheets, 'Iconic CAD — Fab Drawings', banner), filename || 'fab-drawings.html', 'text/html');
+    downloadText(buildBookHTML(sheets, title, banner), filename || 'fab-drawings.html', 'text/html');
   }
-  openPrintWindow(buildBookHTML(sheets, 'Iconic CAD — Fab Drawings', banner));
+  openPrintWindow(buildBookHTML(sheets, title, banner));
 }
 
 // The framing-only scope label shared by fab drawings and the build summary.
