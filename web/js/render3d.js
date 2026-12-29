@@ -44,22 +44,73 @@ let _dragStartY        = null;
 let _speedAtDragStart  = DEFAULT_SPEED;
 let _polarAtDragStart  = Math.PI * 5 / 12;
 
-const matLumber      = new THREE.MeshLambertMaterial({ color: 0xdaa520 });
-const matOSB         = new THREE.MeshLambertMaterial({ color: 0x8fbc8f });
-const matIWallLumber = new THREE.MeshLambertMaterial({ color: 0xc4a882 });
+// Procedural wood-grain & OSB flake textures (offscreen canvas, zero network/assets).
+function makeWoodTexture(baseHex, grainHex) {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = grainHex;
+  ctx.globalAlpha = 0.22;
+  for (let i = 0; i < 28; i++) {
+    ctx.lineWidth = 1 + (i % 2);
+    ctx.beginPath();
+    const x = (i * 5) % 128;
+    ctx.moveTo(x, 0);
+    ctx.bezierCurveTo(x + 3, 42, x - 3, 86, x + 1, 128);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function makeOsbTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#c9b68a';
+  ctx.fillRect(0, 0, 128, 128);
+  const shades = ['#b59e6d', '#d6c69e', '#a9915f', '#cbb88b'];
+  for (let i = 0; i < 160; i++) {
+    ctx.fillStyle = shades[i % shades.length];
+    ctx.globalAlpha = 0.45;
+    const x = (i * 37) % 124, y = (i * 53) % 124;
+    const w = 6 + (i % 10), h = 2 + (i % 4);
+    ctx.fillRect(x, y, w, h);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+const texPine  = makeWoodTexture('#deb068', '#9c6e2c');
+const texIPine = makeWoodTexture('#e3ca9e', '#a88a5a');
+const texOSB   = makeOsbTexture();
+
+const matLumber      = new THREE.MeshStandardMaterial({ color: 0xe3b972, map: texPine, roughness: 0.78, metalness: 0.02 });
+const matOSB         = new THREE.MeshStandardMaterial({ color: 0xd0be96, map: texOSB, roughness: 0.88, metalness: 0.0 });
+const matIWallLumber = new THREE.MeshStandardMaterial({ color: 0xe5cca2, map: texIPine, roughness: 0.80, metalness: 0.02 });
+const matGlass       = new THREE.MeshStandardMaterial({ color: 0x7ec8e3, transparent: true, opacity: 0.36, roughness: 0.14, metalness: 0.18, side: THREE.DoubleSide, depthWrite: false });
+const matEdge        = new THREE.LineBasicMaterial({ color: 0x3b2c1a, transparent: true, opacity: 0.38 });
 
 // Transparent framing variants — the foundation REVIEW mode ghosts the walls
 // (same 0.18 opacity the L2 floor standin uses) so the solid foundation reads
 // clearly beneath them.
 const TMAT = { transparent: true, opacity: 0.18, depthWrite: false };
-const matLumberT      = new THREE.MeshLambertMaterial({ color: 0xdaa520, ...TMAT });
-const matOSBT         = new THREE.MeshLambertMaterial({ color: 0x8fbc8f, ...TMAT });
-const matIWallLumberT = new THREE.MeshLambertMaterial({ color: 0xc4a882, ...TMAT });
+const matLumberT      = new THREE.MeshStandardMaterial({ color: 0xdaa520, ...TMAT });
+const matOSBT         = new THREE.MeshStandardMaterial({ color: 0xb5a682, ...TMAT });
+const matIWallLumberT = new THREE.MeshStandardMaterial({ color: 0xc4a882, ...TMAT });
 
 // Foundation materials — concrete gray slab/beam, EPS-foam pink skirt.
-const matConcrete = new THREE.MeshLambertMaterial({ color: 0x9a9a9a });
+const matConcrete = new THREE.MeshStandardMaterial({ color: 0x9aa2ab, roughness: 0.92, metalness: 0.02 });
 // EPS skirt — more transparent than the beam/slab so it clearly reads as foam.
-const matEPS      = new THREE.MeshLambertMaterial({ color: 0xd98cb3, transparent: true, opacity: 0.35 });
+const matEPS      = new THREE.MeshStandardMaterial({ color: 0xd98cb3, transparent: true, opacity: 0.35, roughness: 0.85 });
 // Shared conceptual overlay materials (module-scoped so rebuildModel3D never leaks materials).
 const matFloorStandin = new THREE.MeshBasicMaterial({
   color: 0x9aa4b8, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false,
@@ -271,10 +322,13 @@ export function init3d() {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(45, 1, 1, 100000);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-  const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-  dirLight.position.set(2000, 3000, 4000);
+  scene.add(new THREE.HemisphereLight(0xf2f7ff, 0x3b4252, 0.95));
+  const dirLight = new THREE.DirectionalLight(0xfff6e8, 0.95);
+  dirLight.position.set(2500, 3500, 5000);
   scene.add(dirLight);
+  const fillLight = new THREE.DirectionalLight(0x9ec5ff, 0.35);
+  fillLight.position.set(-3000, -2500, 2000);
+  scene.add(fillLight);
 
   modelRoot = new THREE.Group();
   scene.add(modelRoot);
@@ -365,10 +419,16 @@ export function renderOnce() {
   }
 }
 
-function addBoxTo(group, sx, sy, sz, px, py, pz, mat) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
+function addBoxTo(group, sx, sy, sz, px, py, pz, mat, withEdges = false) {
+  const geom = new THREE.BoxGeometry(sx, sy, sz);
+  const m = new THREE.Mesh(geom, mat);
   m.position.set(px, py, pz);
   group.add(m);
+  if (withEdges) {
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geom), matEdge);
+    edges.position.set(px, py, pz);
+    group.add(edges);
+  }
 }
 
 // Build a panel's three.js group from its member list (the one source of truth,
@@ -398,10 +458,23 @@ export function buildWall3D(mod, dir, xPos, yPos, zPos = 0) {
       for (const [y, d] of memberDepths(m, D)) {
         // y is measured in from the outside (OSB) face.
         const cy = (dir === 'south' || dir === 'west') ? y + d / 2 : D - y - d / 2;
-        if (horiz) addBoxTo(group, m.w_mm, d, m.h_mm, cx, cy, cz, wallMat);
-        else       addBoxTo(group, d, m.w_mm, m.h_mm, cy, -cx, cz, wallMat);
+        if (horiz) addBoxTo(group, m.w_mm, d, m.h_mm, cx, cy, cz, wallMat, !_framingTransparent);
+        else       addBoxTo(group, d, m.w_mm, m.h_mm, cy, -cx, cz, wallMat, !_framingTransparent);
       }
     }
+  }
+
+  // Translucent sky-blue glazing pane inside window / sliding-door rough openings
+  if (mod.aperture && (mod.aperture.type === 'window' || mod.aperture.type === 'sliding') && !_framingTransparent) {
+    const a = mod.aperture;
+    const roW = a.ro_w_in * IN_TO_MM;
+    const roH = a.ro_h_in * IN_TO_MM;
+    const sillZ = (a.sill_in || 0) * IN_TO_MM;
+    const gx = mod.width_mm / 2;
+    const gz = sillZ + roH / 2;
+    const gy = D / 2;
+    if (horiz) addBoxTo(group, roW - 20, 14, roH - 20, gx, gy, gz, matGlass, true);
+    else       addBoxTo(group, 14, roW - 20, roH - 20, gy, -gx, gz, matGlass, true);
   }
 
   group.position.x = xPos;
@@ -470,7 +543,7 @@ function buildFoundation3D(foundation, minX, minY) {
 // Rebuild the scene from the document. Disposes prior geometry (no leak).
 export function rebuildModel3D() {
   if (!_previewEnabled) { _dirty = true; return; }
-  modelRoot.traverse(obj => { if (obj.isMesh && obj.geometry) obj.geometry.dispose(); });
+  modelRoot.traverse(obj => { if ((obj.isMesh || obj.isLineSegments) && obj.geometry) obj.geometry.dispose(); });
   modelRoot.clear();
 
   _framingTransparent = _renderMode === 'foundation-review';

@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { buildWall3D } from './render3d.js';
 
-const IMG_FALLBACK = 50;                      // icon size if the <img> can't be measured
+const POPOUT_SIZE = 120;                       // crisp pop-out 3D hover preview
 const SPEED       = 2 * Math.PI / (7 * 60);  // one rev per ~7 s at 60 fps
 const _POLAR      = Math.PI * 9 / 32;        // 51° from zenith = 39° above horizontal
 const START_AZIM  = Math.PI * 0.25;          // consistent start pose matching iso thumbnail angle
@@ -19,23 +19,29 @@ const _target = new THREE.Vector3();
 let _radius   = 5000;
 let _rafId    = null;
 let _activeCard = null;
-let _activeImg  = null;
+let _popoutEl   = null;
 
 function ensureRenderer(w, h) {
   if (!_renderer) {
     _renderer = new THREE.WebGLRenderer({ antialias: true });
-    _renderer.setClearColor(0x111828);
+    _renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    _renderer.setClearColor(0x0d1528);
 
-    const el = _renderer.domElement;
-    el.style.cssText =
-      'position:absolute;z-index:5;pointer-events:none;border-radius:3px;';
+    _popoutEl = document.createElement('div');
+    _popoutEl.style.cssText =
+      'position:fixed;z-index:9000;pointer-events:none;border-radius:8px;' +
+      'border:1px solid #4fc3f7;box-shadow:0 8px 24px rgba(0,0,0,0.65);overflow:hidden;background:#0d1528;';
+    _popoutEl.appendChild(_renderer.domElement);
 
     _scene = new THREE.Scene();
-    _camera = new THREE.PerspectiveCamera(45, 1, 1, 100000);
-    _scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-    const dl = new THREE.DirectionalLight(0xffffff, 0.8);
-    dl.position.set(2000, 3000, 4000);
+    _camera = new THREE.PerspectiveCamera(42, 1, 1, 100000);
+    _scene.add(new THREE.HemisphereLight(0xf2f7ff, 0x3b4252, 0.95));
+    const dl = new THREE.DirectionalLight(0xfff6e8, 0.95);
+    dl.position.set(2500, 3500, 5000);
     _scene.add(dl);
+    const fl = new THREE.DirectionalLight(0x9ec5ff, 0.35);
+    fl.position.set(-3000, -2500, 2000);
+    _scene.add(fl);
     _modelRoot = new THREE.Group();
     _scene.add(_modelRoot);
   }
@@ -45,7 +51,7 @@ function ensureRenderer(w, h) {
 }
 
 function loadMod(mod) {
-  _modelRoot.traverse(obj => { if (obj.isMesh && obj.geometry) obj.geometry.dispose(); });
+  _modelRoot.traverse(obj => { if ((obj.isMesh || obj.isLineSegments) && obj.geometry) obj.geometry.dispose(); });
   _modelRoot.clear();
   _modelRoot.add(buildWall3D(mod, 'north', 0, 0));
 
@@ -84,30 +90,23 @@ export function cardHover(card, mod) {
   if (_activeCard) cardLeave(_activeCard);
   _activeCard = card;
 
-  _activeImg = card.querySelector('img');
-  // Size + place the preview over the icon box only, not the whole card.
-  const w = _activeImg ? _activeImg.offsetWidth  : IMG_FALLBACK;
-  const h = _activeImg ? _activeImg.offsetHeight : IMG_FALLBACK;
-  ensureRenderer(w, h);
-
-  const el = _renderer.domElement;
-  el.style.left = (_activeImg ? _activeImg.offsetLeft : 4) + 'px';
-  el.style.top  = (_activeImg ? _activeImg.offsetTop  : 4) + 'px';
+  ensureRenderer(POPOUT_SIZE, POPOUT_SIZE);
+  const rect = card.getBoundingClientRect();
+  const left = Math.max(8, Math.min(window.innerWidth - POPOUT_SIZE - 8, rect.left));
+  const top  = Math.max(8, rect.top - POPOUT_SIZE - 8);
+  _popoutEl.style.left = `${left}px`;
+  _popoutEl.style.top  = `${top}px`;
 
   _azimuth = START_AZIM;
   loadMod(mod);
 
-  if (_activeImg) _activeImg.style.visibility = 'hidden';
-
-  card.appendChild(_renderer.domElement);
+  document.body.appendChild(_popoutEl);
   startLoop();
 }
 
 export function cardLeave(card) {
   if (_activeCard !== card) return;
   stopLoop();
-  if (_activeImg) { _activeImg.style.visibility = ''; _activeImg = null; }
-  const el = _renderer?.domElement;
-  if (el?.parentNode) el.remove();
+  if (_popoutEl?.parentNode) _popoutEl.remove();
   _activeCard = null;
 }

@@ -25,7 +25,7 @@ import { generateBuildSummary } from './render_summary.js';
 import { framingEditable } from './trades.js';
 import { reopenProjectOptions } from './options.js';
 import { footprintDimensions, findRoomAt, roomNameKey } from './spatial.js';
-import { FIXTURES, placedFixtureEntity, getFixtureBBox } from './fixtures.js';
+import { FIXTURES, placedFixtureEntity, getFixtureBBox, fixtureIconSVG } from './fixtures.js';
 import { serializeDoc } from './serialize.js';
 import { buildShareUrl } from './share.js';
 import { autoAssignCrew, computeHorizontalMirror } from './advisor.js';
@@ -166,7 +166,7 @@ function fixtureCard(fixture) {
   item.style.borderColor = fixture.color;
   item.title = `${fixture.label} — click to place, press R to rotate`;
   item.innerHTML =
-    `<div style="width:46px;height:46px;border-radius:4px;background:${fixture.color}22;border:1.5px dashed ${fixture.color};display:flex;align-items:center;justify-content:center;font-size:9px;color:${fixture.color};flex-shrink:0;font-weight:bold;">${fixture.short}</div>` +
+    fixtureIconSVG(fixture) +
     `<div class="iso-text">` +
       `<div class="iso-label">${fixture.label}</div>` +
       `<div class="iso-hint">${fixture.hint}</div>` +

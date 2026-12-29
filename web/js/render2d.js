@@ -264,6 +264,25 @@ export function draw2d() {
       else if (p.dir === 'east') ctx.fillRect(px + pw - d, py, d, ph);
     }
 
+    // Subtle framing stud-bay ticks when zoomed in on plain walls
+    if (!p.mod.aperture && view.zoom >= 0.2 && p.mod.stud_spacing_mm) {
+      const ocPx = mmToPx(p.mod.stud_spacing_mm);
+      const horiz = isHorizontal(p.dir);
+      ctx.strokeStyle = isInt ? 'rgba(187,134,252,0.32)' : 'rgba(222,176,104,0.38)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (horiz) {
+        for (let sx = px + ocPx; sx < px + pw - 2; sx += ocPx) {
+          ctx.moveTo(sx, py + 2); ctx.lineTo(sx, py + ph - 2);
+        }
+      } else {
+        for (let sy = py + ocPx; sy < py + ph - 2; sy += ocPx) {
+          ctx.moveTo(px + 2, sy); ctx.lineTo(px + pw - 2, sy);
+        }
+      }
+      ctx.stroke();
+    }
+
     // Aperture plan symbol (window / door)
     if (p.mod.aperture) drawAperturePlan(p, px, py, pw, ph);
 
