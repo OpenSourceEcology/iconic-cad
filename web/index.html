@@ -890,8 +890,8 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
     <div id="view3d-layer-controls" style="display:none; position:absolute; top:8px; right:8px; width:196px; background:rgba(15,25,40,0.92); padding:8px 10px; border-radius:6px; font-size:11px; color:#b0c4d8; z-index:10; user-select:none; border:1px solid #2a3a5c;">
       <div style="font-size:9px; text-transform:uppercase; letter-spacing:0.8px; color:#7fa3c9; margin-bottom:4px;">3D Style</div>
       <div class="v3d-seg" style="display:flex; gap:3px; margin-bottom:6px;">
-        <button type="button" id="v3d-mode-framing" class="v3d-seg-btn active" style="flex:1; padding:3px 4px; font-size:10px; border-radius:3px; border:1px solid #3a5a8a; background:#16213e; color:#cfe8ff; cursor:pointer; font-family:'Space Mono',monospace;">Framing</button>
-        <button type="button" id="v3d-mode-finished" class="v3d-seg-btn" style="flex:1; padding:3px 4px; font-size:10px; border-radius:3px; border:1px solid #3a5a8a; background:#16213e; color:#cfe8ff; cursor:pointer; font-family:'Space Mono',monospace;">Finished</button>
+        <button type="button" id="v3d-mode-framing" class="v3d-seg-btn" style="flex:1; padding:3px 4px; font-size:10px; border-radius:3px; border:1px solid #3a5a8a; background:#16213e; color:#cfe8ff; cursor:pointer; font-family:'Space Mono',monospace;">Framing</button>
+        <button type="button" id="v3d-mode-finished" class="v3d-seg-btn active" style="flex:1; padding:3px 4px; font-size:10px; border-radius:3px; border:1px solid #3a5a8a; background:#16213e; color:#cfe8ff; cursor:pointer; font-family:'Space Mono',monospace;">Finished</button>
       </div>
       <div class="v3d-seg" style="display:flex; gap:3px; margin-bottom:6px;">
         <button type="button" id="v3d-env-daylight" class="v3d-seg-btn active" style="flex:1; padding:3px 4px; font-size:10px; border-radius:3px; border:1px solid #3a5a8a; background:#16213e; color:#cfe8ff; cursor:pointer; font-family:'Space Mono',monospace;">☀ Daylight</button>
@@ -904,7 +904,7 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
         </div>
         <input type="range" id="v3d-sun-slider" min="6" max="18" step="0.25" value="10.5" style="width:100%; accent-color:#ffd54f; cursor:pointer;">
       </div>
-      <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-roof"> Roof <span style="color:#789; font-weight:normal;">(est.)</span></label>
+      <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-roof" checked> Roof <span style="color:#789; font-weight:normal;">(est.)</span></label>
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-floor" checked> L2 joists &amp; deck <span style="color:#789; font-weight:normal;">(est.)</span></label>
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-stair" checked> L2 stair zone</label>
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-fixtures" checked> Fixtures</label>
@@ -1073,12 +1073,12 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
     <div class="opt-field" id="opt-preset-wrap">
       <label for="opt-preset">Starting Layout</label>
       <select id="opt-preset">
-        <option value="blank">Blank Canvas (place walls yourself)</option>
+        <option value="ecohome" selected>24′ × 32′ 2-Bed Eco Home (full house + fixtures)</option>
+        <option value="seh4_2story">24′ × 28′ SEH4 2-Story (L1 + L2 + stairs &amp; fixtures)</option>
         <option value="cabin">16′ × 24′ Studio ADU (full floor plan + fixtures)</option>
         <option value="starter">24′ × 24′ Starter Shell (open interior)</option>
-        <option value="ecohome">24′ × 32′ 2-Bed Eco Home (full floor plan + fixtures)</option>
-        <option value="seh4_2story">24′ × 28′ SEH4 2-Story (L1 + L2 + stairs &amp; fixtures)</option>
         <option value="custom">Custom Rectangle (4′ increments)…</option>
+        <option value="blank">Blank Canvas (place walls yourself)</option>
       </select>
       <div id="opt-custom-dims" style="display:none; gap:8px; margin-top:6px; align-items:center;">
         <label style="font-size:11px; color:#9ab;">Width (ft) <input type="number" id="opt-width-ft" min="8" max="64" step="4" value="24" style="width:64px; margin-left:4px;"></label>

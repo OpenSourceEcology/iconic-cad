@@ -30,10 +30,31 @@ export const TRADES = ['framing', 'foundation', '3d'];
 
 const RAIL_ID = { framing: 'btn-tab-framing', foundation: 'btn-tab-foundation', '3d': 'btn-tab-3d' };
 const NEXT_HINT = {
-  framing:    'Finish a true silhouette for each story before continuing.',
+  framing:    'Close the exterior walls into a loop (no gaps) to continue.',
   foundation: 'Generate the foundation to continue.',
   '3d':       'Final step — view your whole build.',
 };
+
+function framingBlockerHint() {
+  const extL1 = doc.entities.filter(e => e.kind === 'wall' && (e.level || 'L1') === 'L1');
+  if (extL1.length === 0) {
+    return 'Place exterior walls from the library below to enclose a 4-wall outline.';
+  }
+  const r1 = regionForLevel('L1');
+  if (!r1.isEnclosed) {
+    return 'Level 1 has an open wall gap (look for amber highlights on open ends) — connect exterior walls into a closed loop.';
+  }
+  if (doc.project?.stories === 2) {
+    const extL2 = doc.entities.filter(e => e.kind === 'wall' && e.level === 'L2');
+    const r2 = regionForLevel('L2');
+    if (!r2.isEnclosed) {
+      return extL2.length === 0
+        ? 'Level 1 is closed! Switch to LEVEL 2 (top-right) to enclose Story 2, or switch to 1 Story in Project Settings.'
+        : 'Level 2 has an open wall gap (amber highlights) — close the Story 2 perimeter to continue.';
+    }
+  }
+  return 'Framing enclosed — click NEXT TRADE to generate your foundation!';
+}
 const EDIT_LABEL = { framing: 'EDIT', foundation: 'REGENERATE' };
 
 // ---- Derived done-conditions ---------------------------------------------
@@ -150,7 +171,9 @@ export function refreshTradeUI() {
   wrap.classList.toggle('terminal', terminal);
   hint.textContent = isManifestSystemActive() && ui.activeTrade === 'framing'
     ? `Foundation is disabled for ${manifestSystemNames().short}; continue directly to 3D preview.`
-    : NEXT_HINT[ui.activeTrade];
+    : ui.activeTrade === 'framing'
+      ? framingBlockerHint()
+      : NEXT_HINT[ui.activeTrade];
 
   if (terminal) {
     next.style.display = 'none';

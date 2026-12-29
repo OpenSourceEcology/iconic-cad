@@ -60,13 +60,13 @@ export function resolveClimate(zone) {
 // Transient form state — local to the modal, flushed to doc.project on GO.
 // ---------------------------------------------------------------------------
 const form = {
-  name: 'Untitled Eco Home',
+  name: 'My Eco Home',
   system: 'seh',
   stories: 1,
   zone: 5,
-  preset: 'blank',
-  widthFt: 24,
-  depthFt: 16,
+  preset: 'ecohome',
+  widthFt: 32,
+  depthFt: 24,
   withOpenings: true,
 };
 
@@ -230,13 +230,13 @@ function onGo() {
 export function resetProjectOptions() {
   _confirmed = false;
   _editMode = false;
-  form.name = 'Untitled Eco Home';
+  form.name = 'My Eco Home';
   form.system = 'seh';
   form.stories = 1;
   form.zone = 5;
-  form.preset = 'blank';
-  form.widthFt = 24;
-  form.depthFt = 16;
+  form.preset = 'ecohome';
+  form.widthFt = 32;
+  form.depthFt = 24;
   form.withOpenings = true;
   const nameInput = document.getElementById('opt-name');
   if (nameInput) nameInput.value = form.name;
@@ -330,6 +330,12 @@ export function initProjectOptions() {
     presetSel.value = form.preset;
     presetSel.addEventListener('change', () => {
       form.preset = presetSel.value;
+      const preset = SHELL_PRESETS.find(p => p.id === form.preset);
+      if (preset && (preset.stories === 1 || preset.stories === 2) && form.preset !== 'blank' && form.preset !== 'custom') {
+        form.stories = preset.stories;
+        renderStories();
+        validate();
+      }
       renderPresetUI();
     });
   }

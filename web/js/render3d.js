@@ -254,14 +254,14 @@ function mergeVerticalStrips(rects) {
 // Foundation & 3D preview layer visibility.
 let _showBeam     = true;
 let _showSkirt    = true;
-let _showRoof     = false;
+let _showRoof     = true;
 let _showFloor    = true;
 let _showStair    = true;
 let _showFixtures = true;
 
 // Daylight vs Blueprint environment + Framing vs Finished home mode
 let _envMode    = 'daylight'; // 'daylight' | 'blueprint'
-let _visualMode = 'framing';  // 'framing' | 'finished'
+let _visualMode = 'finished'; // 'framing' | 'finished'
 let _sunHour    = 10.5;       // 6.0 (6 AM) .. 18.0 (6 PM)
 
 // Scene lights & ground references for live sun/environment updates

@@ -48,9 +48,9 @@ export const FLAW_CHALLENGES = [
       const solar = solarEstimate(entities, region, project.northDeg || 0);
       const hasDoor = extL1.some(e => ['door', 'double_door', 'sliding'].includes(e.mod?.aperture?.type));
       return [
-        { id: 'close_shell', label: 'Close a 4-wall shell', done: !!region.isEnclosed },
-        { id: 'add_door', label: 'Add an exterior entry door', done: hasDoor },
-        { id: 'south_win', label: 'Add a south-facing window', done: (solar?.southWindows || 0) >= 1 },
+        { id: 'close_shell', label: 'Close a 4-wall shell', done: !!region.isEnclosed, hint: 'Place a 4′ exterior wall in the amber gap on the south run.' },
+        { id: 'add_door', label: 'Add an exterior entry door', done: hasDoor, hint: 'Pick a Door module from the Doors tab and click an exterior wall to swap it.' },
+        { id: 'south_win', label: 'Add a south-facing window', done: (solar?.southWindows || 0) >= 1, hint: 'Pick a Window module and swap it onto the bottom (south) wall.' },
       ];
     },
   },
@@ -82,10 +82,10 @@ export const FLAW_CHALLENGES = [
       const solar = solarEstimate(entities, region, project.northDeg || 0);
       const hasDoor = extL1.some(e => ['door', 'double_door', 'sliding'].includes(e.mod?.aperture?.type));
       return [
-        { id: 'shell_ok', label: 'Keep 4-wall shell enclosed', done: !!region.isEnclosed },
-        { id: 'entry_door', label: 'Swap a wall for an entry door', done: hasDoor },
-        { id: 'two_windows', label: 'Add at least 2 windows', done: (solar?.totalWindows || 0) >= 2 },
-        { id: 'south_solar', label: 'Place 1+ window facing South', done: (solar?.southWindows || 0) >= 1 },
+        { id: 'shell_ok', label: 'Keep 4-wall shell enclosed', done: !!region.isEnclosed, hint: 'Ensure all 4 exterior walls remain connected.' },
+        { id: 'entry_door', label: 'Swap a wall for an entry door', done: hasDoor, hint: 'Open the Doors tab, pick a Door, and click any exterior 4′ wall.' },
+        { id: 'two_windows', label: 'Add at least 2 windows', done: (solar?.totalWindows || 0) >= 2, hint: 'Open the Windows tab and swap 2 exterior walls for windows.' },
+        { id: 'south_solar', label: 'Place 1+ window facing South', done: (solar?.southWindows || 0) >= 1, hint: 'Place at least one window on the south wall for passive solar gain.' },
       ];
     },
   },
@@ -142,9 +142,9 @@ export const FLAW_CHALLENGES = [
       const hasErrors = checks.some(c => c.severity === 'error');
       const hasWarnings = checks.some(c => c.severity === 'warn');
       return [
-        { id: 'fix_oc', label: 'Standardize exterior stud spacing', done: !hasMixed && entities.length > 0 },
-        { id: 'fix_idoor', label: 'Add an interior door between rooms', done: !hasNoIntDoor && entities.length > 0 },
-        { id: 'zero_issues', label: 'Pass all Design Advisor checks', done: !hasErrors && !hasWarnings && entities.length > 0 },
+        { id: 'fix_oc', label: 'Standardize exterior stud spacing', done: !hasMixed && entities.length > 0, hint: 'Swap the 24″ OC north exterior panel back to 16″ OC.' },
+        { id: 'fix_idoor', label: 'Add an interior door between rooms', done: !hasNoIntDoor && entities.length > 0, hint: 'Open Interior tab, pick Int Door, and click a partition panel.' },
+        { id: 'zero_issues', label: 'Pass all Design Advisor checks', done: !hasErrors && !hasWarnings && entities.length > 0, hint: 'Check BOM/Design Advisor for any remaining warnings.' },
       ];
     },
   },
@@ -160,11 +160,13 @@ export function evaluateFreeMission(entities, project = {}) {
   const solar = solarEstimate(entities, region, project.northDeg || 0);
   const hasDoor = extL1.some(e => ['door', 'double_door', 'sliding'].includes(e.mod?.aperture?.type));
   const hasFoundation = entities.some(e => e.kind === 'foundation');
+  const hasFixtures = entities.some(e => e.kind === 'fixture');
   return [
-    { id: 'shell', label: 'Close a 4-wall shell', done: !!region.isEnclosed },
-    { id: 'door', label: 'Add an entry door', done: hasDoor },
-    { id: 'south_win', label: 'Add a south-facing window', done: (solar?.southWindows || 0) >= 1 },
-    { id: 'foundation', label: 'Generate the foundation', done: hasFoundation },
+    { id: 'shell', label: 'Close a 4-wall shell', done: !!region.isEnclosed, hint: 'Connect exterior walls into a closed perimeter.' },
+    { id: 'door', label: 'Include an entry door', done: hasDoor, hint: 'Swap any exterior 4′ wall for a Door from the Doors tab.' },
+    { id: 'south_win', label: 'Add south-facing passive solar window(s)', done: (solar?.southWindows || 0) >= 1, hint: 'Place at least 1 Window on the south wall for winter sun.' },
+    { id: 'interior', label: 'Furnish rooms with fixtures', done: hasFixtures, hint: 'Add kitchen, bath, or bed fixtures from the Fixtures tab.' },
+    { id: 'foundation', label: 'Generate foundation & preview 3D', done: hasFoundation, hint: 'Click NEXT TRADE → at the bottom to generate your foundation and enter 3D Preview.' },
   ];
 }
 
@@ -183,6 +185,7 @@ export function resolveVillageUrl(search = globalThis.location?.search || '', hr
 
 // ---- Live Mission HUD (DOM wiring) ----
 let _activeChallenge = null;
+let _hudCollapsed = false;
 
 export function setActiveChallenge(id) {
   _activeChallenge = findFlawChallenge(id);
@@ -199,24 +202,41 @@ export function renderMissionHud(entities, project, onPlaceInVillage) {
     ? _activeChallenge.evaluate(entities, project)
     : evaluateFreeMission(entities, project);
   const doneCount = items.filter(i => i.done).length;
+  const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
   const allDone = items.length > 0 && doneCount === items.length;
-  const title = _activeChallenge ? `CHALLENGE: ${_activeChallenge.title}` : 'LIVE DESIGN MISSION';
+  const nextTodo = items.find(i => !i.done);
+  const title = _activeChallenge ? `CHALLENGE: ${_activeChallenge.title}` : 'ECO-HOME MISSION';
 
   hud.innerHTML =
-    `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;">` +
-      `<strong style="font-size:10px;letter-spacing:0.8px;color:${allDone ? '#81c784' : '#ffd54f'};">${esc(title)}</strong>` +
-      `<span style="font-size:10px;color:#9fd8ff;">${doneCount}/${items.length}</span>` +
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:${_hudCollapsed ? '0' : '6px'};">` +
+      `<strong style="font-size:10px;letter-spacing:0.7px;color:${allDone ? '#81c784' : '#ffd54f'};">${esc(title)}</strong>` +
+      `<div style="display:flex;align-items:center;gap:6px;">` +
+        `<span style="font-size:10px;color:#9fd8ff;font-weight:bold;">${pct}%</span>` +
+        `<button type="button" id="mission-hud-toggle" style="background:none;border:none;color:#9ab;cursor:pointer;font-size:11px;padding:0 2px;">${_hudCollapsed ? '▾' : '▴'}</button>` +
+      `</div>` +
     `</div>` +
-    (_activeChallenge ? `<div style="font-size:10px;color:#9ab;margin-bottom:5px;line-height:1.35;">${esc(_activeChallenge.summary)}</div>` : '') +
-    `<ul style="list-style:none;margin:0;padding:0;font-size:11px;line-height:1.5;">` +
-      items.map(i =>
-        `<li style="color:${i.done ? '#a5d6a7' : '#cfd8dc'};">${i.done ? '✓' : '○'} ${esc(i.label)}</li>`
-      ).join('') +
-    `</ul>` +
-    (allDone
-      ? `<button type="button" id="mission-handoff-village" style="margin-top:7px;width:100%;padding:5px 8px;background:#2e7d32;border:1px solid #66bb6a;border-radius:4px;color:#fff;font-size:10px;font-weight:bold;cursor:pointer;font-family:'Space Mono',monospace;">✓ Complete! Place Home in Village ↗</button>`
-      : '');
+    (_hudCollapsed ? '' : (
+      `<div style="height:5px;background:#1c2d4a;border-radius:99px;overflow:hidden;margin-bottom:6px;">` +
+        `<div style="height:100%;width:${pct}%;background:${allDone ? '#66bb6a' : '#4fc3f7'};transition:width 0.25s ease;"></div>` +
+      `</div>` +
+      (_activeChallenge ? `<div style="font-size:10px;color:#9ab;margin-bottom:5px;line-height:1.35;">${esc(_activeChallenge.summary)}</div>` : '') +
+      `<ul style="list-style:none;margin:0;padding:0;font-size:11px;line-height:1.55;">` +
+        items.map(i =>
+          `<li style="color:${i.done ? '#a5d6a7' : '#e0eaf5'};">${i.done ? '✓' : '○'} ${esc(i.label)}</li>`
+        ).join('') +
+      `</ul>` +
+      (nextTodo?.hint
+        ? `<div style="margin-top:6px;padding:5px 7px;background:#11223d;border-left:2px solid #ffd54f;border-radius:3px;font-size:10px;line-height:1.4;color:#ffe69b;">💡 ${esc(nextTodo.hint)}</div>`
+        : '') +
+      (allDone
+        ? `<button type="button" id="mission-handoff-village" style="margin-top:7px;width:100%;padding:6px 8px;background:#2e7d32;border:1px solid #66bb6a;border-radius:4px;color:#fff;font-size:10px;font-weight:bold;cursor:pointer;font-family:'Space Mono',monospace;">✓ Mission Complete! Place in Village ↗</button>`
+        : '')
+    ));
   hud.style.display = (entities.length > 0 || _activeChallenge) ? 'block' : 'none';
+  document.getElementById('mission-hud-toggle')?.addEventListener('click', () => {
+    _hudCollapsed = !_hudCollapsed;
+    renderMissionHud(entities, project, onPlaceInVillage);
+  });
   if (allDone && onPlaceInVillage) {
     document.getElementById('mission-handoff-village')?.addEventListener('click', onPlaceInVillage);
   }
