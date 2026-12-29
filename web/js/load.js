@@ -6,6 +6,7 @@
 import { doc, ui, ensureLevel2, resetDoc } from './state.js';
 import { ALL_MODULES } from './constants.js';
 import { canonicalSystemId, findSystemModule, setActiveSystem, systemIds } from './systems.js';
+import { findFixture, placedFixtureEntity } from './fixtures.js';
 
 // Validate the whole file into a detached candidate, then reset stale session
 // state and apply it. The reset-before-apply order is the one and only place
@@ -91,6 +92,22 @@ export function applyLoadedData(input) {
         level: m.level || 'L1',
         params: m.params || {},
       } });
+      return;
+    }
+    if (m.kind === 'fixture') {
+      const fixture = findFixture(m.fixtureType);
+      if (!fixture) { errors.push(`${where}: Unknown fixture: ${m.fixtureType}`); return; }
+      for (const k of ['x_mm', 'y_mm']) {
+        if (typeof m[k] !== 'number' || !Number.isFinite(m[k])) errors.push(`${where}: ${k} is not a finite number`);
+      }
+      candidates.push({ prefix: 'fixture', entity: placedFixtureEntity({
+        fixture,
+        dir: m.direction || 'north',
+        x_mm: m.x_mm,
+        y_mm: m.y_mm,
+        level: m.level || 'L1',
+        id: m.id || null,
+      }) });
       return;
     }
     const entitySystem = canonicalSystemId(m.system || system);

@@ -8,6 +8,7 @@ import { resetDoc } from './state.js';
 import { markModelChanged } from './app.js';
 import { readDraft } from './autosave.js';
 import { applyLoadedData } from './load.js';
+import { readShareFromHash } from './share.js';
 
 // ---------------------------------------------------------------------------
 // HERO MEDIA CONFIG — optional full-bleed media layer behind the home view.
@@ -180,5 +181,17 @@ export function initHome() {
     if (confirm('Leave design? Unsaved changes may be lost.')) showHome();
   });
 
-  showHome();
+  // Check for a shared design link (#share=...) on boot; if valid, open it directly.
+  readShareFromHash().then(shared => {
+    if (!shared) { showHome(); return; }
+    try {
+      applyLoadedData(shared);
+      markModelChanged();
+      window.dispatchEvent(new Event('iconic:project'));
+      window.dispatchEvent(new Event('iconic:loaded'));
+    } catch (err) {
+      alert(`Could not open shared design link: ${err.message}`);
+      showHome();
+    }
+  }).catch(() => showHome());
 }

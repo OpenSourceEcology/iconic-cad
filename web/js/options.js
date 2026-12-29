@@ -16,7 +16,7 @@
 // =====================================================
 import { doc, ui, history, future, ensureLevel2 } from './state.js';
 import { setActiveSystem } from './systems.js';
-import { generateRectShell, SHELL_PRESETS } from './shells.js';
+import { generateStarterPlan, SHELL_PRESETS } from './shells.js';
 import { markModelChanged } from './app.js';
 
 // ---------------------------------------------------------------------------
@@ -179,26 +179,26 @@ function onGo() {
   setActiveSystem(form.system);
   if (form.stories === 2) ensureLevel2();
 
-  // Starter shell generation on fresh SEH designs when a preset was chosen.
+  // Starter plan generation on fresh SEH designs when a preset was chosen.
   const shouldGenerate = !wasEdit && form.system === 'seh' &&
     doc.entities.length === 0 && form.preset && form.preset !== 'blank';
   if (shouldGenerate) {
-    const presetObj = SHELL_PRESETS.find(p => p.id === form.preset);
-    const widthFt = form.preset === 'custom' ? form.widthFt : (presetObj?.widthFt || 24);
-    const depthFt = form.preset === 'custom' ? form.depthFt : (presetObj?.depthFt || 16);
-    const withOpenings = form.preset === 'custom' ? form.withOpenings : !!presetObj?.withOpenings;
-    const shell = generateRectShell({
-      widthFt,
-      depthFt,
-      withOpenings,
-      system: 'seh',
-      level: 'L1',
-      layer: 'structural',
+    const plan = generateStarterPlan(form.preset, {
+      widthFt: form.widthFt,
+      depthFt: form.depthFt,
+      withOpenings: form.withOpenings,
       startId: ui.nextId,
     });
-    if (shell.length) {
-      doc.entities.push(...shell);
-      ui.nextId += shell.length;
+    if (plan.stories === 2 && doc.project.stories !== 2) {
+      doc.project.stories = 2;
+      ensureLevel2();
+    }
+    if (plan.roomNames && Object.keys(plan.roomNames).length) {
+      doc.project.roomNames = { ...(doc.project.roomNames || {}), ...plan.roomNames };
+    }
+    if (plan.entities.length) {
+      doc.entities.push(...plan.entities);
+      ui.nextId += plan.entities.length;
     }
   }
 

@@ -9,14 +9,15 @@
 // same shape into the same aggregator. The aggregator below is therefore
 // generic: it sums by material_key and never references roles/nominals/studs.
 // =====================================================
-import { doc } from './state.js';
+import { doc, ui } from './state.js';
 import { enumerateMembers } from './members.js';
 import { IN_TO_MM } from './constants.js';
 import { computeRegion } from './region.js';
 import { getModuleBBox } from './geometry.js';
-import { inFrac } from './designs.js';
+import { inFrac, ownerInitials, ownerColor } from './designs.js';
 import { isManifestSystemActive, manifestSystemNames } from './systems.js';
 import { footprintDimensions, totalLivingSqFt, fmtFtIn } from './spatial.js';
+import { floorRoofEstimate } from './roof_floor.js';
 
 let pricingData = null;
 
@@ -244,12 +245,22 @@ export function computeTotalCost(entities, catalog) {
 export function updateBOM() {
   const el = document.getElementById('bom-content');
   if (!el) return;
+  const placed = doc.entities;
+  const wallEnts = placed.filter(e => e.kind === 'wall' || e.kind === 'iwall');
+  const fp = footprintDimensions(placed, 'L1');
+  const sqFt = totalLivingSqFt(placed, doc.project?.stories || 1);
+
   if (isManifestSystemActive()) {
-    el.innerHTML = `BOM pricing is disabled for ${manifestSystemNames().notice}.`;
+    el.innerHTML = `
+      <table style="width:100%; border-collapse:collapse; margin-bottom:6px;">
+        <tr><td>Modules</td><td style="text-align:right">${wallEnts.length}</td></tr>
+        ${fp ? `<tr><td>Footprint</td><td style="text-align:right">${fmtFtIn(fp.width_ft)} × ${fmtFtIn(fp.depth_ft)}</td></tr>` : ''}
+        ${sqFt > 0 ? `<tr><td>Living area</td><td style="text-align:right">${Math.round(sqFt)} sq ft</td></tr>` : ''}
+      </table>
+      <div style="color:#789;">BOM pricing is disabled for ${manifestSystemNames().notice}.</div>`;
     return;
   }
-  const placed = doc.entities;
-  if (!pricingData || placed.length === 0) {
+  if (!pricingData || wallEnts.length === 0) {
     el.innerHTML = 'Place modules to see estimate';
     return;
   }
@@ -265,11 +276,22 @@ export function updateBOM() {
   const totalNails = agg['nail_16d_sinker'] || 0;
   const totalScrews = agg['screw_3in'] || 0;
   const fe = foundationEstimate(placed);
-  const fp = footprintDimensions(placed, 'L1');
-  const sqFt = totalLivingSqFt(placed, doc.project?.stories || 1);
+  const l1Reg = computeRegion(placed.filter(e => (e.level || 'L1') === 'L1'));
+  const topReg = doc.project?.stories === 2 ? computeRegion(placed.filter(e => e.level === 'L2')) : l1Reg;
+  const frEst = floorRoofEstimate(l1Reg, topReg.isEnclosed ? topReg : l1Reg, doc.project?.stories || 1);
   const costPerSqFt = sqFt > 1 ? totalCost / sqFt : 0;
+  const modCount = wallEnts.length;
 
-  const modCount = placed.filter(e => e.kind !== 'foundation').length;
+  // Swarm-build claim breakdown
+  const claims = new Map();
+  for (const e of wallEnts) {
+    if (e.owner) claims.set(e.owner, (claims.get(e.owner) || 0) + 1);
+  }
+  const claimRows = [...claims.entries()].sort((a, b) => b[1] - a[1]).map(([owner, cnt]) => {
+    const active = ui.claimFilter === owner;
+    return `<tr><td colspan="2"><button type="button" class="bom-claim-chip" data-claim-owner="${owner.replace(/"/g, '&quot;')}" style="width:100%; display:flex; justify-content:space-between; align-items:center; padding:3px 6px; margin:2px 0; background:${active ? '#2a3a5c' : '#0f1830'}; border:1px solid ${active ? '#4fc3f7' : '#2a3a5c'}; border-radius:4px; color:#ddeeff; cursor:pointer; font-size:10px; font-family:inherit;"><span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${ownerColor(owner)};margin-right:6px;"></span>${ownerInitials(owner)} (${owner})</span><span>${cnt} panels</span></button></td></tr>`;
+  }).join('');
+
   el.innerHTML = `
     <table style="width:100%; border-collapse:collapse;">
       <tr><td>Modules</td><td style="text-align:right">${modCount}</td></tr>
@@ -288,10 +310,26 @@ export function updateBOM() {
       <tr><td colspan="2" style="border-top:1px solid #333; padding-top:4px; color:#667; font-weight:bold;">Foundation <span style="color:#557; font-weight:normal;">(est.)</span></td></tr>
       <tr><td>Concrete</td><td style="text-align:right">${fe.concrete_m3.toFixed(2)} m³</td></tr>
       <tr><td>EPS skirt</td><td style="text-align:right">${fe.eps_sf.toFixed(0)} sf</td></tr>` : ''}
+      ${frEst ? `
+      <tr><td colspan="2" style="border-top:1px solid #333; padding-top:4px; color:#667; font-weight:bold;">Floor &amp; Roof <span style="color:#557; font-weight:normal;">(est.)</span></td></tr>
+      ${frEst.joistCount ? `<tr><td>2x12 joists</td><td style="text-align:right">${frEst.joistCount}</td></tr><tr><td>Subfloor OSB</td><td style="text-align:right">${frEst.subfloorSheets} sht</td></tr>` : ''}
+      <tr><td>2x10 rafters</td><td style="text-align:right">${frEst.rafterCount}</td></tr>
+      <tr><td>Roof OSB</td><td style="text-align:right">${frEst.roofSheets} sht</td></tr>` : ''}
+      ${claimRows ? `
+      <tr><td colspan="2" style="border-top:1px solid #333; padding-top:4px; color:#667; font-weight:bold;">Builder Claims <span style="color:#557; font-weight:normal;">(click to filter)</span></td></tr>
+      ${claimRows}` : ''}
       <tr><td colspan="2" style="border-top:1px solid #333; padding-top:6px; color:#4fc3f7; font-weight:bold;">Est. cost</td></tr>
       <tr><td colspan="2" style="text-align:right; font-size:14px; color:#4fc3f7; font-weight:bold;">$${totalCost.toFixed(2)}</td></tr>
       ${costPerSqFt > 0 ? `<tr><td style="color:#789;">Est. $/sq ft</td><td style="text-align:right; color:#789;">$${costPerSqFt.toFixed(2)}/sf</td></tr>` : ''}
       ${unpriced.length ? `<tr><td colspan="2">Not in the total, no price yet: ${unpriced.join(', ')}</td></tr>` : ''}
     </table>
   `;
+  el.querySelectorAll('.bom-claim-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const owner = btn.dataset.claimOwner;
+      ui.claimFilter = ui.claimFilter === owner ? null : owner;
+      updateBOM();
+      window.dispatchEvent(new Event('iconic:redraw'));
+    });
+  });
 }

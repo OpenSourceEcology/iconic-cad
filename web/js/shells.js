@@ -4,17 +4,20 @@
 // shells in 4-foot panel increments (optionally pre-populated with a door and
 // windows so newcomers can immediately customize a real home).
 // =====================================================
-import { ALL_MODULES, WALL_DEPTH, IN_TO_MM } from './constants.js';
+import { ALL_MODULES, WALL_DEPTH, IWALL_DEPTH, IN_TO_MM } from './constants.js';
 import { placedWallEntity } from './placement.js';
+import { findFixture, placedFixtureEntity } from './fixtures.js';
+import { detectRooms, roomNameKey } from './spatial.js';
 
 const PANEL_4FT_MM = 4 * 12 * IN_TO_MM; // 1219.2mm
 
 export const SHELL_PRESETS = [
-  { id: 'blank',   label: 'Blank Canvas',        widthFt: 0,  depthFt: 0,  withOpenings: false },
-  { id: 'cabin',   label: '16′ × 24′ Cabin',     widthFt: 24, depthFt: 16, withOpenings: true  },
-  { id: 'starter', label: '24′ × 24′ Starter',   widthFt: 24, depthFt: 24, withOpenings: true  },
-  { id: 'ecohome', label: '24′ × 32′ Eco Home',  widthFt: 32, depthFt: 24, withOpenings: true  },
-  { id: 'custom',  label: 'Custom Rectangle…',   widthFt: 24, depthFt: 16, withOpenings: true  },
+  { id: 'blank',       label: 'Blank Canvas',                   widthFt: 0,  depthFt: 0,  withOpenings: false, furnished: false, stories: 1 },
+  { id: 'cabin',       label: '16′ × 24′ Studio ADU (Plan)',    widthFt: 24, depthFt: 16, withOpenings: true,  furnished: true,  stories: 1 },
+  { id: 'starter',     label: '24′ × 24′ Starter Shell',        widthFt: 24, depthFt: 24, withOpenings: true,  furnished: false, stories: 1 },
+  { id: 'ecohome',     label: '24′ × 32′ 2-Bed Eco Home (Plan)',widthFt: 32, depthFt: 24, withOpenings: true,  furnished: true,  stories: 1 },
+  { id: 'seh4_2story', label: '24′ × 28′ SEH4 2-Story (Plan)',  widthFt: 28, depthFt: 24, withOpenings: true,  furnished: true,  stories: 2 },
+  { id: 'custom',      label: 'Custom Rectangle…',              widthFt: 24, depthFt: 16, withOpenings: true,  furnished: false, stories: 1 },
 ];
 
 function lookupMod(id) {
@@ -97,4 +100,96 @@ export function generateRectShell({
   }
 
   return entities;
+}
+
+// Generate a complete livable starter plan: enclosed shell(s) + interior room
+// partitions + scale fixtures + pre-named rooms. Returns { entities, roomNames, stories }.
+export function generateStarterPlan(presetId, { widthFt = 24, depthFt = 16, withOpenings = true, startId = 0 } = {}) {
+  const preset = SHELL_PRESETS.find(p => p.id === presetId);
+  const wFt = presetId === 'custom' ? widthFt : (preset?.widthFt || 24);
+  const dFt = presetId === 'custom' ? depthFt : (preset?.depthFt || 16);
+  const openings = presetId === 'custom' ? withOpenings : !!preset?.withOpenings;
+  const stories = preset?.stories || 1;
+
+  const entities = generateRectShell({ widthFt: wFt, depthFt: dFt, withOpenings: openings, level: 'L1', startId });
+  let nextId = startId + entities.length;
+  const iWall = lookupMod('iwall_4x8_2x4_16oc');
+  const iDoor = lookupMod('idoor_4x8_2x4_38x83');
+  const W = PANEL_4FT_MM;
+  const D = WALL_DEPTH;
+
+  const addInt = (mod, dir, x_mm, y_mm, level = 'L1') => {
+    if (!mod) return;
+    entities.push(placedWallEntity({
+      mod, system: 'seh', dir, x_mm, y_mm, level, layer: 'structural', id: `iwall_${nextId++}`,
+    }));
+  };
+  const addFix = (fixId, x_mm, y_mm, dir = 'north', level = 'L1') => {
+    const fixture = findFixture(fixId);
+    if (!fixture) return;
+    entities.push(placedFixtureEntity({ fixture, dir, x_mm, y_mm, level, id: `fixture_${nextId++}` }));
+  };
+
+  if (preset?.furnished && iWall) {
+    if (presetId === 'cabin') {
+      // 24x16 Studio ADU: 8x8 bathroom corner in NW + kitchen/bed/sofa in main studio
+      addInt(iWall, 'east', 2 * W, D);
+      addInt(iDoor || iWall, 'east', 2 * W, D + W);
+      addInt(iWall, 'north', D, D + 2 * W);
+      addInt(iWall, 'north', D + W, D + 2 * W);
+      addFix('bath_tub', D + 120, D + 120, 'north');
+      addFix('toilet_vanity', D + 120, D + 1100, 'north');
+      addFix('kitchen_run', 2 * W + 300, D + 120, 'north');
+      addFix('queen_bed', 4 * W + 200, D + 2 * W + 100, 'north');
+      addFix('sofa', D + 200, D + 2 * W + 400, 'north');
+    } else if (presetId === 'ecohome') {
+      // 32x24 2-Bed Eco Home: central hallway divider splitting West bedrooms/bath from East living/kitchen
+      for (let r = 0; r < 6; r++) {
+        const mod = (r === 2 || r === 4) ? (iDoor || iWall) : iWall;
+        addInt(mod, 'east', 4 * W, D + r * W);
+      }
+      // Split West side into NW Bedroom 1 (16x12) and SW Bedroom 2 (16x12)
+      for (let c = 0; c < 3; c++) {
+        addInt(iWall, 'north', D + c * W, D + 3 * W);
+      }
+      addFix('queen_bed', D + 300, D + 300, 'north');
+      addFix('queen_bed', D + 300, D + 3 * W + 400, 'north');
+      addFix('kitchen_run', 4 * W + 300, D + 150, 'north');
+      addFix('utility_wall', 4 * W + 300, D + 2 * W, 'north');
+      addFix('dining_table', 5 * W + 400, D + 2 * W, 'north');
+      addFix('sofa', 5 * W + 300, D + 4 * W + 200, 'north');
+    } else if (presetId === 'seh4_2story') {
+      // 28x24 2-Story SEH4 Starter: L1 living/kitchen/utility/stairs + L2 full enclosed shell
+      const l2Shell = generateRectShell({ widthFt: wFt, depthFt: dFt, withOpenings: true, level: 'L2', startId: nextId });
+      entities.push(...l2Shell);
+      nextId += l2Shell.length;
+      addFix('stairs', D + 300, D + 400, 'north', 'L1');
+      addFix('utility_wall', 3 * W, D + 150, 'north', 'L1');
+      addFix('kitchen_run', 4 * W + 200, D + 150, 'north', 'L1');
+      addFix('dining_table', 4 * W + 400, D + 2 * W + 200, 'north', 'L1');
+      addFix('sofa', 2 * W + 200, D + 4 * W + 200, 'north', 'L1');
+      addFix('queen_bed', D + 400, D + 400, 'north', 'L2');
+      addFix('bath_tub', 5 * W, D + 200, 'north', 'L2');
+    }
+  }
+
+  // Auto-name detected rooms for furnished plans
+  const roomNames = {};
+  if (preset?.furnished) {
+    const l1Rooms = detectRooms(entities, 'L1').sort((a, b) => a.cx_mm - b.cx_mm || a.cy_mm - b.cy_mm);
+    const labels = presetId === 'cabin'
+      ? ['Bath', 'Living / Kitchen']
+      : presetId === 'ecohome'
+        ? ['Bedroom 1', 'Bedroom 2', 'Living / Kitchen']
+        : ['Great Room & Kitchen'];
+    l1Rooms.forEach((rm, idx) => {
+      if (labels[idx]) roomNames[roomNameKey('L1', rm)] = labels[idx];
+    });
+    if (stories === 2) {
+      const l2Rooms = detectRooms(entities, 'L2');
+      if (l2Rooms[0]) roomNames[roomNameKey('L2', l2Rooms[0])] = 'Upper Loft / Bedrooms';
+    }
+  }
+
+  return { entities, roomNames, stories };
 }

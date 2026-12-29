@@ -25,6 +25,9 @@ import { generateBuildSummary } from './render_summary.js';
 import { framingEditable } from './trades.js';
 import { reopenProjectOptions } from './options.js';
 import { footprintDimensions, findRoomAt, roomNameKey } from './spatial.js';
+import { FIXTURES, placedFixtureEntity, getFixtureBBox } from './fixtures.js';
+import { serializeDoc } from './serialize.js';
+import { buildShareUrl } from './share.js';
 import { activeSystem, isManifestSystemActive, manifestPaletteModules, manifestSystemNames } from './systems.js';
 import { showSystemDisabled } from './notices.js';
 import { saveCustomModuleFromDocument } from './custom_save.js';
@@ -88,6 +91,7 @@ const LIB_TABS = [
   { id: 'windows',  label: 'Windows' },
   { id: 'doors',    label: 'Doors' },
   { id: 'interior', label: 'Interior' },
+  { id: 'fixtures', label: 'Fixtures' },
   { id: 'assemblies', label: 'Assemblies' },
 ];
 
@@ -112,9 +116,9 @@ function buildLibTabs() {
     const b = document.createElement('button');
     b.className = 'lib-tab' + (ui.libCategory === t.id ? ' active' : '');
     b.textContent = t.label;
-    b.disabled = isManifestSystemActive() && !['walls', 'assemblies'].includes(t.id);
+    b.disabled = isManifestSystemActive() && !['walls', 'fixtures', 'assemblies'].includes(t.id);
     b.addEventListener('click', () => {
-      if (isManifestSystemActive() && !['walls', 'assemblies'].includes(t.id)) {
+      if (isManifestSystemActive() && !['walls', 'fixtures', 'assemblies'].includes(t.id)) {
         showSystemDisabled(t.id === 'interior' ? 'Interior wall placement' : 'Aperture placement');
         return;
       }
@@ -127,13 +131,59 @@ function buildLibTabs() {
   });
 }
 
+function pickFixture(fixture) {
+  if (!framingEditable()) return;
+  ui.dragState = {
+    fixture,
+    mod: {
+      id: `fixture_${fixture.id}`,
+      label: fixture.label,
+      width_mm: fixture.width_mm,
+      depth_mm: fixture.depth_mm,
+      height_mm: fixture.height_mm,
+      color: fixture.color,
+      fixture: true,
+    },
+    dir: 'north',
+  };
+  ui.snapTarget = null;
+  ui.swapTarget = null;
+  ui.runPreview = null;
+  ui.eraseMode = false;
+  ui.claimMode = false;
+  document.getElementById('btn-erase')?.classList.remove('active');
+  document.getElementById('btn-claim')?.classList.remove('active');
+  canvas.style.cursor = 'copy';
+  requestDraw();
+}
+
+function fixtureCard(fixture) {
+  const item = document.createElement('div');
+  item.className = 'iso-item';
+  item.style.borderStyle = 'dashed';
+  item.style.borderColor = fixture.color;
+  item.title = `${fixture.label} — click to place, press R to rotate`;
+  item.innerHTML =
+    `<div style="width:46px;height:46px;border-radius:4px;background:${fixture.color}22;border:1.5px dashed ${fixture.color};display:flex;align-items:center;justify-content:center;font-size:9px;color:${fixture.color};flex-shrink:0;font-weight:bold;">${fixture.short}</div>` +
+    `<div class="iso-text">` +
+      `<div class="iso-label">${fixture.label}</div>` +
+      `<div class="iso-hint">${fixture.hint}</div>` +
+    `</div>`;
+  item.addEventListener('click', () => pickFixture(fixture));
+  return item;
+}
+
 function buildSidebar() {
   const lib = document.getElementById('module-library');
   lib.innerHTML = '';
-  if (isManifestSystemActive() && !['walls', 'assemblies'].includes(ui.libCategory)) ui.libCategory = 'walls';
+  if (isManifestSystemActive() && !['walls', 'fixtures', 'assemblies'].includes(ui.libCategory)) ui.libCategory = 'walls';
   if (isManifestSystemActive() && ui.libCategory !== 'assemblies') ensureBuiltinLibrary(activeSystem());
   if (ui.libCategory === 'assemblies') {
     renderCustomLibrary(lib, { onPick: pickCustomAssembly, manifest: activeSystem() });
+    return;
+  }
+  if (ui.libCategory === 'fixtures') {
+    FIXTURES.forEach(f => lib.appendChild(fixtureCard(f)));
     return;
   }
   const mods = categoryMods(ui.libCategory);
@@ -752,6 +802,18 @@ function wireCanvas() {
     if (ui.dragState) {
       const mx = pxToMm(ui.mouseCanvasX - view.offsetX);
       const my = pxToMm(ui.mouseCanvasY - view.offsetY);
+      if (ui.dragState.fixture) {
+        // Fixtures snap cleanly to a 3" (76.2mm) planning grid for neat alignment.
+        const bb = getFixtureBBox(ui.dragState.fixture, ui.dragState.dir);
+        const grid = 76.2;
+        ui.swapTarget = null;
+        ui.snapTarget = {
+          x_mm: Math.round((mx - bb.w / 2) / grid) * grid,
+          y_mm: Math.round((my - bb.h / 2) / grid) * grid,
+        };
+        requestDraw();
+        return;
+      }
       if (!ui.dragState.assembly) {
         const swapIdx = findSwapCandidate(ui.mouseCanvasX, ui.mouseCanvasY, ui.dragState.mod);
         if (swapIdx >= 0) {
@@ -862,6 +924,30 @@ function wireCanvas() {
       return;
     }
     if (ui.dragState) {
+      if (ui.dragState.fixture) {
+        const rect = canvas.getBoundingClientRect();
+        const mx = pxToMm((e.clientX - rect.left) - view.offsetX);
+        const my = pxToMm((e.clientY - rect.top) - view.offsetY);
+        const bb = getFixtureBBox(ui.dragState.fixture, ui.dragState.dir);
+        const grid = 76.2;
+        const pos = ui.snapTarget || {
+          x_mm: Math.round((mx - bb.w / 2) / grid) * grid,
+          y_mm: Math.round((my - bb.h / 2) / grid) * grid,
+        };
+        const entity = placedFixtureEntity({
+          fixture: ui.dragState.fixture,
+          dir: ui.dragState.dir,
+          x_mm: pos.x_mm,
+          y_mm: pos.y_mm,
+          level: doc.activeLevel,
+          id: `fixture_${ui.nextId++}`,
+        });
+        doc.entities.push(entity);
+        history.push({ type: 'place', module: entity });
+        future.length = 0;
+        markModelChanged();
+        return;
+      }
       // In-place swap: re-evaluate candidate at click time (never trust stale hover index).
       if (!ui.dragState.assembly) {
         const rect = canvas.getBoundingClientRect();
@@ -1064,9 +1150,28 @@ export function initUI() {
   wireFloorSwitch();
   wireHotkeys();
 
-  // Save Work — one-click download of the current layout.
+  // Save Work & Share Link
   document.getElementById('btn-save-work').addEventListener('click', () => saveLayout());
   document.getElementById('btn-project-settings')?.addEventListener('click', () => reopenProjectOptions());
+  document.getElementById('btn-share-link')?.addEventListener('click', async () => {
+    if (doc.entities.length === 0) { alert('Place at least one module before sharing.'); return; }
+    try {
+      const url = await buildShareUrl(serializeDoc(doc, false));
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+        const toast = document.getElementById('trade-toast');
+        if (toast) {
+          toast.textContent = 'Shareable design link copied to clipboard!';
+          toast.classList.add('show');
+          setTimeout(() => toast.classList.remove('show'), 2600);
+        }
+      } else {
+        window.prompt('Copy this shareable link:', url);
+      }
+    } catch (err) {
+      alert(`Could not build share link: ${err.message}`);
+    }
+  });
 
   // Toolbar
   document.getElementById('btn-clear').addEventListener('click', clearAll);
@@ -1078,6 +1183,7 @@ export function initUI() {
   document.getElementById('btn-rotate').addEventListener('click', rotateCW);
   window.addEventListener('iconic:fit2d', () => requestAnimationFrame(fitView2D));
   window.addEventListener('iconic:loaded', () => requestAnimationFrame(fitView2D));
+  window.addEventListener('iconic:redraw', () => requestDraw());
 
   // Load input (hidden file picker)
   document.getElementById('load-input').addEventListener('change', loadLayout);

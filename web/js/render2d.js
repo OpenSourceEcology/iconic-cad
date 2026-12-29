@@ -193,18 +193,62 @@ export function draw2d() {
     }
   }
 
-  // Draw active-level modules
+  // Draw active-level modules (walls + interior fixtures)
   activeEnts.forEach((p) => {
+    if (p.kind === 'fixture') {
+      const bb = getModuleBBox(p.mod, p.dir);
+      const px = view.offsetX + mmToPx(p.x_mm);
+      const py = view.offsetY + mmToPx(p.y_mm);
+      const pw = mmToPx(bb.w), ph = mmToPx(bb.h);
+      const col = p.mod.color || '#ffb300';
+      ctx.save();
+      ctx.fillStyle = col + '26';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([5, 3]);
+      ctx.fillRect(px, py, pw, ph);
+      ctx.strokeRect(px, py, pw, ph);
+      ctx.setLineDash([]);
+      // Draw stair treads for stairs fixture
+      if (p.fixtureType === 'stairs') {
+        ctx.strokeStyle = col + '88';
+        ctx.lineWidth = 1;
+        const steps = 10;
+        const vertical = ph >= pw;
+        for (let s = 1; s < steps; s++) {
+          ctx.beginPath();
+          if (vertical) {
+            ctx.moveTo(px, py + ph * (s / steps));
+            ctx.lineTo(px + pw, py + ph * (s / steps));
+          } else {
+            ctx.moveTo(px + pw * (s / steps), py);
+            ctx.lineTo(px + pw * (s / steps), py + ph);
+          }
+          ctx.stroke();
+        }
+      }
+      ctx.fillStyle = col;
+      ctx.font = 'bold 10px "Space Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.mod.short || p.mod.label, px + pw / 2, py + ph / 2);
+      ctx.restore();
+      return;
+    }
+
     const r = entityPlanRect(p);
     const px = view.offsetX + mmToPx(r.x0);
     const py = view.offsetY + mmToPx(r.y0);
     const pw = mmToPx(r.w_mm);
     const ph = mmToPx(r.h_mm);
 
+    const dimmed = !!(ui.claimFilter && p.owner !== ui.claimFilter);
     const isInt = p.mod.interior;
+    ctx.save();
+    if (dimmed) ctx.globalAlpha = 0.28;
     ctx.fillStyle = isInt ? '#3a2a4c' : '#2a3a5c';
     ctx.strokeStyle = isInt ? '#bb86fc' : '#4fc3f7';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = (ui.claimFilter && p.owner === ui.claimFilter) ? 2.5 : 1.5;
     ctx.fillRect(px, py, pw, ph);
     if (isInt) ctx.setLineDash([4, 3]);
     ctx.strokeRect(px, py, pw, ph);
@@ -292,6 +336,7 @@ export function draw2d() {
       ctx.fillText(ownerInitials(p.owner), cx, cy + 0.5);
       ctx.restore();
     }
+    ctx.restore();
   });
 
   // Exterior overall footprint dimension lines (top width & left depth).

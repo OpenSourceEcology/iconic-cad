@@ -12,10 +12,12 @@ import * as THREE from 'three';
 import { doc, ui } from './state.js';
 import { IN_TO_MM, STUD_DEPTH, OSB_THICK } from './constants.js';
 import { enumerateMembers, memberDepths } from './members.js';
-import { panelHeightMM } from './designs.js';
+import { panelHeightMM, designIdFor, inFrac, esc } from './designs.js';
 import { regionForLevel } from './region.js';
 import { foundationSolids } from './foundation_geom.js';
 import { isManifestSystem } from './systems.js';
+import { getFixtureBBox } from './fixtures.js';
+import { generateFloorJoists, generateRoofFraming } from './roof_floor.js';
 
 // One revolution every ~35 s at 60 fps.
 const DEFAULT_SPEED = 2 * Math.PI / (35 * 60);
@@ -67,6 +69,16 @@ const matStairZone = new THREE.MeshBasicMaterial({
 const matRoof = new THREE.MeshLambertMaterial({
   color: 0x607d8b, transparent: true, opacity: 0.35, depthWrite: false,
 });
+const matJoist = new THREE.MeshLambertMaterial({ color: 0xc9963b });
+const matRafter = new THREE.MeshLambertMaterial({ color: 0xb88635 });
+const _fixtureMats = new Map();
+function fixtureMaterial(hex) {
+  const k = hex || '#ffb300';
+  if (!_fixtureMats.has(k)) {
+    _fixtureMats.set(k, new THREE.MeshLambertMaterial({ color: k, transparent: true, opacity: 0.45, depthWrite: false }));
+  }
+  return _fixtureMats.get(k);
+}
 
 // Merge vertically-adjacent strips with identical (x_mm, w_mm) into maximal
 // non-overlapping rectangles (collapses a rectangular shell from ~68 strips to 1).
@@ -86,11 +98,22 @@ function mergeVerticalStrips(rects) {
 }
 
 // Foundation & 3D preview layer visibility.
-let _showBeam  = true;
-let _showSkirt = true;
-let _showRoof  = false;
-let _showFloor = true;
-let _showStair = true;
+let _showBeam     = true;
+let _showSkirt    = true;
+let _showRoof     = false;
+let _showFloor    = true;
+let _showStair    = true;
+let _showFixtures = true;
+
+// First-person walkthrough camera state
+let _walkthrough = false;
+const _walkPos = new THREE.Vector3(0, 0, 1650);
+let _walkYaw = 0;
+let _walkPitch = 0;
+const _walkKeys = new Set();
+const _raycaster = new THREE.Raycaster();
+const _pointerNdc = new THREE.Vector2();
+let _dragMoved = false;
 
 export function setFoundationLayerVisible(layer, on) {
   if (layer === 'beam')  _showBeam  = on;
@@ -99,10 +122,67 @@ export function setFoundationLayerVisible(layer, on) {
 }
 
 export function setPreviewLayerVisible(layer, on) {
-  if (layer === 'roof')  _showRoof  = on;
-  if (layer === 'floor') _showFloor = on;
-  if (layer === 'stair') _showStair = on;
+  if (layer === 'roof')     _showRoof     = on;
+  if (layer === 'floor')    _showFloor    = on;
+  if (layer === 'stair')    _showStair    = on;
+  if (layer === 'fixtures') _showFixtures = on;
   rebuildModel3D();
+}
+
+export function setWalkthrough(on) {
+  _walkthrough = !!on;
+  const btn = document.getElementById('v3d-walkthrough');
+  if (btn) {
+    btn.textContent = _walkthrough ? 'Exit Walkthrough' : 'Walkthrough (WASD)';
+    btn.style.background = _walkthrough ? '#2e7d32' : '#16213e';
+    btn.style.color = _walkthrough ? '#fff' : '#ffd54f';
+  }
+  if (_walkthrough) {
+    _walkPos.set(_target.x, _target.y, 1650);
+    _walkYaw = 0;
+    _walkPitch = 0;
+  } else {
+    _walkKeys.clear();
+  }
+}
+
+export function toggleWalkthrough() {
+  setWalkthrough(!_walkthrough);
+  return _walkthrough;
+}
+
+export function hideInspectCard() {
+  const card = document.getElementById('v3d-inspect-card');
+  if (card) card.style.display = 'none';
+}
+
+function showInspectCard(entity) {
+  const card = document.getElementById('v3d-inspect-card');
+  if (!card || !entity) return;
+  const mod = entity.mod;
+  const designId = !isManifestSystem(mod.system) ? designIdFor(mod) : mod.id;
+  const wIn = Math.round(mod.width_mm / IN_TO_MM);
+  const hIn = Math.round((mod.height_mm || 96 * IN_TO_MM) / IN_TO_MM);
+  let cutRows = '';
+  if (!isManifestSystem(mod.system)) {
+    const counts = new Map();
+    for (const m of enumerateMembers(mod)) {
+      if (m.role === 'sheathing') continue;
+      const len = inFrac(Math.max(m.w_mm, m.h_mm, m.length_mm || 0) / IN_TO_MM);
+      const key = `${m.nominal} ${m.role.replace(/_/g, ' ')} @ ${len}″`;
+      counts.set(key, (counts.get(key) || 0) + (m.plies || 1));
+    }
+    cutRows = [...counts.entries()].slice(0, 6).map(([k, v]) => `<div>${v}× ${esc(k)}</div>`).join('');
+  }
+  card.innerHTML =
+    `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">` +
+      `<strong style="color:#4fc3f7;">${esc(designId)} · ${esc(mod.label)}</strong>` +
+      `<button type="button" id="v3d-inspect-close" style="background:none;border:none;color:#9ab;cursor:pointer;font-size:13px;">✕</button>` +
+    `</div>` +
+    `<div style="color:#9ab;margin-bottom:6px;">${wIn}″ × ${hIn}″ · ${esc(entity.level || 'L1')} · ${esc(entity.dir)}${entity.owner ? ` · Owner: <strong style="color:#ffd54f;">${esc(entity.owner)}</strong>` : ''}</div>` +
+    (cutRows ? `<div style="border-top:1px solid #2a3a5c;padding-top:4px;font-size:10px;line-height:1.45;color:#cfe8ff;">${cutRows}</div>` : '');
+  card.style.display = 'block';
+  document.getElementById('v3d-inspect-close')?.addEventListener('click', hideInspectCard);
 }
 
 // Render mode: 'solid' (default — framing + foundation solid, the 3D PREVIEW
@@ -117,6 +197,23 @@ export function setRenderMode(mode) {
 }
 
 function updateCamera() {
+  if (_walkthrough) {
+    const speed = 110;
+    const fx = Math.cos(_walkYaw), fy = Math.sin(_walkYaw);
+    const rx = Math.sin(_walkYaw), ry = -Math.cos(_walkYaw);
+    if (_walkKeys.has('w') || _walkKeys.has('arrowup'))    { _walkPos.x += fx * speed; _walkPos.y += fy * speed; }
+    if (_walkKeys.has('s') || _walkKeys.has('arrowdown'))  { _walkPos.x -= fx * speed; _walkPos.y -= fy * speed; }
+    if (_walkKeys.has('d') || _walkKeys.has('arrowright')) { _walkPos.x += rx * speed; _walkPos.y += ry * speed; }
+    if (_walkKeys.has('a') || _walkKeys.has('arrowleft'))  { _walkPos.x -= rx * speed; _walkPos.y -= ry * speed; }
+    camera.position.copy(_walkPos);
+    camera.up.set(0, 0, 1);
+    camera.lookAt(
+      _walkPos.x + Math.cos(_walkPitch) * fx * 1000,
+      _walkPos.y + Math.cos(_walkPitch) * fy * 1000,
+      _walkPos.z + Math.sin(_walkPitch) * 1000,
+    );
+    return;
+  }
   const sp = Math.sin(_polar), cp = Math.cos(_polar);
   const sa = Math.sin(_azimuth), ca = Math.cos(_azimuth);
   camera.position.set(
@@ -183,6 +280,7 @@ export function init3d() {
     e.preventDefault();
     _dragStartX       = e.clientX;
     _dragStartY       = e.clientY;
+    _dragMoved        = false;
     _speedAtDragStart = _azimuthSpeed;
     _polarAtDragStart = _polar;
   });
@@ -190,12 +288,50 @@ export function init3d() {
     if (_dragStartX === null) return;
     const dx = e.clientX - _dragStartX;
     const dy = e.clientY - _dragStartY;
+    if (Math.hypot(dx, dy) > 4) _dragMoved = true;
+    if (_walkthrough) {
+      _walkYaw -= (e.movementX || 0) * 0.004;
+      _walkPitch = Math.max(-0.8, Math.min(0.8, _walkPitch - (e.movementY || 0) * 0.004));
+      return;
+    }
     _azimuthSpeed = _speedAtDragStart + dx * 0.00015;
     _polar = Math.max(0.05, Math.min(Math.PI - 0.05,
       _polarAtDragStart + dy * 0.004));
   });
-  el.addEventListener('mouseup',    () => { _dragStartX = null; _dragStartY = null; });
+  el.addEventListener('mouseup', e => {
+    const wasClick = _dragStartX !== null && !_dragMoved;
+    _dragStartX = null; _dragStartY = null;
+    if (wasClick && ui.activeTrade === '3d') {
+      const rect = el.getBoundingClientRect();
+      _pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      _pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      _raycaster.setFromCamera(_pointerNdc, camera);
+      const hits = _raycaster.intersectObjects(modelRoot.children, true);
+      for (const h of hits) {
+        let cur = h.object;
+        while (cur && !cur.userData?.entityId) cur = cur.parent;
+        if (cur?.userData?.entityId) {
+          const ent = doc.entities.find(x => x.id === cur.userData.entityId);
+          if (ent && (ent.kind === 'wall' || ent.kind === 'iwall')) {
+            showInspectCard(ent);
+            return;
+          }
+        }
+      }
+      hideInspectCard();
+    }
+  });
   el.addEventListener('mouseleave', () => { _dragStartX = null; _dragStartY = null; });
+
+  window.addEventListener('keydown', e => {
+    if (!_walkthrough || ui.activeTrade !== '3d') return;
+    const k = e.key.toLowerCase();
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+      _walkKeys.add(k);
+    }
+  });
+  window.addEventListener('keyup', e => { _walkKeys.delete(e.key.toLowerCase()); });
+  window.addEventListener('blur', () => { _walkKeys.clear(); });
 
   el.addEventListener('wheel', e => {
     e.preventDefault();
@@ -346,19 +482,40 @@ export function rebuildModel3D() {
   const zForLevel = id => (id === 'L2' ? l2BaseZ : 0);
   // Every level at its real Z: L1 walls at z=0, L2 walls flush on the L1 top (§6).
   for (const p of placed) {
-    modelRoot.add(buildWall3D(p.mod, p.dir, p.x_mm - minX, p.y_mm - minY, zForLevel(p.level)));
+    const grp = buildWall3D(p.mod, p.dir, p.x_mm - minX, p.y_mm - minY, zForLevel(p.level));
+    grp.userData.entityId = p.id;
+    modelRoot.add(grp);
   }
 
-  // L2 floor standin: a flat, transparent plane over the L1 build region at the
-  // L2 base Z (the L1 wall top) — the placeholder the user will later replace
-  // with real joists.
-  // ▸ FUTURE FLOORING SLOT: the flooring tab attaches real geometry + BOM here
-  //   (joists, rim, subfloor). Emit ONLY the transparent plane now — no solids,
-  //   no joists, no BOM. (§6 / §0)
+  // Non-structural interior fixture scale blocks (toggleable in 3D Preview)
+  if (_showFixtures && _renderMode !== 'foundation-review') {
+    for (const f of doc.entities) {
+      if (f.kind !== 'fixture') continue;
+      const bb = getFixtureBBox(f.mod, f.dir);
+      const h = f.mod.height_mm || 900;
+      const zBase = zForLevel(f.level || 'L1');
+      addBoxTo(
+        modelRoot,
+        bb.w, bb.h, h,
+        (f.x_mm + bb.w / 2) - minX,
+        -((f.y_mm + bb.h / 2) - minY),
+        zBase + h / 2,
+        fixtureMaterial(f.mod.color),
+      );
+    }
+  }
+
+  // L2 floor standin + parametric 2x12 floor joists (with stair cutout) in 3D Preview.
   const l2 = doc.levels.find(l => l.id === 'L2');
   if (l2 && _showFloor) {
     const region = regionForLevel('L1');
     if (region.isEnclosed) {
+      if (ui.activeTrade === '3d') {
+        const { joists } = generateFloorJoists(region, doc.entities, l2BaseZ);
+        for (const j of joists) {
+          addBoxTo(modelRoot, j.dx, j.dy, j.dz, j.cx - minX, -(j.cy - minY), j.cz, matJoist);
+        }
+      }
       for (const r of mergeVerticalStrips(region.rects)) {
         const plane = new THREE.Mesh(new THREE.PlaneGeometry(r.w_mm, r.h_mm), matFloorStandin);
         plane.position.set(
@@ -368,9 +525,10 @@ export function rebuildModel3D() {
         );
         modelRoot.add(plane);
       }
-      // Conceptual L2 stair-opening zone (4' x 10' translucent amber placeholder).
-      if (_showStair) {
-        const b = region.bounds;
+      // Conceptual L2 stair-opening zone (skipped when an explicit Stairs fixture exists).
+      const hasExplicitStairs = doc.entities.some(e => e.kind === 'fixture' && e.fixtureType === 'stairs');
+      if (_showStair && !hasExplicitStairs && region.bbox_mm) {
+        const b = region.bbox_mm;
         const stairW = 4 * 12 * IN_TO_MM;
         const stairL = 10 * 12 * IN_TO_MM;
         const availW = b.maxX - b.minX;
@@ -386,8 +544,7 @@ export function rebuildModel3D() {
     }
   }
 
-  // Conceptual roof envelope (toggleable in 3D Preview only — not engineered trusses).
-  // Merges row strips into minimal non-overlapping boxes so translucent faces never stack.
+  // Parametric conceptual roof framing (2x10 rafters @ 24" OC + sheathing cap).
   if (_showRoof && ui.activeTrade === '3d' && _renderMode !== 'foundation-review') {
     const l2Walls = placed.filter(p => p.level === 'L2');
     const topLevel = l2Walls.length ? 'L2' : 'L1';
@@ -397,18 +554,13 @@ export function rebuildModel3D() {
       const topH = Math.max(...topWalls.map(p => isManifestSystem(p.mod.system)
         ? (p.mod.height_mm || 96 * IN_TO_MM)
         : panelHeightMM(enumerateMembers(p.mod))));
-      const roofZ = zForLevel(topLevel) + topH + 150;
-      const merged = mergeVerticalStrips(topRegion.rects);
-      const overhang = merged.length === 1 ? 609.6 : 0; // 12" eave per side on single-box shells
-      for (const r of merged) {
-        addBoxTo(
-          modelRoot,
-          r.w_mm + overhang, r.h_mm + overhang, 240,
-          r.x_mm - minX + r.w_mm / 2,
-          -(r.y_mm - minY + r.h_mm / 2),
-          roofZ,
-          matRoof,
-        );
+      const topZ = zForLevel(topLevel) + topH;
+      const { rafters, deck } = generateRoofFraming(topRegion, topZ);
+      for (const rf of rafters) {
+        addBoxTo(modelRoot, rf.dx, rf.dy, rf.dz, rf.cx - minX, -(rf.cy - minY), rf.cz, matRafter);
+      }
+      if (deck) {
+        addBoxTo(modelRoot, deck.dx, deck.dy, deck.dz, deck.cx - minX, -(deck.cy - minY), deck.cz, matRoof);
       }
     }
   }

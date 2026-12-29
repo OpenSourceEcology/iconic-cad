@@ -17,6 +17,13 @@ export function serializeDoc(doc, includeMeta) {
     entities: doc.entities.map(p => p.kind === 'foundation'
       // Foundation is a derived entity: it carries params, not a module ref.
       ? { id: p.id, kind: p.kind, layer: p.layer, level: p.level, params: p.params }
+      : p.kind === 'fixture'
+      // Non-structural interior fixture/furniture scale ghost.
+      ? {
+          id: p.id, kind: 'fixture', fixtureType: p.fixtureType,
+          direction: p.dir, x_mm: Math.round(p.x_mm * 100) / 100, y_mm: Math.round(p.y_mm * 100) / 100,
+          level: p.level, layer: p.layer || 'interiors',
+        }
       : {
       id: p.id,
       kind: p.kind,

@@ -98,6 +98,7 @@ export function resetDoc() {
   ui.runPreview = null;
   ui.eraseMode = false;
   ui.claimMode = false;
+  ui.claimFilter = null;
   ui.activeTrade = 'framing';
   ui.reachedTrade = 0;
   ui.foundationSilhouette = null;
@@ -119,6 +120,7 @@ export const ui = {
   eraseMode: false,
   claimMode: false,    // click walls to assign builder initials (entity.owner)
   claimOwner: '',      // active builder initials/name for Claim mode
+  claimFilter: null,   // optional builder name to highlight on the 2D plan
   spaceDown: false,    // Space+drag panning on trackpads/mice
   mouseCanvasX: 0,
   mouseCanvasY: 0,

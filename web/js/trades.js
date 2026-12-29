@@ -18,7 +18,7 @@
 import { doc, ui } from './state.js';
 import { regionForLevel } from './region.js';
 import { switchTab } from './ui.js';
-import { setRenderMode, resize3d, setFoundationLayerVisible, setPreviewLayerVisible, fitCamera } from './render3d.js';
+import { setRenderMode, resize3d, setFoundationLayerVisible, setPreviewLayerVisible, setWalkthrough, toggleWalkthrough, hideInspectCard, fitCamera } from './render3d.js';
 import { openFoundationModal } from './foundation.js';
 import { markModelChanged } from './app.js';
 import { shellEnclosed } from './export_gate.js';
@@ -96,6 +96,10 @@ function applyLayout(trade) {
   // Show/hide the beam+skirt layer toggles in the 3D viewport.
   const layerCtrl = document.getElementById('fnd-layer-controls');
   if (layerCtrl) layerCtrl.style.display = inFoundation ? '' : 'none';
+  if (trade !== '3d') {
+    setWalkthrough(false);
+    hideInspectCard();
+  }
   const v3dCtrl = document.getElementById('view3d-layer-controls');
   if (v3dCtrl) {
     v3dCtrl.style.display = trade === '3d' ? '' : 'none';
@@ -256,7 +260,11 @@ export function initTrades() {
   document.getElementById('v3d-show-stair')?.addEventListener('change', e => {
     setPreviewLayerVisible('stair', e.target.checked);
   });
-  document.getElementById('v3d-fit')?.addEventListener('click', () => fitCamera());
+  document.getElementById('v3d-show-fixtures')?.addEventListener('change', e => {
+    setPreviewLayerVisible('fixtures', e.target.checked);
+  });
+  document.getElementById('v3d-walkthrough')?.addEventListener('click', () => toggleWalkthrough());
+  document.getElementById('v3d-fit')?.addEventListener('click', () => { setWalkthrough(false); fitCamera(); });
 
   // GO in the foundation popup wrote the entity → enter review + re-gate.
   window.addEventListener('iconic:foundation', () => {

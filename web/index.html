@@ -813,6 +813,7 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
     <button id="btn-save-work">SAVE WORK</button>
   </div>
   <button id="btn-project-settings" style="padding:6px 8px; background:#16213e; color:#9fd8ff; border:1px solid #3a5a8a; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold; letter-spacing:0.6px; font-family:'Space Mono','Courier New',monospace;">PROJECT SETTINGS</button>
+  <button id="btn-share-link" style="padding:6px 8px; background:#16213e; color:#a5d6a7; border:1px solid #3a6a4a; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold; letter-spacing:0.6px; font-family:'Space Mono','Courier New',monospace;">SHARE LINK</button>
   <div class="sidebar-title">TRADES</div>
   <!-- Trade switcher — vertical, top→bottom, arrow points to next trade.
        Order is fixed: FRAMING → FOUNDATION → 3D PREVIEW. Per-trade state
@@ -863,12 +864,16 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
       <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="fnd-show-skirt" checked> Skirt</label>
     </div>
     <!-- Conceptual roof & layer controls shown in 3D PREVIEW trade. -->
-    <div id="view3d-layer-controls" style="display:none; position:absolute; top:8px; right:8px; background:rgba(15,25,40,0.86); padding:6px 10px; border-radius:4px; font-size:11px; color:#b0c4d8; z-index:10; user-select:none; border:1px solid #2a3a5c;">
-      <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-roof"> Roof <span style="color:#789; font-weight:normal;">(conceptual)</span></label>
-      <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-floor" checked> Floor plane</label>
-      <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-stair" checked> L2 stair zone <span style="color:#789; font-weight:normal;">(conceptual)</span></label>
+    <div id="view3d-layer-controls" style="display:none; position:absolute; top:8px; right:8px; background:rgba(15,25,40,0.88); padding:6px 10px; border-radius:4px; font-size:11px; color:#b0c4d8; z-index:10; user-select:none; border:1px solid #2a3a5c;">
+      <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-roof"> Roof framing <span style="color:#789; font-weight:normal;">(est.)</span></label>
+      <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-floor" checked> L2 joists &amp; deck <span style="color:#789; font-weight:normal;">(est.)</span></label>
+      <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-stair" checked> L2 stair zone</label>
+      <label style="display:block; margin:2px 0; cursor:pointer;"><input type="checkbox" id="v3d-show-fixtures" checked> Fixtures</label>
+      <button type="button" id="v3d-walkthrough" style="margin-top:5px; width:100%; padding:4px 6px; background:#16213e; color:#ffd54f; border:1px solid #6a5a2a; border-radius:3px; cursor:pointer; font-size:10px; font-family:'Space Mono',monospace; font-weight:bold;">Walkthrough (WASD)</button>
       <button type="button" id="v3d-fit" style="margin-top:4px; width:100%; padding:3px 6px; background:#16213e; color:#9fd8ff; border:1px solid #3a5a8a; border-radius:3px; cursor:pointer; font-size:10px; font-family:'Space Mono',monospace;">Reset Camera</button>
     </div>
+    <!-- Click-to-inspect wall card in 3D Preview -->
+    <div id="v3d-inspect-card" style="display:none; position:absolute; left:10px; bottom:10px; max-width:300px; background:rgba(12,20,36,0.94); border:1px solid #4fc3f7; border-radius:6px; padding:10px 12px; color:#ddeeff; font-size:11px; z-index:12; font-family:'Space Mono',monospace;"></div>
   </div>
 
   <!-- NEXT TRADE gate — large green bottom-center overlay on the build grid.
@@ -1030,9 +1035,10 @@ body { font-family: 'Space Mono', 'Courier New', monospace; display: flex; heigh
       <label for="opt-preset">Starting Layout</label>
       <select id="opt-preset">
         <option value="blank">Blank Canvas (place walls yourself)</option>
-        <option value="cabin">16′ × 24′ Cabin (enclosed shell + door &amp; windows)</option>
-        <option value="starter">24′ × 24′ Starter Home (enclosed shell + door &amp; windows)</option>
-        <option value="ecohome">24′ × 32′ Eco Home (enclosed shell + door &amp; windows)</option>
+        <option value="cabin">16′ × 24′ Studio ADU (full floor plan + fixtures)</option>
+        <option value="starter">24′ × 24′ Starter Shell (open interior)</option>
+        <option value="ecohome">24′ × 32′ 2-Bed Eco Home (full floor plan + fixtures)</option>
+        <option value="seh4_2story">24′ × 28′ SEH4 2-Story (L1 + L2 + stairs &amp; fixtures)</option>
         <option value="custom">Custom Rectangle (4′ increments)…</option>
       </select>
       <div id="opt-custom-dims" style="display:none; gap:8px; margin-top:6px; align-items:center;">

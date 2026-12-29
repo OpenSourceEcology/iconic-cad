@@ -158,7 +158,7 @@ export function buildIfc(state, { timestamp = DEFAULT_TIMESTAMP } = {}) {
   add('IFCRELAGGREGATES', id('rel:site') + ',$,$,$,' + site + ',(' + building + ')');
 
   // One storey per level that holds anything (L1 always: it carries the foundation).
-  const used = new Set(['L1', ...entities.filter(e => e.kind !== 'foundation').map(levelOf)]);
+  const used = new Set(['L1', ...entities.filter(e => e.kind !== 'foundation' && e.kind !== 'fixture').map(levelOf)]);
   const known = (state.levels || []).map(l => l.id);
   const levelIds = [...known.filter(l => used.has(l)), ...[...used].filter(l => !known.includes(l)).sort()];
   const storeys = {};
@@ -197,7 +197,7 @@ export function buildIfc(state, { timestamp = DEFAULT_TIMESTAMP } = {}) {
   const nextKey = base => { counts[base] = (counts[base] || 0) + 1; return counts[base] === 1 ? base : base + '#' + counts[base]; };
 
   for (const e of entities) {
-    if (e.kind === 'foundation') continue;
+    if (e.kind === 'foundation' || e.kind === 'fixture') continue;
     const st = storeys[levelOf(e)];
     const key = nextKey('element:' + (e.id ?? ''));
     const hasBox = e.mod && Number.isFinite(e.x_mm) && Number.isFinite(e.y_mm);
