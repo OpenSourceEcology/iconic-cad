@@ -269,9 +269,10 @@ export function updateBOM() {
   const sqFt = totalLivingSqFt(placed, doc.project?.stories || 1);
   const costPerSqFt = sqFt > 1 ? totalCost / sqFt : 0;
 
+  const modCount = placed.filter(e => e.kind !== 'foundation').length;
   el.innerHTML = `
     <table style="width:100%; border-collapse:collapse;">
-      <tr><td>Modules</td><td style="text-align:right">${placed.length}</td></tr>
+      <tr><td>Modules</td><td style="text-align:right">${modCount}</td></tr>
       ${fp ? `<tr><td>Footprint</td><td style="text-align:right">${fmtFtIn(fp.width_ft)} × ${fmtFtIn(fp.depth_ft)}</td></tr>` : ''}
       ${sqFt > 0 ? `<tr><td>Living area</td><td style="text-align:right">${Math.round(sqFt)} sq ft</td></tr>` : ''}
       <tr><td colspan="2" style="border-top:1px solid #333; padding-top:4px; color:#667; font-weight:bold;">Lumber</td></tr>

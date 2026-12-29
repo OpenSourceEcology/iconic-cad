@@ -14,7 +14,7 @@
 // enumerator, the library, 3D, or any trade. The climate bundle is latent —
 // stored for later features to read. See the seam comment below.
 // =====================================================
-import { doc, ui, ensureLevel2 } from './state.js';
+import { doc, ui, history, future, ensureLevel2 } from './state.js';
 import { setActiveSystem } from './systems.js';
 import { generateRectShell, SHELL_PRESETS } from './shells.js';
 import { markModelChanged } from './app.js';
@@ -114,24 +114,63 @@ function closeEditModal() {
   document.getElementById('options-modal')?.classList.remove('open');
 }
 
+function purgeLevel2History(stack) {
+  for (let i = stack.length - 1; i >= 0; i--) {
+    const a = stack[i];
+    if (a.module && a.module.level === 'L2') { stack.splice(i, 1); continue; }
+    if (a.entity && a.entity.level === 'L2') { stack.splice(i, 1); continue; }
+    if (a.type === 'roomName' && String(a.key || '').startsWith('L2:')) { stack.splice(i, 1); continue; }
+    if (Array.isArray(a.modules)) {
+      a.modules = a.modules.filter(m => m.level !== 'L2');
+      if (a.modules.length === 0) stack.splice(i, 1);
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // GO — flush form → doc.project, close, latch shut.
 // ---------------------------------------------------------------------------
 function onGo() {
   if (!validate()) return;
 
-  // Guard 2→1 story demotion when Level 2 walls exist.
-  if (_editMode && doc.project.stories === 2 && form.stories === 1 &&
-      doc.entities.some(e => e.level === 'L2')) {
-    if (!confirm('Switching to single story will remove all Level 2 walls. Continue?')) return;
-    for (let i = doc.entities.length - 1; i >= 0; i--) {
-      if (doc.entities[i].level === 'L2') doc.entities.splice(i, 1);
+  const wasEdit = _editMode;
+  const prevStories = doc.project?.stories || 1;
+  const prevZone = doc.project?.climate?.iecc_zone || 5;
+  let keepTrade = false;
+
+  if (wasEdit) {
+    // 2 → 1 story demotion: always return to L1 and drop L2 level + L2 history
+    // even if L2 currently has 0 walls, so user is never stranded on hidden L2.
+    if (prevStories === 2 && form.stories === 1) {
+      const hasL2 = doc.entities.some(e => e.level === 'L2');
+      if (hasL2 && !confirm('Switching to single story will remove all Level 2 walls. Continue?')) return;
+      for (let i = doc.entities.length - 1; i >= 0; i--) {
+        if (doc.entities[i].level === 'L2') doc.entities.splice(i, 1);
+      }
+      purgeLevel2History(history);
+      purgeLevel2History(future);
+      doc.levels = doc.levels.filter(l => l.id !== 'L2');
+      doc.activeLevel = 'L1';
     }
-    doc.levels = doc.levels.filter(l => l.id !== 'L2');
-    doc.activeLevel = 'L1';
+    // 1 → 2 story promotion: unlock framing so L2 can be framed before downstream trades.
+    if (prevStories === 1 && form.stories === 2 && ui.reachedTrade > 0) {
+      ui.reachedTrade = 0;
+    }
+    // Climate zone change while a foundation exists: invalidate stale frost skirt.
+    if (prevZone !== form.zone && doc.entities.some(e => e.kind === 'foundation')) {
+      if (!confirm('Changing climate zone invalidates the current foundation frost depth. Clear foundation so it regenerates?')) return;
+      for (let i = doc.entities.length - 1; i >= 0; i--) {
+        if (doc.entities[i].kind === 'foundation') doc.entities.splice(i, 1);
+      }
+      ui.foundationSilhouette = null;
+      ui.reachedTrade = Math.min(ui.reachedTrade, 1);
+    }
+    // Rename-only edit: stay on the user's current trade (don't yank back to Framing).
+    keepTrade = (prevStories === form.stories && prevZone === form.zone);
   }
 
   doc.project = {
+    ...(doc.project && doc.project.roomNames ? { roomNames: doc.project.roomNames } : {}),
     name: (form.name || '').trim() || 'Untitled Eco Home',
     system: form.system,
     stories: form.stories,
@@ -141,7 +180,7 @@ function onGo() {
   if (form.stories === 2) ensureLevel2();
 
   // Starter shell generation on fresh SEH designs when a preset was chosen.
-  const shouldGenerate = !_editMode && form.system === 'seh' &&
+  const shouldGenerate = !wasEdit && form.system === 'seh' &&
     doc.entities.length === 0 && form.preset && form.preset !== 'blank';
   if (shouldGenerate) {
     const presetObj = SHELL_PRESETS.find(p => p.id === form.preset);
@@ -172,8 +211,8 @@ function onGo() {
   } else if (doc.entities.length > 0) {
     markModelChanged();
   }
-  // Tell the UI the project intent is set (the floor switcher shows for 2-story).
-  window.dispatchEvent(new Event('iconic:project'));
+  // Tell the UI the project intent is set (floor switcher, trades).
+  window.dispatchEvent(new CustomEvent('iconic:project', { detail: { keepTrade } }));
 }
 
 // ---------------------------------------------------------------------------
@@ -204,6 +243,12 @@ export function resetProjectOptions() {
   }
   const presetSel = document.getElementById('opt-preset');
   if (presetSel) presetSel.value = form.preset;
+  const widthIn = document.getElementById('opt-width-ft');
+  if (widthIn) widthIn.value = String(form.widthFt);
+  const depthIn = document.getElementById('opt-depth-ft');
+  if (depthIn) depthIn.value = String(form.depthFt);
+  const openingsCb = document.getElementById('opt-with-openings');
+  if (openingsCb) openingsCb.checked = form.withOpenings;
   renderPresetUI();
 }
 

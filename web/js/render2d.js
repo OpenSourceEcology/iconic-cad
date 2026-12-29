@@ -11,7 +11,7 @@ import { IN_TO_MM, APERTURE_GAP } from './constants.js';
 import { regionForLevel } from './region.js';
 import { moduleGridMM } from './systems.js';
 import { entityPlanRect } from './plan_rects.js';
-import { footprintDimensions, openEndpoints, detectRooms, roomNameKey, fmtFtIn } from './spatial.js';
+import { footprintDimensions, openEndpointsForLevel, roomsForLevel, roomNameKey, fmtFtIn } from './spatial.js';
 import { ownerInitials, ownerColor } from './designs.js';
 
 const canvas = document.getElementById('design-canvas');
@@ -330,9 +330,9 @@ export function draw2d() {
     ctx.restore();
   }
 
-  // Room dimension + custom name labels when enclosed.
+  // Room dimension + custom name labels when enclosed (cached per model change).
   if (activeRegion.isEnclosed) {
-    const rooms = detectRooms(placed, doc.activeLevel);
+    const rooms = roomsForLevel(placed, doc.activeLevel);
     const roomNames = (doc.project && doc.project.roomNames) || {};
     ctx.save();
     ctx.textAlign = 'center';
@@ -356,7 +356,7 @@ export function draw2d() {
     ctx.restore();
   } else if (activeEnts.some(e => e.kind === 'wall')) {
     // Highlight unconnected exterior wall ends in amber so users see where the shell is open.
-    const gaps = openEndpoints(placed, doc.activeLevel);
+    const gaps = openEndpointsForLevel(placed, doc.activeLevel);
     ctx.save();
     for (const g of gaps) {
       const gx = view.offsetX + mmToPx(g.x);
@@ -473,11 +473,12 @@ export function draw2d() {
       ? `Snap: (${ui.snapTarget.x_mm.toFixed(0)}, ${ui.snapTarget.y_mm.toFixed(0)}) mm · R rotate · Esc cancel`
       : `Placing ${ui.dragState.mod.label} (${ui.dragState.dir}) · R rotate · Space+drag pan`;
   } else {
+    const modCount = placed.filter(e => e.kind !== 'foundation').length;
     const fpLabel = fp ? ` · ${fmtFtIn(fp.width_ft)} × ${fmtFtIn(fp.depth_ft)}` : '';
     const openMsg = (!activeRegion.isEnclosed && activeEnts.some(e => e.kind === 'wall'))
       ? ' · open ends highlighted in amber'
       : '';
-    status.textContent = `${placed.length} modules placed${fpLabel}${openMsg} · Space+drag to pan`;
+    status.textContent = `${modCount} modules placed${fpLabel}${openMsg} · Space+drag to pan`;
   }
 
   // Show/hide rotate button

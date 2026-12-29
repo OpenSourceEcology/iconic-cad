@@ -150,7 +150,9 @@ export function initHome() {
     // now-empty plan and re-prompt setup.
     resetDoc();
     resetProjectOptions();
-    markModelChanged();
+    // Skip autosave on empty reset so clicking DESIGN ECO HOME does not wipe a
+    // previous draft before the user actually confirms GO and places walls.
+    markModelChanged({ skipAutosave: true });
     window.dispatchEvent(new Event('iconic:project')); // refresh floor switcher
     showDesign();
     openProjectOptions();

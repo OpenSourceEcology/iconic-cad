@@ -50,7 +50,7 @@ export function readDraft() {
       savedAt: parsed.savedAt || null,
       data: parsed.data,
       name: parsed.data.project?.name || 'Untitled Eco Home',
-      count: parsed.data.entities.length,
+      count: parsed.data.entities.filter(e => e.kind !== 'foundation').length,
     };
   } catch {
     return null;

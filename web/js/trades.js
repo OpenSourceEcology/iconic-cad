@@ -97,7 +97,14 @@ function applyLayout(trade) {
   const layerCtrl = document.getElementById('fnd-layer-controls');
   if (layerCtrl) layerCtrl.style.display = inFoundation ? '' : 'none';
   const v3dCtrl = document.getElementById('view3d-layer-controls');
-  if (v3dCtrl) v3dCtrl.style.display = trade === '3d' ? '' : 'none';
+  if (v3dCtrl) {
+    v3dCtrl.style.display = trade === '3d' ? '' : 'none';
+    const twoStory = doc.project?.stories === 2;
+    const floorLbl = document.getElementById('v3d-show-floor')?.closest('label');
+    const stairLbl = document.getElementById('v3d-show-stair')?.closest('label');
+    if (floorLbl) floorLbl.style.display = twoStory ? 'block' : 'none';
+    if (stairLbl) stairLbl.style.display = twoStory ? 'block' : 'none';
+  }
 
   // Dim + disable framing controls when viewing a locked framing trade.
   const locked = trade === 'framing' && ui.reachedTrade > 0;
@@ -258,26 +265,25 @@ export function initTrades() {
     refreshTradeUI();
   });
 
-  // Model changed (place/erase/load) → check if L1 exterior footprint diverged
-  // from the generated foundation, then re-evaluate trade gates.
-  window.addEventListener('iconic:model', () => {
-    if (foundationDone() && ui.foundationSilhouette != null &&
-        silhouetteKey(doc.entities) !== ui.foundationSilhouette) {
-      clearFoundation();
-      ui.foundationSilhouette = null;
-      showTradeToast('Level-1 footprint changed — foundation cleared for regeneration.');
-    }
-    refreshTradeUI();
+  // Foundation was auto-cleared by app.js before rebuild when L1 footprint changed.
+  window.addEventListener('iconic:foundation-cleared', () => {
+    showTradeToast('Level-1 footprint changed — foundation cleared for regeneration.');
   });
 
-  // New design / Options GO → start fresh at the framing frontier.
-  window.addEventListener('iconic:project', () => setActiveTrade('framing'));
+  // Model changed (place/erase/load) → re-evaluate trade gates.
+  window.addEventListener('iconic:model', refreshTradeUI);
 
-  // Successful load → set the frontier to match what's already built, then land
-  // on framing (locked for review if anything downstream exists).
+  // New design / Options GO → start fresh at framing unless this was a rename-only settings edit.
+  window.addEventListener('iconic:project', (e) => {
+    if (e?.detail?.keepTrade) { refreshTradeUI(); return; }
+    setActiveTrade('framing');
+  });
+
+  // Successful load / resume → only lock framing if BOTH framing is enclosed AND
+  // a foundation has already been generated; otherwise keep framing editable.
   window.addEventListener('iconic:loaded', () => {
     ui.foundationSilhouette = foundationDone() ? silhouetteKey(doc.entities) : null;
-    ui.reachedTrade = foundationDone() ? 2 : (framingDone() ? 1 : 0);
+    ui.reachedTrade = (framingDone() && foundationDone()) ? 2 : 0;
     setActiveTrade('framing');
   });
 

@@ -11,6 +11,26 @@ import { IN_TO_MM } from './constants.js';
 const FT_TO_MM = 12 * IN_TO_MM;
 const MM2_TO_SQFT = 1 / (FT_TO_MM * FT_TO_MM);
 
+// Per-level caches invalidated on model changes so draw2d() on mousemove never
+// re-runs flood-fills or endpoint scans.
+let _roomsCache = new Map();
+let _openCache = new Map();
+
+export function invalidateSpatial() {
+  _roomsCache.clear();
+  _openCache.clear();
+}
+
+export function roomsForLevel(entities, level = 'L1') {
+  if (!_roomsCache.has(level)) _roomsCache.set(level, detectRooms(entities, level));
+  return _roomsCache.get(level);
+}
+
+export function openEndpointsForLevel(entities, level = 'L1') {
+  if (!_openCache.has(level)) _openCache.set(level, openEndpoints(entities, level));
+  return _openCache.get(level);
+}
+
 // Overall exterior wall bounding box for a given level.
 export function footprintDimensions(entities, level = 'L1') {
   const walls = entities.filter(e => e.kind === 'wall' && (e.level || 'L1') === level);
@@ -47,14 +67,15 @@ export function enclosedStats(region) {
   };
 }
 
-// Total enclosed living area across all levels in the document.
+// Total enclosed net living area across all levels (matches 2D room labels).
 export function totalLivingSqFt(entities, stories = 1) {
-  const l1 = enclosedStats(computeRegion(entities.filter(e => (e.level || 'L1') === 'L1')));
-  let sqFt = l1.sqFt;
-  if (stories === 2) {
-    const l2 = enclosedStats(computeRegion(entities.filter(e => e.level === 'L2')));
-    sqFt += l2.sqFt;
-  }
+  const sumRooms = (lvl) => {
+    const rms = detectRooms(entities, lvl);
+    if (rms.length) return rms.reduce((s, r) => s + r.sqFt, 0);
+    return enclosedStats(computeRegion(entities.filter(e => (e.level || 'L1') === lvl))).sqFt;
+  };
+  let sqFt = sumRooms('L1');
+  if (stories === 2) sqFt += sumRooms('L2');
   return sqFt;
 }
 
@@ -118,15 +139,21 @@ export function detectRooms(entities, level = 'L1', cell_mm = REGION_CELL_MM) {
   const grid = new Uint8Array(cols * rows); // 0=empty, 1=wall, 2=outside
   const at = (cx, cy) => cy * cols + cx;
 
+  // Rasterize walls by cell center so exact-grid clear spans never lose a 3" cell.
   for (const e of levelEnts) {
     const bb = getModuleBBox(e.mod, e.dir);
-    const cx0 = Math.floor((e.x_mm - originX) / cell_mm);
-    const cx1 = Math.floor((e.x_mm + bb.w - originX) / cell_mm);
-    const cy0 = Math.floor((e.y_mm - originY) / cell_mm);
-    const cy1 = Math.floor((e.y_mm + bb.h - originY) / cell_mm);
+    const x0 = e.x_mm, x1 = e.x_mm + bb.w;
+    const y0 = e.y_mm, y1 = e.y_mm + bb.h;
+    const cx0 = Math.max(0, Math.floor((x0 - originX) / cell_mm));
+    const cx1 = Math.min(cols - 1, Math.floor((x1 - originX) / cell_mm));
+    const cy0 = Math.max(0, Math.floor((y0 - originY) / cell_mm));
+    const cy1 = Math.min(rows - 1, Math.floor((y1 - originY) / cell_mm));
     for (let cy = cy0; cy <= cy1; cy++) {
+      const wy = originY + (cy + 0.5) * cell_mm;
+      if (wy < y0 || wy > y1) continue;
       for (let cx = cx0; cx <= cx1; cx++) {
-        if (cx >= 0 && cx < cols && cy >= 0 && cy < rows) grid[at(cx, cy)] = 1;
+        const wx = originX + (cx + 0.5) * cell_mm;
+        if (wx >= x0 && wx <= x1) grid[at(cx, cy)] = 1;
       }
     }
   }

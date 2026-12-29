@@ -315,11 +315,13 @@ function setPlaceDir(dir) {
 // =====================================================
 function clearAll() {
   if (!framingEditable()) return; // framing locked after advancing
-  if (doc.entities.length === 0) return;
-  if (!confirm(`Clear all ${doc.entities.length} modules from this layout? (You can Undo afterward.)`)) return;
-  const removed = doc.entities.slice();
-  doc.entities.length = 0;
-  history.push({ type: 'clearAll', modules: removed });
+  const walls = doc.entities.filter(e => e.kind !== 'foundation');
+  if (walls.length === 0) return;
+  if (!confirm(`Clear all ${walls.length} modules from this layout? (You can Undo afterward.)`)) return;
+  for (let i = doc.entities.length - 1; i >= 0; i--) {
+    if (doc.entities[i].kind !== 'foundation') doc.entities.splice(i, 1);
+  }
+  history.push({ type: 'clearAll', modules: walls });
   future.length = 0;
   ui.dragState = null;
   ui.snapTarget = null;
@@ -360,9 +362,20 @@ export function clearLevel2() {
   for (let i = doc.entities.length - 1; i >= 0; i--) {
     if (doc.entities[i].level === 'L2') doc.entities.splice(i, 1);
   }
-  const isL2 = a => a.module && a.module.level === 'L2';
-  for (let i = history.length - 1; i >= 0; i--) if (isL2(history[i])) history.splice(i, 1);
-  for (let i = future.length - 1; i >= 0; i--) if (isL2(future[i])) future.splice(i, 1);
+  const purge = (stack) => {
+    for (let i = stack.length - 1; i >= 0; i--) {
+      const a = stack[i];
+      if (a.module && a.module.level === 'L2') { stack.splice(i, 1); continue; }
+      if (a.entity && a.entity.level === 'L2') { stack.splice(i, 1); continue; }
+      if (a.type === 'roomName' && String(a.key || '').startsWith('L2:')) { stack.splice(i, 1); continue; }
+      if (Array.isArray(a.modules)) {
+        a.modules = a.modules.filter(m => m.level !== 'L2');
+        if (a.modules.length === 0) stack.splice(i, 1);
+      }
+    }
+  };
+  purge(history);
+  purge(future);
 }
 
 function undoLast() {
@@ -395,6 +408,10 @@ function undoLast() {
     doc.entities.push(...action.modules);
   } else if (action.type === 'swap') {
     action.entity.mod = action.prevMod;
+    if (action.prevAssembly !== undefined) {
+      if (!action.entity.props) action.entity.props = {};
+      action.entity.props.assembly = action.prevAssembly;
+    }
   } else if (action.type === 'claim') {
     action.entity.owner = action.prevOwner;
   } else if (action.type === 'roomName') {
@@ -418,9 +435,15 @@ function redoLast() {
     const idx = doc.entities.indexOf(action.module);
     if (idx >= 0) doc.entities.splice(idx, 1);
   } else if (action.type === 'clearAll') {
-    doc.entities.length = 0;
+    for (const m of action.modules) {
+      const idx = doc.entities.indexOf(m);
+      if (idx >= 0) doc.entities.splice(idx, 1);
+    }
   } else if (action.type === 'swap') {
     action.entity.mod = action.nextMod;
+    if (action.entity.props && action.entity.props.assembly) {
+      delete action.entity.props.assembly;
+    }
   } else if (action.type === 'claim') {
     action.entity.owner = action.nextOwner;
   } else if (action.type === 'roomName') {
@@ -667,8 +690,8 @@ function wireCanvas() {
     }
   });
 
-  // Helper: find an existing same-level, same-width, same-class wall under the
-  // cursor for 1-click in-place module swapping (e.g. plain wall -> window/door).
+  // Helper: find an existing same-level, same-width, same-depth, same-class wall
+  // under the cursor for 1-click in-place module swapping (e.g. plain wall -> window/door).
   function findSwapCandidate(px_x, px_y, dragMod) {
     if (!dragMod) return -1;
     const idx = findModuleAt(px_x, px_y);
@@ -677,26 +700,31 @@ function wireCanvas() {
     if (!target || !target.mod) return -1;
     if (!!target.mod.interior !== !!dragMod.interior) return -1;
     if (Math.abs(target.mod.width_mm - dragMod.width_mm) > 2) return -1;
+    if (Math.abs(target.mod.depth_mm - dragMod.depth_mm) > 1) return -1;
     if (target.mod.id === dragMod.id) return -1;
+    // Do not swap an exterior wall into an aperture if an interior wall is bolted to it.
+    if (dragMod.aperture && !dragMod.interior) {
+      const hasHostedInterior = doc.entities.some(
+        e => e.kind === 'iwall' && e.level === target.level &&
+          Array.isArray(e.connections) && e.connections.some(c => c.target_id === target.id)
+      );
+      if (hasHostedInterior) return -1;
+    }
+    // Interior doors require a host T-junction connection (cannot float).
+    if (dragMod.interior && dragMod.aperture) {
+      if (!Array.isArray(target.connections) || target.connections.length === 0) return -1;
+    }
     return idx;
   }
 
-  // Helper: auto-orient on snap when the current direction has no snap near cursor.
+  // Helper: auto-orient on snap ONLY for interior partitions (which have no
+  // inside/outside OSB face), avoiding inside-out exterior wall flips.
   function findSnapAutoOrient(mx, my, mod, currentDir) {
     const direct = findSnap(mx, my, mod, currentDir);
-    if (direct) return { snap: direct, dir: currentDir };
-    if (doc.entities.length === 0) return { snap: null, dir: currentDir };
-    const dirs = mod.interior ? ['north', 'east'] : DIRECTIONS;
-    let best = null, bestDir = currentDir, bestD = Infinity;
-    for (const d of dirs) {
-      if (d === currentDir) continue;
-      const cand = findSnap(mx, my, mod, d);
-      if (!cand) continue;
-      const bb = getModuleBBox(mod, d);
-      const dist = Math.hypot(cand.x_mm + bb.w / 2 - mx, cand.y_mm + bb.h / 2 - my);
-      if (dist < bestD) { bestD = dist; best = cand; bestDir = d; }
-    }
-    return { snap: best, dir: bestDir };
+    if (direct || !mod.interior || doc.entities.length === 0) return { snap: direct, dir: currentDir };
+    const altDir = isHorizontal(currentDir) ? 'east' : 'north';
+    const alt = findSnap(mx, my, mod, altDir);
+    return alt ? { snap: alt, dir: altDir } : { snap: null, dir: currentDir };
   }
 
   canvas.addEventListener('mousemove', (e) => {
@@ -740,8 +768,6 @@ function wireCanvas() {
       ui.snapTarget = res.snap;
       if (res.snap && res.dir !== ui.dragState.dir) {
         ui.dragState.dir = res.dir;
-        ui.placeDir = res.dir;
-        refreshDirSelector();
       }
       requestDraw();
     }
@@ -836,19 +862,25 @@ function wireCanvas() {
       return;
     }
     if (ui.dragState) {
-      // In-place swap: replace an existing same-width wall's module directly.
-      if (!ui.dragState.assembly && ui.swapTarget != null && doc.entities[ui.swapTarget]) {
-        const target = doc.entities[ui.swapTarget];
-        const prevMod = target.mod;
-        const nextMod = ui.dragState.mod;
-        if (prevMod.id !== nextMod.id) {
-          target.mod = nextMod;
-          history.push({ type: 'swap', entity: target, prevMod, nextMod });
-          future.length = 0;
-          ui.swapTarget = null;
-          markModelChanged();
+      // In-place swap: re-evaluate candidate at click time (never trust stale hover index).
+      if (!ui.dragState.assembly) {
+        const rect = canvas.getBoundingClientRect();
+        const swapIdx = findSwapCandidate(e.clientX - rect.left, e.clientY - rect.top, ui.dragState.mod);
+        if (swapIdx >= 0 && doc.entities[swapIdx]) {
+          const target = doc.entities[swapIdx];
+          const prevMod = target.mod;
+          const nextMod = ui.dragState.mod;
+          if (prevMod.id !== nextMod.id) {
+            const prevAssembly = target.props?.assembly;
+            target.mod = nextMod;
+            if (target.props && target.props.assembly) delete target.props.assembly;
+            history.push({ type: 'swap', entity: target, prevMod, nextMod, prevAssembly });
+            future.length = 0;
+            ui.swapTarget = null;
+            markModelChanged();
+          }
+          return;
         }
-        return;
       }
       const rect = canvas.getBoundingClientRect();
       const mx = pxToMm((e.clientX - rect.left) - view.offsetX);
@@ -985,6 +1017,12 @@ function wireHotkeys() {
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.code === 'Space' && !ui.spaceDown) {
+      // Never hijack Space when a button/link has focus, or while home/modal is open.
+      if (tag === 'BUTTON' || tag === 'A') return;
+      const home = document.getElementById('home-view');
+      if (home && home.style.display !== 'none') return;
+      if (document.querySelector('#options-modal.open, #foundation-modal.open, #export-modal.open, #custom-save-modal.open')) return;
+      if (!framingEditable()) return;
       e.preventDefault();
       ui.spaceDown = true;
       canvas.style.cursor = 'grab';
@@ -1001,13 +1039,16 @@ function wireHotkeys() {
       }
     }
   });
+  const releaseSpace = () => {
+    if (!ui.spaceDown && !ui.isPanning) return;
+    ui.spaceDown = false;
+    ui.isPanning = false;
+    canvas.style.cursor = ui.dragState ? 'copy' : (ui.eraseMode ? 'not-allowed' : (ui.claimMode ? 'pointer' : 'crosshair'));
+  };
   document.addEventListener('keyup', (e) => {
-    if (e.code === 'Space') {
-      ui.spaceDown = false;
-      ui.isPanning = false;
-      canvas.style.cursor = ui.dragState ? 'copy' : (ui.eraseMode ? 'not-allowed' : (ui.claimMode ? 'pointer' : 'crosshair'));
-    }
+    if (e.code === 'Space') releaseSpace();
   });
+  window.addEventListener('blur', releaseSpace);
 }
 
 // =====================================================

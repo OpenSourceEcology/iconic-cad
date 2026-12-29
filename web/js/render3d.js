@@ -9,7 +9,7 @@
 // rAF runs ONLY while preview is enabled — toggle-off = zero GPU work.
 // =====================================================
 import * as THREE from 'three';
-import { doc } from './state.js';
+import { doc, ui } from './state.js';
 import { IN_TO_MM, STUD_DEPTH, OSB_THICK } from './constants.js';
 import { enumerateMembers, memberDepths } from './members.js';
 import { panelHeightMM } from './designs.js';
@@ -57,6 +57,33 @@ const matIWallLumberT = new THREE.MeshLambertMaterial({ color: 0xc4a882, ...TMAT
 const matConcrete = new THREE.MeshLambertMaterial({ color: 0x9a9a9a });
 // EPS skirt — more transparent than the beam/slab so it clearly reads as foam.
 const matEPS      = new THREE.MeshLambertMaterial({ color: 0xd98cb3, transparent: true, opacity: 0.35 });
+// Shared conceptual overlay materials (module-scoped so rebuildModel3D never leaks materials).
+const matFloorStandin = new THREE.MeshBasicMaterial({
+  color: 0x9aa4b8, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false,
+});
+const matStairZone = new THREE.MeshBasicMaterial({
+  color: 0xffb300, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false,
+});
+const matRoof = new THREE.MeshLambertMaterial({
+  color: 0x607d8b, transparent: true, opacity: 0.35, depthWrite: false,
+});
+
+// Merge vertically-adjacent strips with identical (x_mm, w_mm) into maximal
+// non-overlapping rectangles (collapses a rectangular shell from ~68 strips to 1).
+function mergeVerticalStrips(rects) {
+  const sorted = rects.slice().sort((a, b) => a.x_mm - b.x_mm || a.w_mm - b.w_mm || a.y_mm - b.y_mm);
+  const merged = [];
+  for (const r of sorted) {
+    const prev = merged[merged.length - 1];
+    if (prev && Math.abs(prev.x_mm - r.x_mm) < 1 && Math.abs(prev.w_mm - r.w_mm) < 1 &&
+        Math.abs((prev.y_mm + prev.h_mm) - r.y_mm) < 1) {
+      prev.h_mm += r.h_mm;
+    } else {
+      merged.push({ x_mm: r.x_mm, y_mm: r.y_mm, w_mm: r.w_mm, h_mm: r.h_mm });
+    }
+  }
+  return merged;
+}
 
 // Foundation & 3D preview layer visibility.
 let _showBeam  = true;
@@ -332,12 +359,8 @@ export function rebuildModel3D() {
   if (l2 && _showFloor) {
     const region = regionForLevel('L1');
     if (region.isEnclosed) {
-      const planeMat = new THREE.MeshBasicMaterial({
-        color: 0x9aa4b8, transparent: true, opacity: 0.18,
-        side: THREE.DoubleSide, depthWrite: false,
-      });
-      for (const r of region.rects) {
-        const plane = new THREE.Mesh(new THREE.PlaneGeometry(r.w_mm, r.h_mm), planeMat);
+      for (const r of mergeVerticalStrips(region.rects)) {
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(r.w_mm, r.h_mm), matFloorStandin);
         plane.position.set(
           r.x_mm - minX + r.w_mm / 2,
           -(r.y_mm - minY + r.h_mm / 2), // scene Y is negated (see buildWall3D)
@@ -355,11 +378,7 @@ export function rebuildModel3D() {
         if (availW > stairW + 600 && availH > stairL + 600) {
           const sx = b.minX + availW * 0.28;
           const sy = b.minY + availH * 0.5;
-          const stairMat = new THREE.MeshBasicMaterial({
-            color: 0xffb300, transparent: true, opacity: 0.42,
-            side: THREE.DoubleSide, depthWrite: false,
-          });
-          const stairPlane = new THREE.Mesh(new THREE.PlaneGeometry(stairW, stairL), stairMat);
+          const stairPlane = new THREE.Mesh(new THREE.PlaneGeometry(stairW, stairL), matStairZone);
           stairPlane.position.set(sx - minX, -(sy - minY), l2BaseZ + 12);
           modelRoot.add(stairPlane);
         }
@@ -367,8 +386,9 @@ export function rebuildModel3D() {
     }
   }
 
-  // Conceptual roof envelope (toggleable in 3D Preview — not engineered trusses).
-  if (_showRoof && _renderMode !== 'foundation-review') {
+  // Conceptual roof envelope (toggleable in 3D Preview only — not engineered trusses).
+  // Merges row strips into minimal non-overlapping boxes so translucent faces never stack.
+  if (_showRoof && ui.activeTrade === '3d' && _renderMode !== 'foundation-review') {
     const l2Walls = placed.filter(p => p.level === 'L2');
     const topLevel = l2Walls.length ? 'L2' : 'L1';
     const topWalls = l2Walls.length ? l2Walls : l1Walls;
@@ -378,18 +398,16 @@ export function rebuildModel3D() {
         ? (p.mod.height_mm || 96 * IN_TO_MM)
         : panelHeightMM(enumerateMembers(p.mod))));
       const roofZ = zForLevel(topLevel) + topH + 150;
-      const roofMat = new THREE.MeshLambertMaterial({
-        color: 0x607d8b, transparent: true, opacity: 0.35, depthWrite: false,
-      });
-      const overhang = 304.8; // 12" conceptual eave
-      for (const r of topRegion.rects) {
+      const merged = mergeVerticalStrips(topRegion.rects);
+      const overhang = merged.length === 1 ? 609.6 : 0; // 12" eave per side on single-box shells
+      for (const r of merged) {
         addBoxTo(
           modelRoot,
           r.w_mm + overhang, r.h_mm + overhang, 240,
           r.x_mm - minX + r.w_mm / 2,
           -(r.y_mm - minY + r.h_mm / 2),
           roofZ,
-          roofMat,
+          matRoof,
         );
       }
     }
